@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 import type { BusinessCard } from "../types";
 
 const OSM_STYLE: maplibregl.StyleSpecification = {

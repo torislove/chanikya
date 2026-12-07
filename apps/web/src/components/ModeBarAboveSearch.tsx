@@ -20,7 +20,7 @@ interface ModeBarAboveSearchProps {
 }
 
 export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAboveSearchProps) {
-  const { searchScope, setSearchScope, setMode, navigate, lang } = useAppState();
+  const { searchScope, setSearchScope, setMode, navigate, lang, setBuddhiOpen, askBuddhi } = useAppState();
   const t = getStrings(lang);
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
@@ -34,18 +34,19 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
   }> = [
     { id: "dhyana", label: t.modes.dhyana, sanskrit: "ध्यान", desc: "Pure calm focus · search only", icon: <DhyanaLotusIcon className="h-4 w-4" /> },
     { id: "artha", label: t.modes.artha, sanskrit: "अर्थ", desc: "Businesses, suppliers, markets & map", icon: <ArthaCompassIcon className="h-4 w-4" /> },
-    { id: "gurukul", label: t.modes.gurukul, sanskrit: "गुरुकुल", desc: "Free papers, textbooks & study vault", icon: <GurukulBookIcon className="h-4 w-4" /> },
-    { id: "karya", label: t.modes.karya, sanskrit: "कार्य", desc: "Fee-free jobs & Patra CV", icon: <KaryaBowIcon className="h-4 w-4" /> },
-    { id: "showcase", label: t.modes.showcase, sanskrit: "प्रतिष्ठा", desc: "Verified pros & self-enrollment", icon: <ShowcaseCrestIcon className="h-4 w-4" /> },
+    { id: "gurukul", label: t.modes.gurukul, sanskrit: "गुरुकुल", desc: "Free papers, textbooks & Kosha vault", icon: <GurukulBookIcon className="h-4 w-4" /> },
+    { id: "karya", label: t.modes.karya, sanskrit: "कार्य", desc: "3-lane fee-free jobs & Patra CV", icon: <KaryaBowIcon className="h-4 w-4" /> },
+    { id: "showcase", label: t.modes.showcase, sanskrit: "प्रतिष्ठा", desc: "Verified pros & 3-min enrollment", icon: <ShowcaseCrestIcon className="h-4 w-4" /> },
     { id: "kavacha", label: t.modes.kavacha, sanskrit: "कवच", desc: "Family & tracker shield", icon: <KavachaShieldIcon className="h-4 w-4" /> },
-    { id: "buddhi", label: t.modes.buddhi, sanskrit: "बुद्धि", desc: "Grounded local AI + voice", icon: <BuddhiSparkIcon className="h-4 w-4" /> },
+    { id: "buddhi", label: t.modes.buddhi, sanskrit: "बुद्धि", desc: "Multi-turn AI + Auto Voice Talk-Back", icon: <BuddhiSparkIcon className="h-4 w-4" /> },
   ];
 
   const handleSelectMode = (id: SearchScope) => {
     setSearchScope(id);
     if (id === "dhyana") setMode("dhyana");
     else if (id === "gurukul") setMode("study");
-    else if (id === "artha" || id === "karya" || id === "showcase" || id === "buddhi") setMode("work");
+    else if (id === "artha" || id === "karya" || id === "showcase") setMode("work");
+    else if (id === "buddhi") setBuddhiOpen(true);
     else if (id === "kavacha") navigate("/blocking");
   };
 
@@ -77,7 +78,7 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
       const transcript = event.results?.[0]?.[0]?.transcript || "";
       if (transcript) {
         onQueryChange(transcript);
-        onSubmit(transcript, searchScope === "dhyana" ? "buddhi" : searchScope);
+        askBuddhi(transcript, { speak: true });
       }
     };
     rec.onerror = () => {

@@ -1,9 +1,17 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Briefcase, MapPin, Plus, ShieldCheck, X } from "lucide-react";
+import { GraduationCap, MapPin, Plus, ShieldCheck, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
-import type { JobItem } from "../types";
+import type { JobItem, JobLane } from "../types";
 import { formatCountry } from "../components/Badges";
+import { JobLaneSvg } from "../components/PillarIcons";
+
+const LANE_META: Array<{ id: "" | JobLane; title: string; subtitle: string; color: string }> = [
+  { id: "", title: "All 3 Lanes", subtitle: "Every verified opening", color: "text-[var(--accent)]" },
+  { id: "student", title: "Student Internships", subtitle: "Interns, trainees & freshers", color: "text-[var(--u-gurukul)]" },
+  { id: "trades", title: "Skilled Trades & Local", subtitle: "Workshops, clinics, stores", color: "text-[var(--u-artha)]" },
+  { id: "pro", title: "Tech & Pro Contracts", subtitle: "Engineers, CAs, remote", color: "text-[var(--u-showcase)]" },
+];
 
 const JOB_TYPES = [
   ["", "All types"],
@@ -21,7 +29,8 @@ function salaryLabel(job: JobItem) {
 }
 
 export function JobsPage() {
-  const { country } = useAppState();
+  const { country, navigate } = useAppState();
+  const [lane, setLane] = useState<"" | JobLane>("");
   const [q, setQ] = useState("");
   const [filterCountry, setFilterCountry] = useState(country !== "ALL" ? country : "");
   const [city, setCity] = useState("");
@@ -45,6 +54,7 @@ export function JobsPage() {
         country: filterCountry.trim().toUpperCase() || undefined,
         city: city.trim() || undefined,
         job_type: jobType || undefined,
+        lane: lane || undefined,
         remote: remote ? true : undefined,
         limit: 30,
       });
@@ -54,7 +64,7 @@ export function JobsPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, filterCountry, city, jobType, remote]);
+  }, [q, filterCountry, city, jobType, lane, remote]);
 
   useEffect(() => {
     loadJobs();
@@ -114,18 +124,47 @@ export function JobsPage() {
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--accent)]">
-            <Briefcase className="h-4 w-4" /> Karma · Fee-Free Jobs
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--u-karya)]">
+            Kārya · 3 Distinct Career Lanes
           </div>
-          <h1 className="mt-1 text-xl font-semibold">Real roles across every trade — zero applicant fees, zero paid boost</h1>
+          <h1 className="mt-1 text-xl font-semibold">
+            Student Internships, Skilled Trades &amp; Pro Contracts — Clearly Separated, Zero Fees
+          </h1>
         </div>
         <button
           type="button"
           onClick={() => setShowPostModal(true)}
           className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
         >
-          <Plus className="h-4 w-4" /> Post a Job (Free)
+          <Plus className="h-4 w-4" /> Post a Role (Free)
         </button>
+      </div>
+
+      {/* 3 Unmistakable Career Lane Cards */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {LANE_META.map((item) => {
+          const active = lane === item.id;
+          return (
+            <button
+              key={item.id || "all"}
+              type="button"
+              onClick={() => setLane(item.id)}
+              className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+                active
+                  ? "border-[var(--border-gold)] bg-[var(--accent-soft)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-panel)] hover:border-[var(--border-strong)]"
+              }`}
+            >
+              <span className={`mt-0.5 ${item.color}`}>
+                {item.id ? <JobLaneSvg lane={item.id} className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
+              </span>
+              <div>
+                <div className="text-xs font-semibold text-[var(--ink-primary)]">{item.title}</div>
+                <div className="text-[11px] text-[var(--ink-muted)]">{item.subtitle}</div>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* Filters */}
@@ -139,7 +178,7 @@ export function JobsPage() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Role or employer…"
+          placeholder="Role, skill or employer…"
           className="col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-xs"
         />
         <input
@@ -172,7 +211,7 @@ export function JobsPage() {
 
       <div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
         <ShieldCheck className="h-4 w-4 text-[var(--ok)]" />
-        <span>{total} open roles · Fee-to-apply &amp; MLM schemes are automatically rejected at submission.</span>
+        <span>{total} open roles · Fee-to-apply &amp; MLM schemes are rejected automatically.</span>
       </div>
 
       {/* 2-Pane Split List + Detail */}
@@ -181,11 +220,20 @@ export function JobsPage() {
           {loading && !jobs.length && <p className="text-xs text-[var(--ink-muted)]">Loading jobs…</p>}
           {!loading && jobs.length === 0 && (
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-8 text-center text-xs text-[var(--ink-muted)]">
-              No live jobs match that filter yet. Post the first role — takes 60 seconds and is free.
+              No live jobs in this lane yet. Click <strong>Post a Role (Free)</strong> — takes 60 seconds.
             </div>
           )}
           {jobs.map((job) => {
             const active = selected?.id === job.id;
+            const jobLane = (job.lane || "trades") as JobLane;
+            const laneColor =
+              jobLane === "student"
+                ? "text-[var(--u-gurukul)] border-[color:rgba(92,168,246,0.4)]"
+                : jobLane === "pro"
+                  ? "text-[var(--u-showcase)] border-[color:rgba(167,139,250,0.4)]"
+                  : "text-[var(--u-artha)] border-[var(--border-gold)]";
+            const laneLabel = jobLane === "student" ? "Student / Intern" : jobLane === "pro" ? "Pro / Contract" : "Skilled Trade";
+
             return (
               <button
                 key={job.id}
@@ -202,9 +250,14 @@ export function JobsPage() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="text-sm font-semibold text-[var(--ink-primary)]">{job.title}</div>
-                  <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--ok)]">
-                    {job.verification_state.replaceAll("_", " ")}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${laneColor}`}>
+                      <JobLaneSvg lane={jobLane} className="h-3 w-3" /> {laneLabel}
+                    </span>
+                    <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--ok)]">
+                      {job.verification_state.replaceAll("_", " ")}
+                    </span>
+                  </div>
                 </div>
                 <div className="text-xs text-[var(--ink-secondary)]">
                   {job.employer_name} · {job.is_remote ? "Remote" : [job.city, formatCountry(job.country)].filter(Boolean).join(", ")}
@@ -231,6 +284,17 @@ export function JobsPage() {
 
             <p className="whitespace-pre-line text-xs text-[var(--ink-secondary)]">{selected.description}</p>
 
+            {selected.lane === "student" && (
+              <div className="rounded-xl border border-[color:rgba(92,168,246,0.35)] bg-[var(--info-soft)] p-3 flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 text-[var(--info)] font-medium">
+                  <GraduationCap className="h-4 w-4" /> Need free prep materials for this role?
+                </span>
+                <button type="button" onClick={() => navigate(`/study?q=${encodeURIComponent(selected.title)}`)} className="font-semibold text-[var(--info)] underline cursor-pointer">
+                  Open in Gurukul →
+                </button>
+              </div>
+            )}
+
             {selected.apply_channel === "in_app" ? (
               <form onSubmit={submitApply} className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
                 <div className="text-xs font-semibold">Apply directly (no account needed)</div>
@@ -238,8 +302,8 @@ export function JobsPage() {
                   <input name="applicant_name" required minLength={2} placeholder="Your name" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-xs" />
                   <input name="contact" required minLength={5} placeholder="Phone or email" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-xs" />
                 </div>
-                <input name="portfolio_url" placeholder="Portfolio URL (https://… optional)" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-xs" />
-                <textarea name="message" required minLength={10} rows={3} placeholder="Relevant experience for this role…" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-xs" />
+                <input name="portfolio_url" placeholder="Showcase / Portfolio URL (https://… optional)" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-xs" />
+                <textarea name="message" required minLength={10} rows={3} placeholder="Relevant skills or projects…" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 text-xs" />
                 <button type="submit" className="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer">
                   Send Application
                 </button>
@@ -254,19 +318,18 @@ export function JobsPage() {
         )}
       </div>
 
-      {/* Post Job Modal */}
       {showPostModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm" onClick={() => setShowPostModal(false)}>
           <div onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">Post a Free Job (Expires in 30 days)</h2>
+              <h2 className="text-base font-semibold">Post a Free Role (Expires in 30 days)</h2>
               <button type="button" onClick={() => setShowPostModal(false)} className="rounded-lg p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={submitPost} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
-                <input name="title" required minLength={3} placeholder="Role title (e.g. CNC Operator)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+                <input name="title" required minLength={3} placeholder="Role title (e.g. Summer Intern / CNC Operator)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
                 <input name="employer_name" required minLength={2} placeholder="Employer name" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
                 <input name="country" required maxLength={2} defaultValue={filterCountry || "IN"} placeholder="Country (IN)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs uppercase" />
                 <input name="city" placeholder="City" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />

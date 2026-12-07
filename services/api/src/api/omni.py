@@ -66,9 +66,11 @@ for _country_metros in metros().values():
 
 STUDY_CUES = frozenset({
     "paper", "papers", "research", "textbook", "book", "books", "study", "course",
-    "arxiv", "pubmed", "theorem", "algorithm", "physics", "chemistry", "biology",
+    "arxiv", "pubmed", "theorem", "algorithm", "algorithms", "physics", "chemistry", "biology",
     "math", "mathematics", "calculus", "algebra", "notes", "openstax", "gutenberg",
-    "neural", "quantum", "machine learning", "deep learning", "rag",
+    "neural", "quantum", "machine", "learning", "deep", "rag", "explain", "what",
+    "how", "why", "transformer", "transformers", "economics", "history", "tutorial",
+    "python", "javascript", "rust", "exam", "syllabus", "university",
 })
 
 JOB_CUES = frozenset({

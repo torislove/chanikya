@@ -15,7 +15,7 @@ export function MarketChart({ symbol, basePrice }: MarketChartProps) {
     const el = containerRef.current;
     if (!el) return;
 
-    const isDark = resolvedTheme === "dark";
+    const isDark = resolvedTheme !== "alabaster";
     const chart = createChart(el, {
       width: el.clientWidth,
       height: 190,

@@ -22,6 +22,7 @@ from .jobs import (
     clean_text,
     clean_url,
     is_expired,
+    lane_for_job,
     screen,
     summary_line,
 )
@@ -70,6 +71,7 @@ def _job_row(row) -> dict:
     data["created_at"] = data["created_at"].isoformat() if data.get("created_at") else None
     data["summary"] = summary_line(data)
     data["expired"] = is_expired(data)
+    data["lane"] = lane_for_job(data)
     return data
 
 
@@ -81,6 +83,7 @@ async def list_jobs(
     city: str | None = Query(default=None, max_length=80),
     category: str | None = Query(default=None, max_length=120),
     job_type: str | None = Query(default=None, max_length=20),
+    lane: str | None = Query(default=None, pattern="^(student|trades|pro)$"),
     remote: bool | None = None,
     limit: int = Query(default=20, ge=1, le=PAGE_MAX),
     offset: int = Query(default=0, ge=0),
@@ -94,15 +97,19 @@ async def list_jobs(
         category=category,
         job_type=job_type,
         remote=remote,
-        limit=limit,
-        offset=offset,
+        limit=PAGE_MAX if lane else limit,
+        offset=0 if lane else offset,
     )
+    items = [_job_row(row) for row in rows]
+    if lane:
+        items = [item for item in items if item["lane"] == lane][offset : offset + limit]
+        total = len(items)
     return {
         "total": total,
-        "count": len(rows),
+        "count": len(items),
         "limit": limit,
         "offset": offset,
-        "jobs": [_job_row(row) for row in rows],
+        "jobs": items,
         "detail": "Newest first. Verification and completeness order ties; position is never sold.",
     }
 

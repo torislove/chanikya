@@ -60,3 +60,24 @@ def test_buddhi_status_and_ask_grounded() -> None:
     assert "Koramangala Diagnostics" in body["summary"]
     assert body["speech_text"]
     assert len(body["followups"]) >= 1
+
+    followup = c.post(
+        "/api/v1/buddhi/ask",
+        json={
+            "q": "Which ones have WhatsApp?",
+            "history": [
+                {"role": "user", "content": "dentist in koramangala"},
+                {"role": "assistant", "content": body["summary"]},
+            ],
+        },
+    )
+    assert followup.status_code == 200
+    assert "+919800000001" in followup.json()["summary"]
+
+
+def test_job_lane_classification() -> None:
+    from api.jobs import lane_for_job
+
+    assert lane_for_job({"title": "Summer Software Intern", "job_type": "internship", "description": "Learn Python"}) == "student"
+    assert lane_for_job({"title": "CNC Machine Operator", "job_type": "full_time", "description": "Day shift factory"}) == "trades"
+    assert lane_for_job({"title": "Senior Structural Engineer", "job_type": "contract", "is_remote": True, "description": "CAD audit"}) == "pro"

@@ -2,16 +2,21 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import type {
   BrowserMode,
   BrowserTab,
+  BuddhiMessage,
   BusinessCard,
+  GlanceItem,
   GurukulItem,
+  KoshaNote,
   SearchScope,
   ShieldPreset,
   TabLayout,
+  ThemeId,
   ThemePreference,
   VaultData,
 } from "../types";
-import { getLangMeta, type BhashaLang } from "../i18n/translations";
+import { api } from "../api/client";
 import { hostBridge } from "../bridge/hostBridge";
+import { getLangMeta, type BhashaLang } from "../i18n/translations";
 
 interface AppState {
   mode: BrowserMode;
@@ -21,8 +26,10 @@ interface AppState {
   lang: BhashaLang;
   setLang: (lang: BhashaLang) => void;
   theme: ThemePreference;
-  resolvedTheme: "dark" | "light";
+  resolvedTheme: ThemeId;
   setTheme: (theme: ThemePreference) => void;
+  compactMode: boolean;
+  setCompactMode: (compact: boolean) => void;
   country: string;
   setCountry: (country: string) => void;
   shieldPreset: ShieldPreset;
@@ -45,6 +52,16 @@ interface AppState {
   xrayHost: string;
   setXrayHost: (host: string) => void;
   openXrayFor: (host: string) => void;
+  buddhiOpen: boolean;
+  setBuddhiOpen: (open: boolean) => void;
+  buddhiMessages: BuddhiMessage[];
+  buddhiBusy: boolean;
+  autoSpeak: boolean;
+  setAutoSpeak: (on: boolean) => void;
+  askBuddhi: (text: string, opts?: { speak?: boolean; scope?: string }) => Promise<void>;
+  clearBuddhi: () => void;
+  glanceItem: GlanceItem | null;
+  setGlanceItem: (item: GlanceItem | null) => void;
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
   onboardingDone: boolean;
@@ -54,11 +71,14 @@ interface AppState {
   toggleSavePaper: (paper: GurukulItem) => void;
   addBookmark: (title: string, route: string) => void;
   removeBookmark: (id: string) => void;
+  koshaNotes: KoshaNote[];
+  saveKoshaNote: (title: string, body: string) => void;
+  deleteKoshaNote: (id: string) => void;
 }
 
 const AppStateContext = createContext<AppState | null>(null);
-
 const DEFAULT_VAULT: VaultData = { businesses: [], papers: [], bookmarks: [] };
+const VALID_THEMES: ThemeId[] = ["obsidian", "alabaster", "surya", "aranya", "firefox", "oled"];
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -73,21 +93,28 @@ function titleForRoute(route: string): string {
   const path = route.split("?")[0] || "/";
   if (path === "/") return "New Tab";
   if (path.startsWith("/omni")) return "Omni Intelligence";
-  if (path.startsWith("/search")) return "Discovery";
-  if (path.startsWith("/study")) return "Study · Gurukul";
-  if (path.startsWith("/jobs")) return "Karma Jobs";
+  if (path.startsWith("/search")) return "Artha · Businesses";
+  if (path.startsWith("/study")) return "Gurukul · Study";
+  if (path.startsWith("/jobs")) return "Kārya · Jobs";
   if (path.startsWith("/news")) return "Markets & News";
   if (path.startsWith("/showcase") || path.startsWith("/u/")) return "Showcase";
-  if (path.startsWith("/add")) return "Add Business";
-  if (path.startsWith("/blocking")) return "Shield & Privacy";
-  if (path.startsWith("/vault")) return "Local Vault";
+  if (path.startsWith("/add")) return "Add / Claim";
+  if (path.startsWith("/blocking")) return "Kavacha · Shield";
+  if (path.startsWith("/vault")) return "Kosha Vault";
   if (path.startsWith("/settings")) return "Settings";
   return "Chanikya";
 }
 
 function initialRoute(): string {
-  const raw = window.location.hash.replace(/^#/, "");
-  return raw || "/";
+  return window.location.hash.replace(/^#/, "") || "/";
+}
+
+export function speakText(text: string, langCode: BhashaLang) {
+  if (!("speechSynthesis" in window) || !text.trim()) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = langCode === "hi" ? "hi-IN" : langCode === "ar" ? "ar-AE" : "en-US";
+  window.speechSynthesis.speak(utter);
 }
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
@@ -99,11 +126,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<BhashaLang>(
     () => (localStorage.getItem("chanikya.lang") as BhashaLang | null) || "en",
   );
-  const [theme, setThemeState] = useState<ThemePreference>(
-    () => (localStorage.getItem("chanikya.theme") as ThemePreference | null) || "dark",
-  );
+  const [theme, setThemeState] = useState<ThemePreference>(() => {
+    const raw = localStorage.getItem("chanikya.theme") as string | null;
+    if (raw === "dark") return "obsidian";
+    if (raw === "light") return "alabaster";
+    if (raw && (raw === "system" || VALID_THEMES.includes(raw as ThemeId))) return raw as ThemePreference;
+    return "obsidian";
+  });
   const [systemDark, setSystemDark] = useState(() =>
     window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)").matches : true,
+  );
+  const [compactMode, setCompactState] = useState(
+    () => localStorage.getItem("chanikya.compact") === "1",
   );
   const [country, setCountryState] = useState(() => localStorage.getItem("chanikya.country") || "ALL");
   const [shieldPreset, setShieldState] = useState<ShieldPreset>(
@@ -122,14 +156,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [splitRoute, setSplitRoute] = useState<string | null>(null);
   const [xrayOpen, setXrayOpen] = useState(false);
   const [xrayHost, setXrayHost] = useState("koramangala.example");
+  const [buddhiOpen, setBuddhiOpen] = useState(false);
+  const [buddhiMessages, setBuddhiMessages] = useState<BuddhiMessage[]>([]);
+  const [buddhiBusy, setBuddhiBusy] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [glanceItem, setGlanceItem] = useState<GlanceItem | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [onboardingDone, setOnboardingDone] = useState(
     () => localStorage.getItem("chanikya.onboarded") === "1",
   );
   const [vault, setVault] = useState<VaultData>(() => readJson<VaultData>("chanikya.vault", DEFAULT_VAULT));
+  const [koshaNotes, setKoshaNotes] = useState<KoshaNote[]>(() =>
+    readJson<KoshaNote[]>("chanikya.kosha", []),
+  );
 
-  const resolvedTheme: "dark" | "light" =
-    theme === "system" ? (systemDark ? "dark" : "light") : theme;
+  const resolvedTheme: ThemeId =
+    theme === "system" ? (systemDark ? "obsidian" : "alabaster") : theme;
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", resolvedTheme);
@@ -140,11 +182,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute("lang", meta.code);
     document.documentElement.setAttribute("dir", meta.dir);
   }, [lang]);
-
-  const setLang = useCallback((next: BhashaLang) => {
-    setLangState(next);
-    localStorage.setItem("chanikya.lang", next);
-  }, []);
 
   useEffect(() => {
     if (!window.matchMedia) return;
@@ -162,7 +199,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           try {
             localStorage.setItem("chanikya.vault", JSON.stringify(next));
           } catch {
-            // ignore quota errors
+            // ignore storage errors
           }
         }
         return next;
@@ -173,18 +210,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const setMode = useCallback((next: BrowserMode) => {
     setModeState(next);
-    if (next !== "private") {
-      localStorage.setItem("chanikya.mode", next);
-    }
+    if (next !== "private") localStorage.setItem("chanikya.mode", next);
     if (next === "dhyana") {
       setXrayOpen(false);
       setSplitRoute(null);
     }
   }, []);
 
+  const setLang = useCallback((next: BhashaLang) => {
+    setLangState(next);
+    localStorage.setItem("chanikya.lang", next);
+  }, []);
+
   const setTheme = useCallback((next: ThemePreference) => {
     setThemeState(next);
     localStorage.setItem("chanikya.theme", next);
+  }, []);
+
+  const setCompactMode = useCallback((compact: boolean) => {
+    setCompactState(compact);
+    localStorage.setItem("chanikya.compact", compact ? "1" : "0");
   }, []);
 
   const setCountry = useCallback((next: string) => {
@@ -200,8 +245,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const toggleSiteException = useCallback((host: string) => {
     setSiteExceptions((prev) => {
-      const exists = prev.includes(host);
-      const next = exists ? prev.filter((item) => item !== host) : [...prev, host];
+      const next = prev.includes(host) ? prev.filter((item) => item !== host) : [...prev, host];
       localStorage.setItem("chanikya.shield.exceptions", JSON.stringify(next));
       return next;
     });
@@ -219,9 +263,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const syncHash = useCallback((route: string) => {
     const nextHash = `#${route.startsWith("/") ? route : `/${route}`}`;
-    if (window.location.hash !== nextHash) {
-      window.history.replaceState(null, "", nextHash);
-    }
+    if (window.location.hash !== nextHash) window.history.replaceState(null, "", nextHash);
   }, []);
 
   const navigate = useCallback(
@@ -230,7 +272,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setTabs((prev) =>
         prev.map((tab) =>
           tab.id === activeTabId
-            ? { ...tab, route: normalized, title: title || titleForRoute(normalized), lastActiveAt: Date.now(), hibernated: false }
+            ? { ...tab, route: normalized, title: title || titleForRoute(normalized), lastActiveAt: Date.now() }
             : tab,
         ),
       );
@@ -257,9 +299,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       setTabs((prev) => {
         if (prev.length === 1) {
-          const reset = [{ id: prev[0].id, title: "New Tab", route: "/", lastActiveAt: Date.now() }];
           syncHash("/");
-          return reset;
+          return [{ id: prev[0].id, title: "New Tab", route: "/", lastActiveAt: Date.now() }];
         }
         const idx = prev.findIndex((t) => t.id === id);
         const filtered = prev.filter((t) => t.id !== id);
@@ -276,9 +317,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const switchTab = useCallback(
     (id: string) => {
-      setTabs((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, lastActiveAt: Date.now(), hibernated: false } : t)),
-      );
+      setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, lastActiveAt: Date.now() } : t)));
       setActiveTabId(id);
       const target = tabs.find((t) => t.id === id);
       if (target) syncHash(target.route);
@@ -287,9 +326,55 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const openXrayFor = useCallback((host: string) => {
-    const clean = hostBridge.extractHost(host) || host;
-    setXrayHost(clean);
+    setXrayHost(hostBridge.extractHost(host) || host);
     setXrayOpen(true);
+  }, []);
+
+  const askBuddhi = useCallback(
+    async (text: string, opts?: { speak?: boolean; scope?: string }) => {
+      const clean = text.trim();
+      if (clean.length < 2) return;
+      setBuddhiOpen(true);
+      setBuddhiBusy(true);
+      const userMsg: BuddhiMessage = { id: `u-${Date.now()}`, role: "user", content: clean };
+      const historySnapshot = buddhiMessages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
+      setBuddhiMessages((prev) => [...prev, userMsg]);
+      try {
+        const res = await api.buddhiAsk({
+          q: clean,
+          country: country !== "ALL" ? country : undefined,
+          scope: opts?.scope || (mode === "study" ? "gurukul" : "auto"),
+          history: historySnapshot,
+          active_host: xrayOpen ? xrayHost : undefined,
+        });
+        const assistantMsg: BuddhiMessage = {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          content: res.summary,
+          highlights: res.highlights,
+          followups: res.followups,
+          intelligence: res.intelligence,
+          model: res.model,
+        };
+        setBuddhiMessages((prev) => [...prev, assistantMsg]);
+        if (opts?.speak || autoSpeak) {
+          speakText(res.speech_text, lang);
+        }
+      } catch (err) {
+        setBuddhiMessages((prev) => [
+          ...prev,
+          { id: `e-${Date.now()}`, role: "assistant", content: err instanceof Error ? err.message : "Buddhi could not answer." },
+        ]);
+      } finally {
+        setBuddhiBusy(false);
+      }
+    },
+    [autoSpeak, buddhiMessages, country, lang, mode, xrayHost, xrayOpen],
+  );
+
+  const clearBuddhi = useCallback(() => {
+    window.speechSynthesis?.cancel();
+    setBuddhiMessages([]);
   }, []);
 
   const completeOnboarding = useCallback(() => {
@@ -329,10 +414,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         if (prev.bookmarks.some((b) => b.route === route)) return prev;
         return {
           ...prev,
-          bookmarks: [
-            { id: `bm-${Date.now()}`, title, route, savedAt: new Date().toISOString() },
-            ...prev.bookmarks,
-          ],
+          bookmarks: [{ id: `bm-${Date.now()}`, title, route, savedAt: new Date().toISOString() }, ...prev.bookmarks],
         };
       });
     },
@@ -341,19 +423,41 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const removeBookmark = useCallback(
     (id: string) => {
-      persistVault((prev) => ({
-        ...prev,
-        bookmarks: prev.bookmarks.filter((b) => b.id !== id),
-      }));
+      persistVault((prev) => ({ ...prev, bookmarks: prev.bookmarks.filter((b) => b.id !== id) }));
     },
     [persistVault],
   );
 
+  const saveKoshaNote = useCallback(
+    (title: string, body: string) => {
+      const note: KoshaNote = {
+        id: `note-${Date.now()}`,
+        title: title.trim() || "Untitled study note",
+        body,
+        updatedAt: new Date().toISOString(),
+      };
+      setKoshaNotes((prev) => {
+        const next = [note, ...prev];
+        if (mode !== "private") localStorage.setItem("chanikya.kosha", JSON.stringify(next));
+        return next;
+      });
+    },
+    [mode],
+  );
+
+  const deleteKoshaNote = useCallback(
+    (id: string) => {
+      setKoshaNotes((prev) => {
+        const next = prev.filter((n) => n.id !== id);
+        if (mode !== "private") localStorage.setItem("chanikya.kosha", JSON.stringify(next));
+        return next;
+      });
+    },
+    [mode],
+  );
+
   useEffect(() => {
-    const onHash = () => {
-      const next = initialRoute();
-      navigate(next);
-    };
+    const onHash = () => navigate(initialRoute());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, [navigate]);
@@ -362,13 +466,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setCommandOpen((prev) => !prev);
+        setCommandOpen((p) => !p);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setBuddhiOpen((p) => !p);
       } else if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
         e.preventDefault();
-        setSplitRoute((prev) => (prev ? null : "/study"));
+        setSplitRoute((p) => (p ? null : "/study"));
       } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "x") {
         e.preventDefault();
-        setXrayOpen((prev) => !prev);
+        setXrayOpen((p) => !p);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -376,46 +483,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value: AppState = {
-    mode,
-    setMode,
-    searchScope,
-    setSearchScope,
-    lang,
-    setLang,
-    theme,
-    resolvedTheme,
-    setTheme,
-    country,
-    setCountry,
-    shieldPreset,
-    setShieldPreset,
-    siteExceptions,
-    toggleSiteException,
-    tabLayout,
-    setTabLayout,
-    tabs,
-    activeTabId,
-    activeTab,
-    navigate,
-    openNewTab,
-    closeTab,
-    switchTab,
-    splitRoute,
-    setSplitRoute,
-    xrayOpen,
-    setXrayOpen,
-    xrayHost,
-    setXrayHost,
-    openXrayFor,
-    commandOpen,
-    setCommandOpen,
-    onboardingDone,
-    completeOnboarding,
-    vault,
-    toggleSaveBusiness,
-    toggleSavePaper,
-    addBookmark,
-    removeBookmark,
+    mode, setMode, searchScope, setSearchScope, lang, setLang,
+    theme, resolvedTheme, setTheme, compactMode, setCompactMode,
+    country, setCountry, shieldPreset, setShieldPreset,
+    siteExceptions, toggleSiteException, tabLayout, setTabLayout,
+    tabs, activeTabId, activeTab, navigate, openNewTab, closeTab, switchTab,
+    splitRoute, setSplitRoute, xrayOpen, setXrayOpen, xrayHost, setXrayHost, openXrayFor,
+    buddhiOpen, setBuddhiOpen, buddhiMessages, buddhiBusy, autoSpeak, setAutoSpeak, askBuddhi, clearBuddhi,
+    glanceItem, setGlanceItem, commandOpen, setCommandOpen, onboardingDone, completeOnboarding,
+    vault, toggleSaveBusiness, toggleSavePaper, addBookmark, removeBookmark,
+    koshaNotes, saveKoshaNote, deleteKoshaNote,
   };
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

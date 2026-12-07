@@ -13,6 +13,7 @@ import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { MarketChart } from "../components/MarketChart";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
+import { PillarSvg } from "../components/PillarIcons";
 import { getStrings } from "../i18n/translations";
 import type { MarketsSnapshot, NewsItem, PillarItem, PulseData, SearchScope } from "../types";
 
@@ -196,9 +197,10 @@ export function HomePage() {
                 key={p.id}
                 type="button"
                 onClick={() => navigate(`/search?pillar=${encodeURIComponent(p.id)}`)}
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-2.5 py-1 text-[11px] text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-2.5 py-1 text-[11px] text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)] cursor-pointer"
               >
-                {p.name}
+                <PillarSvg id={p.id} className="h-3.5 w-3.5 text-[var(--accent)]" />
+                <span>{p.name}</span>
               </button>
             ))}
           </div>

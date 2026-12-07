@@ -174,3 +174,25 @@ def is_expired(job: dict) -> bool:
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
     return moment < datetime.now(UTC)
+
+
+_PRO_CUES = (
+    "engineer", "developer", "software", "architect", "designer", "accountant",
+    "chartered", "cpa", "lawyer", "advocate", "analyst", "consultant", "manager",
+    "scientist", "researcher", "devops", "ui/ux",
+)
+_STUDENT_CUES = (
+    "intern", "internship", "trainee", "apprentice", "fresher", "graduate",
+    "student", "campus", "fellow", "junior",
+)
+
+
+def lane_for_job(job: dict) -> str:
+    """Distinguish jobs clearly into student, trades, or pro lanes."""
+    jtype = str(job.get("job_type") or "")
+    text = f"{job.get('title', '')} {job.get('category_id', '')} {job.get('description', '')}".lower()
+    if jtype == "internship" or any(cue in text for cue in _STUDENT_CUES):
+        return "student"
+    if job.get("is_remote") or jtype == "contract" or any(cue in text for cue in _PRO_CUES):
+        return "pro"
+    return "trades"

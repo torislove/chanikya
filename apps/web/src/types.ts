@@ -1,6 +1,8 @@
 export type BrowserMode = "dhyana" | "work" | "study" | "private";
 export type SearchScope = "dhyana" | "artha" | "gurukul" | "karya" | "showcase" | "kavacha" | "buddhi";
-export type ThemePreference = "system" | "dark" | "light";
+export type ThemeId = "obsidian" | "alabaster" | "surya" | "aranya" | "firefox" | "oled";
+export type ThemePreference = "system" | ThemeId;
+export type JobLane = "student" | "trades" | "pro";
 export type ShieldPreset = "off" | "family" | "strict";
 export type TabLayout = "horizontal" | "vertical";
 export type SearchMode = "auto" | "b2c" | "b2b";
@@ -181,6 +183,7 @@ export interface JobItem {
   created_at?: string | null;
   summary: string;
   expired: boolean;
+  lane?: JobLane;
 }
 
 export interface ShowcaseSummary {
@@ -271,5 +274,32 @@ export interface BuddhiResponse {
   highlights: string[];
   followups: string[];
   model: string;
+  turns?: number;
   intelligence: OmniResponse;
+}
+
+export interface BuddhiMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  highlights?: string[];
+  followups?: string[];
+  intelligence?: OmniResponse;
+  model?: string;
+}
+
+export interface KoshaNote {
+  id: string;
+  title: string;
+  body: string;
+  updatedAt: string;
+}
+
+export interface GlanceItem {
+  title: string;
+  subtitle?: string;
+  details: string[];
+  url?: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }

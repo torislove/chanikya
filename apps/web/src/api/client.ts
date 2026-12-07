@@ -78,8 +78,13 @@ export const api = {
   omni: (params: { q: string; country?: string; scope?: string }) =>
     request<OmniResponse>("/api/v1/omni", { params }),
   buddhiStatus: () => request<Record<string, string | boolean>>("/api/v1/buddhi/status"),
-  buddhiAsk: (payload: { q: string; country?: string; scope?: string }) =>
-    post<BuddhiResponse>("/api/v1/buddhi/ask", payload),
+  buddhiAsk: (payload: {
+    q: string;
+    country?: string;
+    scope?: string;
+    history?: Array<{ role: "user" | "assistant"; content: string }>;
+    active_host?: string;
+  }) => post<BuddhiResponse>("/api/v1/buddhi/ask", payload),
   search: (params: Record<string, unknown>) => request<SearchResponse>("/search", { params }),
   businessDetail: (id: string) => request<BusinessDetail>(`/businesses/${encodeURIComponent(id)}/detail`),
   xray: (host: string) => request<XRayResult>("/xray", { params: { host } }),

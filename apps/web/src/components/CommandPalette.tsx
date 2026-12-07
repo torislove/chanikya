@@ -22,6 +22,9 @@ export function CommandPalette() {
     setCountry,
     resolvedTheme,
     setTheme,
+    compactMode,
+    setCompactMode,
+    setBuddhiOpen,
     setShieldPreset,
     setXrayOpen,
   } = useAppState();
@@ -51,13 +54,15 @@ export function CommandPalette() {
       { id: "nav-shield", group: "Navigate", label: "Shield & Privacy Controls", action: () => navigate("/blocking") },
       { id: "nav-settings", group: "Navigate", label: "Settings, Modes & Manifesto", action: () => navigate("/settings") },
       { id: "act-tab", group: "Browser", label: "Open New Tab", action: () => openNewTab("/") },
+      { id: "act-buddhi", group: "Browser", label: "Open Buddhi Conversational AI (Ctrl+J)", action: () => setBuddhiOpen(true) },
       { id: "act-xray", group: "Browser", label: "Toggle X-Ray Business Sidebar", action: () => setXrayOpen(true) },
-      {
-        id: "act-theme",
-        group: "Browser",
-        label: `Switch to ${resolvedTheme === "dark" ? "Alabaster Daylight (Light)" : "Obsidian Dusk (Dark)"}`,
-        action: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
-      },
+      { id: "act-compact", group: "Browser", label: `${compactMode ? "Exit" : "Enter"} Zen Compact Mode`, action: () => setCompactMode(!compactMode) },
+      { id: "theme-obsidian", group: "Themes", label: "Theme: Obsidian Sovereign (Dark Gold)", action: () => setTheme("obsidian") },
+      { id: "theme-alabaster", group: "Themes", label: "Theme: Nalanda Alabaster (Daylight)", action: () => setTheme("alabaster") },
+      { id: "theme-surya", group: "Themes", label: "Theme: Surya Amber (Twilight)", action: () => setTheme("surya") },
+      { id: "theme-aranya", group: "Themes", label: "Theme: Aranya Forest (Jade)", action: () => setTheme("aranya") },
+      { id: "theme-firefox", group: "Themes", label: "Theme: Firefox Steel Minimal", action: () => setTheme("firefox") },
+      { id: "theme-oled", group: "Themes", label: "Theme: OLED Pitch Black", action: () => setTheme("oled") },
       { id: "mode-dhyana", group: "Modes", label: "Dhyāna Mode (Default — Search Only)", detail: "Zero feeds, zero distractions", action: () => setMode("dhyana") },
       { id: "mode-work", group: "Modes", label: "Work Mode (Full Commercial Discovery)", detail: "Markets, map, news, jobs, X-Ray", action: () => setMode("work") },
       { id: "mode-study", group: "Modes", label: "Study Mode (Gurukul Research)", detail: "OpenAlex, arXiv, PubMed, OpenStax", action: () => setMode("study") },
@@ -81,7 +86,7 @@ export function CommandPalette() {
       });
     }
     return base;
-  }, [navigate, openNewTab, pillars, resolvedTheme, setCountry, setMode, setShieldPreset, setTheme, setXrayOpen]);
+  }, [compactMode, navigate, openNewTab, pillars, setBuddhiOpen, setCompactMode, setCountry, setMode, setShieldPreset, setTheme, setXrayOpen]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -142,8 +147,8 @@ export function CommandPalette() {
                     <Shield className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
                   ) : item.group === "Markets" ? (
                     <Globe className="h-3.5 w-3.5 text-[var(--info)] shrink-0" />
-                  ) : item.group === "Browser" ? (
-                    resolvedTheme === "dark" ? <Sun className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" /> : <Moon className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                  ) : item.group === "Browser" || item.group === "Themes" ? (
+                    resolvedTheme === "alabaster" ? <Moon className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" /> : <Sun className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
                   ) : item.group === "All Categories" ? (
                     <Search className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
                   ) : (

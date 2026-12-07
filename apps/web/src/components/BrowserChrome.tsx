@@ -9,27 +9,38 @@ import {
   Globe,
   GraduationCap,
   Layers,
-  Moon,
+  Maximize2,
+  Minimize2,
   Newspaper,
+  Palette,
   PanelLeft,
   Plus,
   Search,
   Settings,
   Shield,
   Sparkles,
-  Sun,
   X,
 } from "lucide-react";
 import { useAppState } from "../context/AppStateContext";
 import { hostBridge } from "../bridge/hostBridge";
 import { BHASHA_LANGUAGES, type BhashaLang } from "../i18n/translations";
-import type { BrowserMode } from "../types";
+import type { BrowserMode, ThemeId } from "../types";
+import { BuddhiSparkIcon } from "./SanskritIcons";
 
 const MODE_OPTIONS: Array<{ id: BrowserMode; label: string; hint: string; icon: React.ReactNode }> = [
   { id: "dhyana", label: "Dhyāna", hint: "ध्यान — Undivided attention: search only, zero feeds, zero noise", icon: <Sparkles className="h-3.5 w-3.5" /> },
   { id: "work", label: "Work", hint: "Business discovery, split map, markets, jobs & X-Ray intelligence", icon: <Briefcase className="h-3.5 w-3.5" /> },
-  { id: "study", label: "Study", hint: "Gurukul federated papers, open textbooks, citations & local vault", icon: <GraduationCap className="h-3.5 w-3.5" /> },
+  { id: "study", label: "Study", hint: "Gurukul federated papers, open textbooks, Kosha notes & Patra CV", icon: <GraduationCap className="h-3.5 w-3.5" /> },
   { id: "private", label: "Private", hint: "Ephemeral session: zero local history or saved state", icon: <EyeOff className="h-3.5 w-3.5" /> },
+];
+
+const THEMES: Array<{ id: ThemeId; label: string }> = [
+  { id: "obsidian", label: "Obsidian Sovereign" },
+  { id: "alabaster", label: "Nalanda Alabaster" },
+  { id: "surya", label: "Surya Amber" },
+  { id: "aranya", label: "Aranya Forest" },
+  { id: "firefox", label: "Firefox Steel" },
+  { id: "oled", label: "OLED Pitch Black" },
 ];
 
 const COUNTRIES = [
@@ -43,31 +54,11 @@ const COUNTRIES = [
 
 export function BrowserChrome({ children }: { children: React.ReactNode }) {
   const {
-    mode,
-    setMode,
-    resolvedTheme,
-    setTheme,
-    country,
-    setCountry,
-    lang,
-    setLang,
-    shieldPreset,
-    tabLayout,
-    tabs,
-    activeTabId,
-    activeTab,
-    navigate,
-    openNewTab,
-    closeTab,
-    switchTab,
-    splitRoute,
-    setSplitRoute,
-    xrayOpen,
-    setXrayOpen,
-    openXrayFor,
-    setCommandOpen,
-    addBookmark,
-    vault,
+    mode, setMode, resolvedTheme, setTheme, compactMode, setCompactMode,
+    country, setCountry, lang, setLang, shieldPreset, tabLayout,
+    tabs, activeTabId, activeTab, navigate, openNewTab, closeTab, switchTab,
+    splitRoute, setSplitRoute, xrayOpen, setXrayOpen, openXrayFor,
+    buddhiOpen, setBuddhiOpen, setCommandOpen, addBookmark, vault,
   } = useAppState();
 
   const [omniValue, setOmniValue] = useState("");
@@ -102,24 +93,14 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
       setOmniValue("");
       return;
     }
-    if (raw.startsWith("chanikya://")) {
-      const target = raw.replace("chanikya://", "/");
-      navigate(target);
-      setOmniValue("");
-      return;
-    }
     const maybeHost = raw.includes(".") && !raw.includes(" ") ? hostBridge.extractHost(raw) : null;
     if (maybeHost) {
       openXrayFor(maybeHost);
-      const url = raw.startsWith("http") ? raw : `https://${raw}`;
-      hostBridge.openExternal(url);
+      hostBridge.openExternal(raw.startsWith("http") ? raw : `https://${raw}`);
       return;
     }
-    if (mode === "study") {
-      navigate(`/study?q=${encodeURIComponent(raw)}`);
-    } else {
-      navigate(`/omni?q=${encodeURIComponent(raw)}${country !== "ALL" ? `&country=${country}` : ""}`);
-    }
+    if (mode === "study") navigate(`/study?q=${encodeURIComponent(raw)}`);
+    else navigate(`/omni?q=${encodeURIComponent(raw)}${country !== "ALL" ? `&country=${country}` : ""}`);
   };
 
   const currentPath = activeTab.route.split("?")[0] || "/";
@@ -129,30 +110,29 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
     mode === "dhyana"
       ? [
           { route: "/", label: "Focus", icon: <Compass className="h-4 w-4" /> },
-          { route: "/search", label: "Discover", icon: <Search className="h-4 w-4" /> },
-          { route: "/study", label: "Study", icon: <GraduationCap className="h-4 w-4" /> },
-          { route: "/blocking", label: "Shield", icon: <Shield className="h-4 w-4" /> },
+          { route: "/search", label: "Artha", icon: <Search className="h-4 w-4" /> },
+          { route: "/study", label: "Gurukul", icon: <GraduationCap className="h-4 w-4" /> },
+          { route: "/jobs", label: "Kārya", icon: <Briefcase className="h-4 w-4" /> },
+          { route: "/blocking", label: "Kavacha", icon: <Shield className="h-4 w-4" /> },
           { route: "/settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
         ]
       : [
-          { route: "/", label: "Command", icon: <Compass className="h-4 w-4" /> },
-          { route: "/search", label: "Discover", icon: <Search className="h-4 w-4" /> },
-          { route: "/study", label: "Study", icon: <GraduationCap className="h-4 w-4" /> },
-          { route: "/jobs", label: "Jobs", icon: <Briefcase className="h-4 w-4" /> },
+          { route: "/", label: "Home", icon: <Compass className="h-4 w-4" /> },
+          { route: "/search", label: "Artha", icon: <Search className="h-4 w-4" /> },
+          { route: "/study", label: "Gurukul", icon: <GraduationCap className="h-4 w-4" /> },
+          { route: "/jobs", label: "Kārya", icon: <Briefcase className="h-4 w-4" /> },
           { route: "/showcase", label: "Showcase", icon: <Layers className="h-4 w-4" /> },
           { route: "/news", label: "Markets", icon: <Newspaper className="h-4 w-4" /> },
-          { route: "/add", label: "Add / Claim", icon: <Building2 className="h-4 w-4" /> },
-          { route: "/vault", label: "Vault", icon: <Bookmark className="h-4 w-4" /> },
-          { route: "/blocking", label: "Shield", icon: <Shield className="h-4 w-4" /> },
+          { route: "/add", label: "Enroll", icon: <Building2 className="h-4 w-4" /> },
+          { route: "/vault", label: "Kosha", icon: <Bookmark className="h-4 w-4" /> },
+          { route: "/blocking", label: "Kavacha", icon: <Shield className="h-4 w-4" /> },
           { route: "/settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
         ];
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {/* Top Browser Chrome */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-chrome)]/92 backdrop-blur-xl">
-        {/* Tab Strip (Horizontal mode) */}
-        {tabLayout === "horizontal" && (
+      <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-chrome)]/95 backdrop-blur-xl">
+        {tabLayout === "horizontal" && !compactMode && (
           <div className="flex items-center gap-1 border-b border-[var(--border-subtle)] px-3 py-1.5 overflow-x-auto">
             <button
               type="button"
@@ -169,41 +149,26 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
                 return (
                   <div
                     key={tab.id}
-                    className={`group flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs transition max-w-[190px] ${
+                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs transition max-w-[180px] ${
                       active
                         ? "border-[var(--border-gold)] bg-[var(--bg-panel)] text-[var(--ink-primary)] font-medium"
-                        : "border-transparent text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-secondary)]"
+                        : "border-transparent text-[var(--ink-muted)] hover:bg-[var(--bg-hover)]"
                     }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => switchTab(tab.id)}
-                      className="truncate text-left cursor-pointer"
-                    >
+                    <button type="button" onClick={() => switchTab(tab.id)} className="truncate text-left cursor-pointer">
                       {tab.title}
                     </button>
-                    <button
-                      type="button"
-                      aria-label={`Close ${tab.title}`}
-                      onClick={() => closeTab(tab.id)}
-                      className="opacity-50 hover:opacity-100 cursor-pointer shrink-0"
-                    >
+                    <button type="button" aria-label={`Close ${tab.title}`} onClick={() => closeTab(tab.id)} className="opacity-50 hover:opacity-100 cursor-pointer shrink-0">
                       <X className="h-3 w-3" />
                     </button>
                   </div>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => openNewTab("/", "New Tab")}
-                title="Open new tab"
-                className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] cursor-pointer shrink-0"
-              >
+              <button type="button" onClick={() => openNewTab("/", "New Tab")} title="Open new tab" className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0">
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            {/* Mode Pills */}
             <div className="ml-auto flex items-center gap-1 shrink-0">
               {MODE_OPTIONS.map((opt) => {
                 const active = mode === opt.id;
@@ -213,7 +178,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
                     type="button"
                     title={opt.hint}
                     onClick={() => setMode(opt.id)}
-                    className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide transition cursor-pointer ${
+                    className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                       active
                         ? opt.id === "dhyana"
                           ? "bg-[var(--ok-soft)] text-[var(--ok)] border border-[color:rgba(52,199,145,0.4)]"
@@ -232,32 +197,16 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {/* Unified Omni-Bar & Browser Controls */}
         <div className="flex items-center gap-2 px-3 py-2 flex-wrap lg:flex-nowrap">
-          {tabLayout === "vertical" && (
-            <button
-              type="button"
-              onClick={() => navigate("/")}
-              className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-bold tracking-[0.18em] uppercase text-[var(--accent)] cursor-pointer"
-            >
-              <img src="/brand/chanikya-emblem.svg" alt="" className="h-5 w-5" />
-            </button>
-          )}
-
-          {/* Omni-Bar */}
-          <form onSubmit={submitOmni} className="relative flex-1 min-w-[220px]">
+          <form onSubmit={submitOmni} className="relative flex-1 min-w-[200px]">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]" />
             <input
               ref={omniRef}
               value={omniValue}
               onChange={(e) => setOmniValue(e.target.value)}
-              placeholder={
-                mode === "study"
-                  ? "Search papers, textbooks, repos — or type a domain to X-Ray (Ctrl+K)"
-                  : "Search any business, category, city, or enter a domain to X-Ray… ( / )"
-              }
+              placeholder="Search businesses, free books, 3-lane jobs, or enter domain to X-Ray… ( / )"
               aria-label="Unified browser bar"
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1.5 pl-9 pr-20 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-gold)] focus:outline-none"
+              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1.5 pl-9 pr-16 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-gold)] focus:outline-none"
             />
             <button
               type="button"
@@ -268,15 +217,11 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
             </button>
           </form>
 
-          {/* Compact Action Strip */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <label className="sr-only" htmlFor="global-country">
-              Market country
-            </label>
+          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
             <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-1 text-xs">
               <Globe className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
               <select
-                id="global-country"
+                aria-label="Market country"
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
                 className="bg-transparent text-xs font-medium text-[var(--ink-primary)] focus:outline-none cursor-pointer"
@@ -289,7 +234,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
               </select>
             </div>
 
-            <div className="hidden sm:flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-1 text-xs" title="Bhāṣā — Language & RTL script">
+            <div className="hidden sm:flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-1 text-xs" title="Bhāṣā — 100+ Languages & RTL">
               <span className="font-semibold text-[var(--accent)]">अ</span>
               <select
                 aria-label="Language"
@@ -305,28 +250,55 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
               </select>
             </div>
 
+            <div className="hidden sm:flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-1 text-xs" title="Switch Browser Theme">
+              <Palette className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <select
+                aria-label="Theme"
+                value={resolvedTheme}
+                onChange={(e) => setTheme(e.target.value as ThemeId)}
+                className="bg-transparent text-xs font-medium text-[var(--ink-primary)] focus:outline-none cursor-pointer"
+              >
+                {THEMES.map((t) => (
+                  <option key={t.id} value={t.id} className="bg-[var(--bg-panel)] text-[var(--ink-primary)]">
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setBuddhiOpen(!buddhiOpen)}
+              title="Buddhi AI & Hands-Free Voice (Ctrl+J)"
+              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer transition ${
+                buddhiOpen
+                  ? "border-[var(--border-gold)] bg-[var(--accent)] text-[var(--accent-ink)]"
+                  : "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--accent)]"
+              }`}
+            >
+              <BuddhiSparkIcon className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Buddhi AI</span>
+            </button>
+
             <button
               type="button"
               onClick={() => navigate("/blocking")}
-              title={`Shield preset: ${shieldPreset}`}
-              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition ${
+              title={`Kavacha Shield: ${shieldPreset}`}
+              className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium cursor-pointer ${
                 shieldPreset === "off"
                   ? "border-[var(--bad)] text-[var(--bad)] bg-[var(--bad-soft)]"
-                  : "border-[var(--border-subtle)] text-[var(--ok)] bg-[var(--bg-panel)] hover:border-[var(--border-strong)]"
+                  : "border-[var(--border-subtle)] text-[var(--ok)] bg-[var(--bg-panel)]"
               }`}
             >
               <Shield className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline capitalize">{shieldPreset}</span>
             </button>
 
             <button
               type="button"
               onClick={() => addBookmark(activeTab.title, activeTab.route)}
-              title="Save current page to Local Vault"
-              className={`rounded-lg border p-1.5 cursor-pointer transition ${
-                isBookmarked
-                  ? "border-[var(--border-gold)] text-[var(--accent)] bg-[var(--accent-soft)]"
-                  : "border-[var(--border-subtle)] text-[var(--ink-muted)] bg-[var(--bg-panel)] hover:text-[var(--ink-primary)]"
+              title="Bookmark to Kosha Vault"
+              className={`rounded-lg border p-1.5 cursor-pointer ${
+                isBookmarked ? "border-[var(--border-gold)] text-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--border-subtle)] text-[var(--ink-muted)] bg-[var(--bg-panel)]"
               }`}
             >
               <Bookmark className="h-3.5 w-3.5" />
@@ -337,48 +309,41 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setSplitRoute(splitRoute ? null : "/study")}
-                  title="Toggle Split View (Ctrl+\)"
-                  className={`hidden md:flex items-center gap-1 rounded-lg border px-2 py-1 text-xs cursor-pointer transition ${
-                    splitRoute
-                      ? "border-[var(--border-gold)] text-[var(--accent)] bg-[var(--accent-soft)]"
-                      : "border-[var(--border-subtle)] text-[var(--ink-muted)] bg-[var(--bg-panel)] hover:text-[var(--ink-primary)]"
+                  title="Split Tiling (Ctrl+\)"
+                  className={`hidden md:flex rounded-lg border p-1.5 cursor-pointer ${
+                    splitRoute ? "border-[var(--border-gold)] text-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--border-subtle)] text-[var(--ink-muted)] bg-[var(--bg-panel)]"
                   }`}
                 >
                   <Columns2 className="h-3.5 w-3.5" />
                 </button>
-
                 <button
                   type="button"
                   onClick={() => setXrayOpen(!xrayOpen)}
-                  title="Toggle X-Ray Business Sidebar (Ctrl+Shift+X)"
-                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition ${
-                    xrayOpen
-                      ? "border-[var(--border-gold)] text-[var(--accent)] bg-[var(--accent-soft)]"
-                      : "border-[var(--border-subtle)] text-[var(--ink-secondary)] bg-[var(--bg-panel)] hover:text-[var(--ink-primary)]"
+                  title="X-Ray Sidebar (Ctrl+Shift+X)"
+                  className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium cursor-pointer ${
+                    xrayOpen ? "border-[var(--border-gold)] text-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--border-subtle)] text-[var(--ink-secondary)] bg-[var(--bg-panel)]"
                   }`}
                 >
                   <PanelLeft className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">X-Ray</span>
+                  <span className="hidden lg:inline">X-Ray</span>
                 </button>
               </>
             )}
 
             <button
               type="button"
-              onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-              title={`Switch to ${resolvedTheme === "dark" ? "Alabaster Daylight" : "Obsidian Dusk"}`}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+              onClick={() => setCompactMode(!compactMode)}
+              title={compactMode ? "Exit Zen Compact Mode" : "Zen Compact Mode (Hide chrome)"}
+              className="hidden sm:flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
-              {resolvedTheme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              {compactMode ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Workspace Area: Optional Left Rail + Active Canvas + Optional X-Ray */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Navigation Rail (hidden on Dhyāna New Tab for pure stillness) */}
-        {!(mode === "dhyana" && currentPath === "/") && (
+        {!compactMode && !(mode === "dhyana" && currentPath === "/") && (
           <aside className="hidden md:flex w-[76px] shrink-0 flex-col items-center gap-1 border-r border-[var(--border-subtle)] bg-[var(--bg-chrome)]/65 py-3 px-1.5 overflow-y-auto">
             {tabLayout === "vertical" && (
               <div className="mb-2 flex w-full flex-col gap-1 border-b border-[var(--border-subtle)] pb-2">
@@ -389,28 +354,20 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
                     title={tab.title}
                     onClick={() => switchTab(tab.id)}
                     className={`w-full rounded-lg py-1.5 text-[10px] font-bold cursor-pointer ${
-                      tab.id === activeTabId
-                        ? "bg-[var(--accent)] text-[var(--accent-ink)]"
-                        : "text-[var(--ink-muted)] hover:bg-[var(--bg-hover)]"
+                      tab.id === activeTabId ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-muted)] hover:bg-[var(--bg-hover)]"
                     }`}
                   >
                     T{i + 1}
                   </button>
                 ))}
-                <button
-                  type="button"
-                  onClick={() => openNewTab("/")}
-                  title="New tab"
-                  className="w-full rounded-lg py-1 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] flex justify-center cursor-pointer"
-                >
+                <button type="button" onClick={() => openNewTab("/")} title="New tab" className="w-full rounded-lg py-1 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] flex justify-center cursor-pointer">
                   <Plus className="h-3.5 w-3.5" />
                 </button>
               </div>
             )}
 
             {navItems.map((item) => {
-              const active =
-                item.route === "/" ? currentPath === "/" : currentPath.startsWith(item.route);
+              const active = item.route === "/" ? currentPath === "/" : currentPath.startsWith(item.route);
               return (
                 <button
                   key={item.route}
@@ -431,19 +388,14 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
           </aside>
         )}
 
-        {/* Active View */}
         <main className="flex-1 overflow-y-auto">{children}</main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <nav
-        aria-label="Mobile navigation"
-        className="flex md:hidden items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2 py-1.5 shrink-0"
-      >
+      <nav aria-label="Mobile navigation" className="flex md:hidden items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-2 py-1.5 shrink-0">
         {[
           { route: "/", label: "Home", icon: <Compass className="h-4 w-4" /> },
-          { route: "/search", label: "Search", icon: <Search className="h-4 w-4" /> },
-          { route: "/study", label: "Study", icon: <GraduationCap className="h-4 w-4" /> },
+          { route: "/search", label: "Artha", icon: <Search className="h-4 w-4" /> },
+          { route: "/study", label: "Gurukul", icon: <GraduationCap className="h-4 w-4" /> },
           { route: "/jobs", label: "Jobs", icon: <Briefcase className="h-4 w-4" /> },
           { route: "/settings", label: "More", icon: <Settings className="h-4 w-4" /> },
         ].map((item) => {

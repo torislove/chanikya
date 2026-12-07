@@ -1,19 +1,18 @@
 @import "tailwindcss";
-@import "maplibre-gl/dist/maplibre-gl.css";
 
-/* Sovereign Utility Design System — Dual Theme (Obsidian Dusk + Alabaster Daylight) */
+/* 6 Signature Chanikya Browser Themes + Universe Distinction Tokens */
 
 :root,
-[data-theme="dark"] {
+[data-theme="obsidian"] {
   --bg-canvas: #060a13;
   --bg-chrome: #0a101d;
   --bg-panel: #0f1729;
   --bg-elevated: #152038;
   --bg-hover: rgba(255, 255, 255, 0.055);
   --bg-input: rgba(5, 9, 18, 0.78);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --border-gold: rgba(229, 188, 84, 0.34);
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.17);
+  --border-gold: rgba(229, 188, 84, 0.36);
   --ink-primary: #ecf1fa;
   --ink-secondary: #9aa7c2;
   --ink-muted: #6e7c9b;
@@ -29,11 +28,15 @@
   --bad-soft: rgba(235, 107, 90, 0.12);
   --info: #5ca8f6;
   --info-soft: rgba(92, 168, 246, 0.12);
+  --u-artha: #e5bc54;
+  --u-gurukul: #5ca8f6;
+  --u-karya: #34c791;
+  --u-showcase: #a78bfa;
   --shadow-soft: 0 12px 36px -12px rgba(0, 0, 0, 0.65);
   --glow-hero: radial-gradient(900px 440px at 50% -10%, rgba(229, 188, 84, 0.09), transparent 65%);
 }
 
-[data-theme="light"] {
+[data-theme="alabaster"] {
   --bg-canvas: #f6f4ef;
   --bg-chrome: #ece9e1;
   --bg-panel: #ffffff;
@@ -58,8 +61,144 @@
   --bad-soft: rgba(200, 62, 43, 0.1);
   --info: #1d64c2;
   --info-soft: rgba(29, 100, 194, 0.1);
+  --u-artha: #9a6f10;
+  --u-gurukul: #1d64c2;
+  --u-karya: #0d8a5c;
+  --u-showcase: #6d28d9;
   --shadow-soft: 0 10px 30px -12px rgba(15, 23, 42, 0.14);
   --glow-hero: radial-gradient(900px 420px at 50% -10%, rgba(154, 111, 16, 0.08), transparent 65%);
+}
+
+[data-theme="surya"] {
+  --bg-canvas: #120e0b;
+  --bg-chrome: #1a1410;
+  --bg-panel: #221a14;
+  --bg-elevated: #2c221a;
+  --bg-hover: rgba(240, 157, 72, 0.08);
+  --bg-input: rgba(15, 11, 8, 0.85);
+  --border-subtle: rgba(240, 157, 72, 0.14);
+  --border-strong: rgba(240, 157, 72, 0.28);
+  --border-gold: rgba(240, 157, 72, 0.45);
+  --ink-primary: #fbf3ea;
+  --ink-secondary: #cbb8a4;
+  --ink-muted: #937d68;
+  --accent: #f09d48;
+  --accent-bright: #fdb973;
+  --accent-ink: #1c1004;
+  --accent-soft: rgba(240, 157, 72, 0.14);
+  --ok: #46cf9b;
+  --ok-soft: rgba(70, 207, 155, 0.12);
+  --warn: #f0b448;
+  --warn-soft: rgba(240, 180, 72, 0.14);
+  --bad: #f07167;
+  --bad-soft: rgba(240, 113, 103, 0.14);
+  --info: #7ab8ff;
+  --info-soft: rgba(122, 184, 255, 0.14);
+  --u-artha: #f09d48;
+  --u-gurukul: #7ab8ff;
+  --u-karya: #46cf9b;
+  --u-showcase: #c4b5fd;
+  --shadow-soft: 0 12px 36px -12px rgba(0, 0, 0, 0.7);
+  --glow-hero: radial-gradient(900px 440px at 50% -10%, rgba(240, 157, 72, 0.12), transparent 65%);
+}
+
+[data-theme="aranya"] {
+  --bg-canvas: #07120e;
+  --bg-chrome: #0a1a14;
+  --bg-panel: #0f241c;
+  --bg-elevated: #153126;
+  --bg-hover: rgba(52, 199, 145, 0.08);
+  --bg-input: rgba(5, 14, 10, 0.85);
+  --border-subtle: rgba(52, 199, 145, 0.13);
+  --border-strong: rgba(52, 199, 145, 0.25);
+  --border-gold: rgba(52, 199, 145, 0.42);
+  --ink-primary: #eaf7f1;
+  --ink-secondary: #9ec2b2;
+  --ink-muted: #698d7d;
+  --accent: #34c791;
+  --accent-bright: #5ce0af;
+  --accent-ink: #041b12;
+  --accent-soft: rgba(52, 199, 145, 0.14);
+  --ok: #34c791;
+  --ok-soft: rgba(52, 199, 145, 0.14);
+  --warn: #e5bc54;
+  --warn-soft: rgba(229, 188, 84, 0.14);
+  --bad: #eb6b5a;
+  --bad-soft: rgba(235, 107, 90, 0.14);
+  --info: #5ca8f6;
+  --info-soft: rgba(92, 168, 246, 0.14);
+  --u-artha: #e5bc54;
+  --u-gurukul: #5ca8f6;
+  --u-karya: #34c791;
+  --u-showcase: #a78bfa;
+  --shadow-soft: 0 12px 36px -12px rgba(0, 0, 0, 0.7);
+  --glow-hero: radial-gradient(900px 440px at 50% -10%, rgba(52, 199, 145, 0.11), transparent 65%);
+}
+
+[data-theme="firefox"] {
+  --bg-canvas: #131720;
+  --bg-chrome: #1b202b;
+  --bg-panel: #222836;
+  --bg-elevated: #2a3142;
+  --bg-hover: rgba(96, 165, 250, 0.08);
+  --bg-input: #10141c;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-gold: rgba(96, 165, 250, 0.45);
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #94a3b8;
+  --ink-muted: #64748b;
+  --accent: #60a5fa;
+  --accent-bright: #93c5fd;
+  --accent-ink: #091322;
+  --accent-soft: rgba(96, 165, 250, 0.14);
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.14);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.14);
+  --bad: #f87171;
+  --bad-soft: rgba(248, 113, 113, 0.14);
+  --info: #60a5fa;
+  --info-soft: rgba(96, 165, 250, 0.14);
+  --u-artha: #fbbf24;
+  --u-gurukul: #60a5fa;
+  --u-karya: #34d399;
+  --u-showcase: #a78bfa;
+  --shadow-soft: 0 12px 36px -12px rgba(0, 0, 0, 0.65);
+  --glow-hero: radial-gradient(900px 440px at 50% -10%, rgba(96, 165, 250, 0.09), transparent 65%);
+}
+
+[data-theme="oled"] {
+  --bg-canvas: #000000;
+  --bg-chrome: #050505;
+  --bg-panel: #0b0b0c;
+  --bg-elevated: #141416;
+  --bg-hover: rgba(255, 255, 255, 0.07);
+  --bg-input: #000000;
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-gold: rgba(229, 188, 84, 0.45);
+  --ink-primary: #ffffff;
+  --ink-secondary: #a1a1aa;
+  --ink-muted: #71717a;
+  --accent: #e5bc54;
+  --accent-bright: #f7da88;
+  --accent-ink: #120c00;
+  --accent-soft: rgba(229, 188, 84, 0.14);
+  --ok: #34c791;
+  --ok-soft: rgba(52, 199, 145, 0.14);
+  --warn: #eab349;
+  --warn-soft: rgba(234, 179, 73, 0.14);
+  --bad: #eb6b5a;
+  --bad-soft: rgba(235, 107, 90, 0.14);
+  --info: #5ca8f6;
+  --info-soft: rgba(92, 168, 246, 0.14);
+  --u-artha: #e5bc54;
+  --u-gurukul: #5ca8f6;
+  --u-karya: #34c791;
+  --u-showcase: #a78bfa;
+  --shadow-soft: none;
+  --glow-hero: none;
 }
 
 * {
@@ -93,7 +232,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom thin scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -106,10 +244,6 @@ body {
 ::-webkit-scrollbar-thumb {
   background: var(--border-strong);
   border-radius: 999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
