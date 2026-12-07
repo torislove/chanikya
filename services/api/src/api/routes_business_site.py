@@ -592,13 +592,19 @@ async def add_store_item(slug: str, payload: StoreItemIn, request: Request) -> d
     return {"item": _serialize_item(row), "detail": "Product or service added to online storefront."}
 
 
+class InquiryStatusIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["new", "contacted", "quoted", "won"]
+
+
 @router.get("/api/v1/sites/{slug}/inquiries")
 async def list_inquiries(slug: str, request: Request) -> dict[str, Any]:
     pool, profile = await publishing_profile(request, slug)
     rows = await pool.fetch(
         """
         SELECT inquiry.id, inquiry.buyer_name, inquiry.buyer_contact, inquiry.quantity,
-               inquiry.inquiry_type, inquiry.message, inquiry.created_at, item.title AS item_title
+               inquiry.inquiry_type, inquiry.message, COALESCE(inquiry.status, 'new') AS status,
+               inquiry.created_at, item.title AS item_title, item.price_amount AS item_price, item.currency AS item_currency
         FROM store_inquiries inquiry
         LEFT JOIN store_items item ON item.id = inquiry.item_id AND item.profile_id = inquiry.profile_id
         WHERE inquiry.profile_id = $1
@@ -609,10 +615,34 @@ async def list_inquiries(slug: str, request: Request) -> dict[str, Any]:
     )
     return {
         "inquiries": [
-            {**dict(row), "id": str(row["id"]), "created_at": row["created_at"].isoformat()}
+            {
+                **dict(row),
+                "id": str(row["id"]),
+                "item_price": float(dict(row)["item_price"]) if dict(row).get("item_price") is not None else None,
+                "created_at": row["created_at"].isoformat(),
+            }
             for row in rows
         ],
     }
+
+
+@router.patch("/api/v1/sites/{slug}/inquiries/{inquiry_id}")
+async def update_inquiry_status(slug: str, inquiry_id: str, payload: InquiryStatusIn, request: Request) -> dict[str, Any]:
+    pool, profile = await publishing_profile(request, slug)
+    row = await pool.fetchrow(
+        """
+        UPDATE store_inquiries
+        SET status = $3
+        WHERE id = $1::uuid AND profile_id = $2
+        RETURNING id, status
+        """,
+        inquiry_id,
+        profile["id"],
+        payload.status,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Inquiry not found.")
+    return {"id": str(row["id"]), "status": row["status"], "detail": f"Updated lead status to {row['status']}."}
 
 
 @router.post("/api/v1/sites/{slug}/inquiries", status_code=201)

@@ -6,8 +6,11 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  QrCode,
+  Rocket,
   ShieldAlert,
   Sparkles,
+  Store,
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
@@ -46,9 +49,17 @@ export function AddBusinessPage() {
     if (idx === -1) return null;
     return new URLSearchParams(window.location.hash.slice(idx + 1)).get("claim");
   }, []);
+  const prefillName = useMemo(() => {
+    const idx = window.location.hash.indexOf("?");
+    if (idx === -1) return "";
+    return new URLSearchParams(window.location.hash.slice(idx + 1)).get("name") || "";
+  }, []);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [step1, setStep1] = useState<Step1CoreState>(INITIAL_STEP1_STATE);
+  const [step1, setStep1] = useState<Step1CoreState>({
+    ...INITIAL_STEP1_STATE,
+    tradeName: prefillName,
+  });
   const [step2, setStep2] = useState<Step2RoleState>(INITIAL_STEP2_STATE);
   const [step3, setStep3] = useState<Step3State>({
     country_verification: {},
@@ -343,15 +354,34 @@ export function AddBusinessPage() {
               onClick={() => navigate(`/b/${published.slug}`)}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gold text-black text-sm font-bold hover:opacity-90 cursor-pointer"
             >
-              Open My Live Website &amp; Add Up to 50 Photos <ExternalLink className="w-4 h-4" />
+              <Store className="w-4 h-4" /> Open Storefront &amp; Add Photos <ExternalLink className="w-4 h-4" />
             </button>
             <button
               type="button"
-              onClick={() => navigate("/feed")}
+              onClick={() => navigate("/feed?compose=1")}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-border bg-bg text-ink text-sm font-semibold hover:border-gold/50 cursor-pointer"
             >
-              Post Company News / Offer
+              Post Launch Offer in Sabha
             </button>
+            <button
+              type="button"
+              onClick={() => navigate("/showcase")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-border bg-bg text-ink text-sm font-semibold hover:border-gold/50 cursor-pointer"
+            >
+              <Rocket className="w-4 h-4 text-gold" /> Pitch on Launchpad
+            </button>
+          </div>
+
+          <div className="rounded-2xl border border-gold/40 bg-gold/5 p-4 space-y-2">
+            <div className="text-xs font-bold uppercase tracking-wider text-gold">
+              First 10 Customers Free — 4-Step Growth Checklist
+            </div>
+            <ul className="grid gap-1.5 sm:grid-cols-2 text-xs text-ink-dim">
+              <li className="flex items-center gap-1.5"><QrCode className="w-3.5 h-3.5 text-gold shrink-0" /> Print Counter QR Standee from your Website</li>
+              <li className="flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5 text-gold shrink-0" /> Pick a Showcase Style + Font in Website Studio</li>
+              <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-gold shrink-0" /> Post 1 product or 10-sec template in Chanikya Sabha</li>
+              <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-gold shrink-0" /> Add 3 trusted suppliers or buyers to your Circle</li>
+            </ul>
           </div>
 
           <div className="p-4 rounded-2xl border border-border bg-surface-2 space-y-2">
@@ -390,6 +420,36 @@ export function AddBusinessPage() {
         <p className="text-sm text-ink-dim">
           Drop your exact location pin, showcase up to <strong>50 photos</strong> (now or anytime later), attach any commercial business proofs, and go live with zero ad auctions or middlemen.
         </p>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-surface p-4 space-y-2.5">
+        <div className="text-xs font-bold text-gold uppercase tracking-wider">30-Second Express Starter — Pick Your Goal First:</div>
+        <div className="grid gap-2 sm:grid-cols-4">
+          {[
+            { label: "Local Shop / Brand", archetype: "business" as const, cat: "Retail & Kirana", mode: "local_radius" as const, tag: "Quality products directly from our local store with zero middlemen." },
+            { label: "B2B Factory / Exporter", archetype: "business" as const, cat: "CNC Machining", mode: "nationwide" as const, tag: "Factory-direct wholesale & export lots with transparent MOQ & lead time." },
+            { label: "Clinic / Pro Practice", archetype: "freelancer_pro" as const, cat: "Dentists", mode: "walk_in" as const, tag: "Trusted specialist care & transparent fixed-fee appointments." },
+            { label: "Indie Studio / Agency", archetype: "freelancer_pro" as const, cat: "Software & IT", mode: "global_remote" as const, tag: "Custom apps, design & consulting — book a live HD video call." },
+          ].map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() =>
+                setStep1((prev) => ({
+                  ...prev,
+                  archetype: preset.archetype,
+                  serviceMode: preset.mode,
+                  selectedCategory: preset.cat,
+                  categoryQuery: preset.cat,
+                  tagline: prev.tagline || preset.tag,
+                }))
+              }
+              className="rounded-xl border border-border bg-surface-2 px-3 py-2 text-left text-xs font-semibold text-ink hover:border-gold cursor-pointer transition"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="flex items-start gap-2.5 p-3.5 rounded-2xl border border-gold/35 bg-gold/5 text-xs text-ink-dim">

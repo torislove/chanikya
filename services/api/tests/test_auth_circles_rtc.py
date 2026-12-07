@@ -48,6 +48,16 @@ class FakeSocialV5Pool:
         self.posts: list[dict[str, Any]] = []
         self.rtc_rooms: dict[str, dict[str, Any]] = {}
         self.cat_subs: set[tuple[str, str, str]] = set()
+        self.showcases: dict[str, dict[str, Any]] = {
+            "indie-demo": {"id": str(uuid.uuid4()), "handle": "indie-demo", "upvotes": 5}
+        }
+        self.inquiries: dict[str, dict[str, Any]] = {
+            "99999999-9999-9999-9999-999999999999": {
+                "id": "99999999-9999-9999-9999-999999999999",
+                "profile_id": self.site_id,
+                "status": "new",
+            }
+        }
 
     async def fetch(self, sql: str, *args: Any) -> list[dict[str, Any]]:
         if "FROM business_profiles" in sql:
@@ -168,6 +178,17 @@ class FakeSocialV5Pool:
             return row
         if "SELECT * FROM rtc_call_rooms WHERE id =" in sql:
             return self.rtc_rooms.get(str(args[0]))
+        if "UPDATE showcase_profiles SET upvotes = upvotes + 1" in sql:
+            sc = self.showcases.get(str(args[0]))
+            if sc:
+                sc["upvotes"] += 1
+            return sc
+        if "UPDATE store_inquiries" in sql and "SET status =" in sql:
+            inq = self.inquiries.get(str(args[0]))
+            if inq and inq["profile_id"] == args[1]:
+                inq["status"] = args[2]
+                return inq
+            return None
         return None
 
     async def execute(self, sql: str, *args: Any) -> str:
@@ -390,3 +411,20 @@ def test_webrtc_room_creation_and_signaling_relay() -> None:
         left = json.loads(ws1.receive_text())
         assert left["type"] == "peer_left"
         assert left["peer_id"] == w2["peer_id"]
+
+
+def test_indie_showcase_upvote_and_inquiry_crm() -> None:
+    c, pool = _client()
+
+    up = c.post("/showcase/indie-demo/upvote")
+    assert up.status_code == 200
+    assert up.json()["upvotes"] == 6
+
+    inq_id = "99999999-9999-9999-9999-999999999999"
+    unauth = c.patch(f"/api/v1/sites/guntur-cnc-works/inquiries/{inq_id}", json={"status": "quoted"})
+    assert unauth.status_code == 401
+
+    c.cookies.set(OWNER_COOKIE, pool.owner_token)
+    upd = c.patch(f"/api/v1/sites/guntur-cnc-works/inquiries/{inq_id}", json={"status": "won"})
+    assert upd.status_code == 200
+    assert upd.json()["status"] == "won"

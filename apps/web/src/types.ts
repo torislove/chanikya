@@ -174,6 +174,10 @@ export interface ShowcaseSummary {
   skills: string[];
   availability: string;
   whatsapp_enabled: boolean;
+  category_tag?: string | null;
+  live_url?: string | null;
+  pitch_summary?: string | null;
+  upvotes?: number;
 }
 
 export interface ShowcaseProfile {
@@ -193,6 +197,10 @@ export interface ShowcaseProfile {
   primary_phone?: string | null;
   public_email?: string | null;
   placement: string;
+  category_tag?: string | null;
+  live_url?: string | null;
+  pitch_summary?: string | null;
+  upvotes?: number;
   links: Array<{ kind: string; url: string; label?: string | null }>;
   media: Array<{ kind: string; url: string; width?: number; height?: number; bytes: number }>;
   pending_media: number;
@@ -326,8 +334,11 @@ export interface StoreInquiry {
   quantity: number;
   inquiry_type: "order" | "b2b_quote" | "general";
   message: string;
+  status?: "new" | "contacted" | "quoted" | "won";
   created_at: string;
   item_title: string | null;
+  item_price?: number | null;
+  item_currency?: string | null;
 }
 
 export interface StoreItem {

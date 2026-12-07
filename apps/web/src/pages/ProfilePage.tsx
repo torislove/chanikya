@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ExternalLink, Mail, MessageCircle, Phone } from "lucide-react";
+import { ArrowLeft, ArrowUp, ExternalLink, Mail, MessageCircle, Phone, Video } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { VerificationBadge, formatCountry } from "../components/Badges";
+import { VideoCallModal } from "../components/sabha/VideoCallModal";
 import type { ShowcaseProfile } from "../types";
 
 export function ProfilePage({ handle }: { handle: string }) {
   const { navigate } = useAppState();
   const [profile, setProfile] = useState<ShowcaseProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [activeCall, setActiveCall] = useState<{ roomId: string; title: string } | null>(null);
 
   useEffect(() => {
     api.getShowcase(handle).then(setProfile).catch((err) => setError(err instanceof Error ? err.message : "Not found"));
@@ -41,13 +43,29 @@ export function ProfilePage({ handle }: { handle: string }) {
       <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-6 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold">{profile.display_name}</h1>
+            <h1 className="font-heading text-2xl font-bold">{profile.display_name}</h1>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
               @{profile.handle} · {[profile.headline, profile.city, formatCountry(profile.country)].filter(Boolean).join(" · ")}
             </p>
           </div>
-          <VerificationBadge level={profile.verification_level} />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                api.upvoteShowcase(profile.handle).then((r) => setProfile((prev) => (prev ? { ...prev, upvotes: r.upvotes } : prev))).catch(() => undefined);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--gold-ink)] cursor-pointer"
+            >
+              <ArrowUp className="h-3.5 w-3.5" /> Upvote · {profile.upvotes ?? 0}
+            </button>
+            <VerificationBadge level={profile.verification_level} />
+          </div>
         </div>
+        {profile.pitch_summary && (
+          <p className="rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--ink-primary)]">
+            {profile.pitch_summary}
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-2 text-[11px]">
           <span className="rounded-md border border-[var(--border-subtle)] px-2 py-0.5 uppercase">{profile.profile_type.replaceAll("_", " ")}</span>
@@ -127,10 +145,36 @@ export function ProfilePage({ handle }: { handle: string }) {
                 <Mail className="h-3.5 w-3.5" /> Email
               </a>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                api.createRtcRoom({
+                  title: `${profile.display_name} · Live Pitch Demo`,
+                  host_name: "Visitor",
+                  call_mode: "video",
+                }).then((room) => setActiveCall({ roomId: room.room_id, title: room.title })).catch(() => undefined);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--gold-ink)] cursor-pointer"
+            >
+              <Video className="h-3.5 w-3.5" /> Live Demo Video Call
+            </button>
+            {profile.live_url && (
+              <a href={profile.live_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-semibold">
+                <ExternalLink className="h-3.5 w-3.5" /> Open Live App
+              </a>
+            )}
           </div>
           <p className="text-[11px] text-[var(--ink-muted)]">Zero lead commission. Direct contact only.</p>
         </section>
       </div>
+      {activeCall && (
+        <VideoCallModal
+          roomId={activeCall.roomId}
+          title={activeCall.title}
+          displayName="Visitor"
+          onClose={() => setActiveCall(null)}
+        />
+      )}
     </div>
   );
 }

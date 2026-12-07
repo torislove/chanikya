@@ -9,6 +9,7 @@ import {
   Megaphone,
   Moon,
   Plus,
+  Rocket,
   Search,
   Settings,
   ShieldCheck,
@@ -37,6 +38,7 @@ const NAV_LINKS = [
   { route: "/search", key: "nav_businesses", fallback: "Businesses" },
   { route: "/sites", key: "nav_sites", fallback: "Websites & Stores" },
   { route: "/feed", key: "nav_sabha", fallback: "Chanikya Sabha" },
+  { route: "/showcase", key: "nav_launchpad", fallback: "Launchpad" },
   { route: "/groups", key: "nav_groups", fallback: "Groups" },
   { route: "/jobs", key: "nav_jobs", fallback: "Jobs" },
   { route: "/vault", key: "nav_vault", fallback: "Saved" },
@@ -53,6 +55,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
     activeTabId,
     activeTab,
     navigate,
+    openNewTab,
     closeTab,
     switchTab,
     buddhiOpen,
@@ -134,7 +137,8 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
             {NAV_LINKS.map((item) => {
               const active =
                 currentPath.startsWith(item.route) ||
-                (item.route === "/sites" && (currentPath.startsWith("/b/") || currentPath.startsWith("/showcase")));
+                (item.route === "/sites" && currentPath.startsWith("/b/")) ||
+                (item.route === "/showcase" && currentPath.startsWith("/u/"));
               return (
                 <button
                   key={item.route}
@@ -283,35 +287,52 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {tabs.length > 1 && (
-          <div className="flex items-center gap-1 border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-1 overflow-x-auto">
+        {/* Persistent Multi-Tab Business Browser Workspace Bar */}
+        <div className="hidden md:flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-1 overflow-x-auto">
+          <div className="flex items-center gap-1.5 min-w-0">
             {tabs.map((tab) => {
               const active = tab.id === activeTabId;
               return (
                 <div
                   key={tab.id}
-                  className={`flex items-center gap-2 rounded-md border px-2.5 py-0.5 text-xs max-w-[180px] ${
+                  className={`flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs max-w-[190px] transition ${
                     active
-                      ? "border-[var(--border-strong)] bg-[var(--bg-canvas)] font-medium text-[var(--ink-primary)]"
-                      : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                      ? "border-[var(--border-gold)] bg-[var(--bg-canvas)] font-semibold text-[var(--ink-primary)] shadow-xs"
+                      : "border-transparent text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
                   <button type="button" onClick={() => switchTab(tab.id)} className="truncate cursor-pointer">
                     {tab.title}
                   </button>
-                  <button
-                    type="button"
-                    aria-label={`Close ${tab.title}`}
-                    onClick={() => closeTab(tab.id)}
-                    className="opacity-50 hover:opacity-100 cursor-pointer"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
+                  {tabs.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label={`Close ${tab.title}`}
+                      onClick={() => closeTab(tab.id)}
+                      className="opacity-50 hover:opacity-100 cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
                 </div>
               );
             })}
+            <button
+              type="button"
+              onClick={() => openNewTab("/")}
+              title="Open New Browser Tab"
+              aria-label="New Tab"
+              className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[var(--border-subtle)] px-2 py-1 text-[11px] font-medium text-[var(--ink-muted)] hover:border-[var(--border-gold)] hover:text-[var(--gold-ink)] cursor-pointer"
+            >
+              <Plus className="h-3 w-3" /> Tab
+            </button>
           </div>
-        )}
+          <div className="flex items-center gap-1.5 text-[11px] shrink-0">
+            <button type="button" onClick={() => openNewTab("/showcase", "Indie Launchpad")} className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-0.5 font-medium text-[var(--ink-secondary)] hover:border-[var(--border-gold)] cursor-pointer">
+              <Rocket className="h-3 w-3 text-[var(--brand-gold)]" /> Pitch Indie App
+            </button>
+          </div>
+        </div>
       </header>
 
       <main id="main-content" className="relative flex-1 min-h-0 overflow-hidden pb-14 lg:pb-0">{children}</main>

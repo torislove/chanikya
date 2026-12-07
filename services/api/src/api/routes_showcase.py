@@ -56,6 +56,9 @@ class ProfileIn(BaseModel):
     availability: Literal["open_for_projects", "consulting", "hiring", "closed", "unknown"] = (
         "unknown"
     )
+    category_tag: Literal["indie_app", "saas_app", "ai_tool", "design_agency", "hardware_maker", "consulting_pro"] = "indie_app"
+    live_url: str | None = Field(default=None, max_length=500)
+    pitch_summary: str | None = Field(default=None, max_length=320)
 
 
 class LinkIn(BaseModel):
@@ -96,6 +99,7 @@ async def list_showcase(
     request: Request,
     q: str | None = Query(default=None, max_length=120),
     profile_type: str | None = Query(default=None, pattern="^(business|professional|student_researcher)$"),
+    category_tag: str | None = Query(default=None, max_length=40),
     country: str | None = Query(default=None, min_length=2, max_length=2),
     limit: int = Query(default=24, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
@@ -108,24 +112,28 @@ async def list_showcase(
         is_published
         AND ($1::text IS NULL OR display_name ILIKE '%' || $1 || '%'
              OR COALESCE(headline, '') ILIKE '%' || $1 || '%'
+             OR COALESCE(pitch_summary, '') ILIKE '%' || $1 || '%'
              OR COALESCE(city, '') ILIKE '%' || $1 || '%'
              OR array_to_string(skills, ' ') ILIKE '%' || $1 || '%')
         AND ($2::text IS NULL OR profile_type::text = $2)
         AND ($3::text IS NULL OR country = $3)
+        AND ($4::text IS NULL OR category_tag = $4)
     """
-    total = await pool.fetchval(f"SELECT count(*) FROM showcase_profiles WHERE {where}", q, profile_type, country_code)
+    total = await pool.fetchval(f"SELECT count(*) FROM showcase_profiles WHERE {where}", q, profile_type, country_code, category_tag)
     rows = await pool.fetch(
         f"""
         SELECT handle, profile_type::text, display_name, headline, country, city,
-               verification_level::text, skills, availability, whatsapp_enabled, placement
+               verification_level::text, skills, availability, whatsapp_enabled, placement,
+               category_tag, live_url, pitch_summary, upvotes
         FROM showcase_profiles
         WHERE {where}
-        ORDER BY (verification_level <> 'self_listed') DESC, created_at DESC
-        LIMIT $4 OFFSET $5
+        ORDER BY upvotes DESC, (verification_level <> 'self_listed') DESC, created_at DESC
+        LIMIT $5 OFFSET $6
         """,
         q,
         profile_type,
         country_code,
+        category_tag,
         limit,
         offset,
     )
@@ -147,11 +155,18 @@ async def create_profile(payload: ProfileIn, request: Request) -> dict[str, Any]
     if country is None:
         raise HTTPException(status_code=422, detail="country must be an ISO 3166-1 alpha-2 code")
 
-    refused = refusal_in_text(payload.display_name, payload.headline, payload.bio)
+    refused = refusal_in_text(payload.display_name, payload.headline, payload.bio, payload.pitch_summary)
     if refused:
         raise HTTPException(
             status_code=422, detail=f"text contains {refused}: never collected or stored"
         )
+
+    clean_live_url: str | None = None
+    if payload.live_url and payload.live_url.strip():
+        try:
+            clean_live_url = safe_public_url(payload.live_url)
+        except ShowcaseError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
 
     phone = None
     if payload.primary_phone:
@@ -163,8 +178,8 @@ async def create_profile(payload: ProfileIn, request: Request) -> dict[str, Any]
             INSERT INTO showcase_profiles
                 (handle, profile_type, display_name, headline, bio, country, city, pincode,
                  primary_phone, whatsapp_enabled, public_email, registry_id_masked,
-                 skills, availability, is_published)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,true)
+                 skills, availability, category_tag, live_url, pitch_summary, is_published)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,true)
             RETURNING id, handle, verification_level
             """,
             handle,
@@ -181,6 +196,9 @@ async def create_profile(payload: ProfileIn, request: Request) -> dict[str, Any]
             _mask_registry(payload.registry_id),
             [skill.strip()[:40] for skill in payload.skills if skill.strip()][:20],
             payload.availability,
+            payload.category_tag,
+            clean_live_url,
+            payload.pitch_summary.strip() if payload.pitch_summary else None,
         )
     except asyncpg.UniqueViolationError:
         raise HTTPException(status_code=409, detail="that handle is already taken") from None
@@ -241,6 +259,10 @@ async def get_profile(handle: str, request: Request) -> dict[str, Any]:
         "primary_phone": row["primary_phone"],
         "public_email": row["public_email"],
         "placement": row["placement"],
+        "category_tag": dict(row).get("category_tag") or "indie_app",
+        "live_url": dict(row).get("live_url"),
+        "pitch_summary": dict(row).get("pitch_summary"),
+        "upvotes": int(dict(row).get("upvotes") or 0),
         "links": [dict(link) for link in links],
         "media": [
             {**dict(item), "url": f"/media/{item['storage_key']}", "storage_key": None}
@@ -251,6 +273,18 @@ async def get_profile(handle: str, request: Request) -> dict[str, Any]:
         "domains": [dict(domain) for domain in domains],
         "proofs": [dict(proof) for proof in proofs],
     }
+
+
+@router.post("/showcase/{handle}/upvote")
+async def upvote_showcase(handle: str, request: Request) -> dict[str, Any]:
+    """Boost an indie app, SaaS launch, or verified work showcase."""
+    row = await request.app.state.pool.fetchrow(
+        "UPDATE showcase_profiles SET upvotes = upvotes + 1 WHERE handle = $1 RETURNING handle, upvotes",
+        handle.lower(),
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="profile not found")
+    return {"handle": row["handle"], "upvotes": int(row["upvotes"])}
 
 
 @router.post("/showcase/{handle}/links", status_code=201)

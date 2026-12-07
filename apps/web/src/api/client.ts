@@ -277,6 +277,16 @@ export const api = {
   },
   listSiteInquiries: (slug: string, signal?: AbortSignal) =>
     request<{ inquiries: StoreInquiry[] }>(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries`, { signal }),
+  updateInquiryStatus: async (slug: string, inquiryId: string, status: "new" | "contacted" | "quoted" | "won") => {
+    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries/${encodeURIComponent(inquiryId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Status update failed (${res.status})`, res.status);
+    return data as { id: string; status: string; detail: string };
+  },
   sendInquiry: (slug: string, payload: Record<string, unknown>) =>
     post<{ id: string; created_at: string; detail: string }>(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries`, payload),
   // Chanikya Sabha Business Social Feed (B2B & B2C + Personalized For You)
@@ -448,11 +458,13 @@ export const api = {
   createGroupThread: (slug: string, payload: Record<string, unknown>) =>
     post<{ thread: GroupThread; detail: string }>(`/api/v1/groups/${encodeURIComponent(slug)}/threads`, payload),
   // Verified Showcase Profiles
-  listShowcase: (params?: { q?: string; profile_type?: string; country?: string }) =>
+  listShowcase: (params?: { q?: string; profile_type?: string; category_tag?: string; country?: string }) =>
     request<{ total: number; count: number; profiles: ShowcaseSummary[] }>("/showcase", { params }),
   getShowcase: (handle: string) => request<ShowcaseProfile>(`/showcase/${encodeURIComponent(handle)}`),
   createShowcase: (payload: Record<string, unknown>) =>
     post<{ id: string; handle: string; verification_level: string; detail: string }>("/showcase", payload),
+  upvoteShowcase: (handle: string) =>
+    post<{ handle: string; upvotes: number }>(`/showcase/${encodeURIComponent(handle)}/upvote`, {}),
   addShowcaseLink: (handle: string, payload: { kind: string; url: string; label?: string }) =>
     post<{ state: string; url: string }>(`/showcase/${encodeURIComponent(handle)}/links`, payload),
   claimDomain: (handle: string, payload: { domain: string; method: "dns_txt" | "file" }) =>

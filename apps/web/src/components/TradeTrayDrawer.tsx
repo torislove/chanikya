@@ -2,10 +2,11 @@ import React, { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { flexRender } from "@tanstack/react-table";
 import { type LegacyColumnDef, getCoreRowModel, useLegacyTable } from "@tanstack/react-table/legacy";
-import { CheckCircle2, Columns3, MessageCircle, Send, ShoppingBag, Trash2, X } from "lucide-react";
+import { CheckCircle2, Columns3, FileText, MessageCircle, Send, ShoppingBag, Trash2, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { useTradeTray } from "../context/TradeTrayContext";
+import { QuoteGeneratorModal } from "./site/QuoteGeneratorModal";
 
 interface SpecRow {
   metric: string;
@@ -36,6 +37,7 @@ export function TradeTrayDrawer() {
   const [sending, setSending] = useState(false);
   const [sentMsg, setSentMsg] = useState<string | null>(null);
   const [sendErr, setSendErr] = useState<string | null>(null);
+  const [showQuoteSheet, setShowQuoteSheet] = useState(false);
 
   const specRows: SpecRow[] = useMemo(() => {
     if (!compareItems.length) return [];
@@ -354,16 +356,25 @@ export function TradeTrayDrawer() {
                         placeholder="Delivery city, custom packaging, or target price notes…"
                         className="sm:col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
                       />
-                      <div className="sm:col-span-2 flex items-center justify-between gap-2">
+                      <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] text-[var(--ink-secondary)]">0% middleman markup · Delivered straight to each seller</span>
-                        <button
-                          type="submit"
-                          disabled={sending}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-bold text-[var(--accent-ink)] cursor-pointer disabled:opacity-50"
-                        >
-                          <Send className="h-3.5 w-3.5" />
-                          {sending ? "Sending RFQ…" : `Send Direct RFQ (${cartItems.length} Items)`}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowQuoteSheet(true)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-bold text-[var(--gold-ink)] cursor-pointer"
+                          >
+                            <FileText className="h-3.5 w-3.5" /> Estimate PDF
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={sending}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-bold text-[var(--accent-ink)] cursor-pointer disabled:opacity-50"
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                            {sending ? "Sending RFQ…" : `Send Direct RFQ (${cartItems.length} Items)`}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </form>
@@ -372,6 +383,23 @@ export function TradeTrayDrawer() {
             )}
           </div>
         </div>
+      )}
+
+      {showQuoteSheet && (
+        <QuoteGeneratorModal
+          buyerName={buyerName}
+          buyerContact={buyerContact}
+          lines={cartItems.map((c) => ({
+            title: c.title,
+            seller: c.trade_name,
+            qty: c.qty,
+            unit: c.unit,
+            unitPrice: c.price_amount ?? null,
+            currency: c.currency,
+          }))}
+          notes={note}
+          onClose={() => setShowQuoteSheet(false)}
+        />
       )}
     </>
   );

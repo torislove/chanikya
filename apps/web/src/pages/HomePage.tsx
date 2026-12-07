@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowRight,
+  ArrowUp,
   Briefcase,
   Building2,
   Code2,
@@ -10,16 +11,18 @@ import {
   Megaphone,
   Phone,
   Plus,
+  Rocket,
   Search,
   ShieldCheck,
   Store,
   Sparkles,
   Users,
 } from "lucide-react";
+import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
 import { SearchModes, type WebSearchMode } from "../components/SearchModes";
-import type { SuggestItem } from "../types";
+import type { ShowcaseSummary, SuggestItem } from "../types";
 
 const QUICK_CATEGORIES = [
   { label: "Dentists in Guntur", q: "dentists in guntur" },
@@ -47,9 +50,15 @@ const SUGGESTION_KIND: Partial<Record<WebSearchMode, SuggestItem["kind"]>> = {
 
 export function HomePage() {
   const { t } = useTranslation();
-  const { navigate, setXrayOpen, setBuddhiOpen, askBuddhi, addRecentSearch, userLocation } = useAppState();
+  const { navigate, setXrayOpen, openXrayFor, setBuddhiOpen, askBuddhi, addRecentSearch, userLocation } = useAppState();
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<WebSearchMode>("all");
+  const [graderInput, setGraderInput] = useState("");
+  const [launches, setLaunches] = useState<ShowcaseSummary[]>([]);
+
+  useEffect(() => {
+    api.listShowcase().then((res) => setLaunches(res.profiles.slice(0, 3))).catch(() => undefined);
+  }, []);
 
   const handleSearchSubmit = (text: string, scope: WebSearchMode) => {
     const q = text.trim();
@@ -283,6 +292,79 @@ export function HomePage() {
                 <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
               </button>
             </div>
+          </section>
+        </div>
+
+        <div className="grid gap-4 text-start md:grid-cols-2">
+          {/* Free Customer Acquisition Hook: Business Health & Domain Grader */}
+          <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--gold-ink)]">Free Customer Acquisition Tool</div>
+                <h2 className="font-heading text-base font-bold text-[var(--ink-primary)]">Instant Business Trust &amp; Store Grader</h2>
+              </div>
+              <ShieldCheck className="h-5 w-5 text-[var(--brand-gold)] shrink-0" />
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              Enter your existing website (`example.com`) to inspect SSL &amp; Registry trust, or enter your business name to launch your free store in 60 seconds.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={graderInput}
+                onChange={(e) => setGraderInput(e.target.value)}
+                placeholder="Enter shop name or domain (e.g. myshop.com)"
+                className="flex-1 min-w-[180px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 py-2 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const val = graderInput.trim();
+                  if (val.includes(".") && !val.includes(" ")) {
+                    openXrayFor(val);
+                  } else {
+                    navigate(`/add${val ? `?name=${encodeURIComponent(val)}` : ""}`);
+                  }
+                }}
+                className="rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] cursor-pointer shrink-0"
+              >
+                {graderInput.includes(".") && !graderInput.includes(" ") ? "Inspect Domain →" : "Launch Free Store →"}
+              </button>
+            </div>
+          </section>
+
+          {/* Trending Indie Apps, Startups & Pro Showcases */}
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--gold-ink)]">Chanikya Launchpad</div>
+                <h2 className="font-heading text-base font-bold text-[var(--ink-primary)]">Trending Indie Apps &amp; Startups</h2>
+              </div>
+              <button type="button" onClick={() => navigate("/showcase")} className="inline-flex items-center gap-1 text-xs font-bold text-[var(--gold-ink)] hover:underline cursor-pointer">
+                <Rocket className="h-3.5 w-3.5" /> Pitch Yours Free
+              </button>
+            </div>
+            {launches.length > 0 ? (
+              <div className="space-y-1.5">
+                {launches.map((l) => (
+                  <button
+                    key={l.handle}
+                    type="button"
+                    onClick={() => navigate(`/u/${l.handle}`)}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-start hover:border-[var(--border-gold)] cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[var(--ink-primary)] truncate">{l.display_name}</div>
+                      <div className="text-[11px] text-[var(--ink-muted)] truncate">{l.headline}</div>
+                    </div>
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-[var(--gold-ink)] shrink-0">
+                      <ArrowUp className="h-3 w-3" /> {l.upvotes ?? 0}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--ink-muted)]">Showcase SaaS apps, AI tools &amp; creative studios free on Chanikya Launchpad.</p>
+            )}
           </section>
         </div>
 
