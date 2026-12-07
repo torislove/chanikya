@@ -16,9 +16,9 @@ from shared_schemas.phones import normalize_phone
 from shared_schemas.refusals import assert_no_identity_numbers
 
 from .listing_owner import (
+    can_manage_site,
     new_owner_token,
     owner_digest,
-    owns_listing,
     publishing_profile,
     read_owner_token,
     remember_owner,
@@ -536,7 +536,7 @@ async def get_site(slug: str, request: Request) -> dict[str, Any]:
     base = str(request.base_url).rstrip("/")
     return {
         "profile": _serialize_profile(row),
-        "can_manage": owns_listing(request, row.get("publishing_owner_digest")),
+        "can_manage": await can_manage_site(pool, request, row),
         "items": [_serialize_item(it) for it in items],
         "photos": photos_list,
         "photo_quota": {

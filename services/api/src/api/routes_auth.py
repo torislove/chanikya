@@ -2,39 +2,23 @@
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import json
-import os
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from .listing_owner import owner_digest, read_owner_token
+from .listing_owner import (
+    SESSION_COOKIE,
+    owner_digest,
+    read_account_id,
+    read_owner_token,
+    sign_account_id,
+)
 from .routes_business_site import _check_no_pii, _pool_or_503
 from .routes_verify import _normalize_target, verify_contact_token
 
 router = APIRouter(tags=["auth"])
-
-SESSION_COOKIE = "chanikya_account_session"
-_SESSION_SECRET = os.environ.get("CHANIKYA_SESSION_SECRET", "chanikya-local-session-signing-key").encode("utf-8")
-
-
-def _sign_account_id(account_id: str) -> str:
-    sig = hmac.new(_SESSION_SECRET, account_id.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
-    return f"{account_id}.{sig}"
-
-
-def read_account_id(request: Request) -> str | None:
-    raw = request.cookies.get(SESSION_COOKIE, "")
-    if "." not in raw:
-        return None
-    account_id, sig = raw.split(".", 1)
-    expected = hmac.new(_SESSION_SECRET, account_id.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
-    if hmac.compare_digest(sig, expected):
-        return account_id
-    return None
 
 
 class OtpLoginIn(BaseModel):
@@ -105,7 +89,7 @@ async def otp_login(payload: OtpLoginIn, request: Request, response: Response) -
     )
     account = _serialize_account(row)
 
-    signed = _sign_account_id(account["id"])
+    signed = sign_account_id(account["id"])
     response.set_cookie(
         SESSION_COOKIE,
         signed,

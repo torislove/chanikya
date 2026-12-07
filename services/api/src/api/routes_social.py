@@ -10,7 +10,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Upload
 from pydantic import BaseModel, ConfigDict, Field
 from shared_schemas.refusals import assert_no_identity_numbers
 
-from .listing_owner import owner_digest, publishing_profile, read_owner_token
+from .listing_owner import owner_digest, publishing_profile, read_owner_token, signed_in_account
 from .routes_business_media import MEDIA_ROOT, _sanitize_image
 
 router = APIRouter(tags=["business_social"])
@@ -41,20 +41,36 @@ class BusinessPostIn(BaseModel):
 @router.get("/api/v1/feed/publishing-profiles")
 async def publishing_profiles(request: Request) -> dict[str, Any]:
     token = read_owner_token(request)
-    if token is None:
-        return {"sites": []}
     pool = getattr(request.app.state, "pool", None)
     if pool is None:
-        raise HTTPException(status_code=503, detail="database unavailable")
-    rows = await pool.fetch(
-        """
-        SELECT slug, trade_name, city FROM business_profiles
-        WHERE publishing_owner_digest = $1
-        ORDER BY trade_name, slug
-        """,
-        owner_digest(token),
-    )
-    return {"sites": [dict(row) for row in rows]}
+        return {"sites": []}
+    acc = await signed_in_account(pool, request)
+    if token is None and acc is None:
+        return {"sites": []}
+    if acc is None:
+        rows = await pool.fetch(
+            """
+            SELECT slug, trade_name, city FROM business_profiles
+            WHERE publishing_owner_digest = $1
+            ORDER BY trade_name, slug
+            """,
+            owner_digest(token),
+        )
+    else:
+        digest = owner_digest(token) if token else None
+        rows = await pool.fetch(
+            """
+            SELECT slug, trade_name, city FROM business_profiles
+            WHERE ($1::text IS NOT NULL AND publishing_owner_digest = $1)
+               OR ($2::text = 'phone' AND phone_verified = true AND phone = $3)
+               OR ($2::text = 'email' AND email_verified = true AND lower(email) = lower($3))
+            ORDER BY trade_name, slug
+            """,
+            digest,
+            acc["channel"],
+            acc["contact_target"],
+        )
+    return {"sites": [{"slug": r["slug"], "trade_name": r["trade_name"], "city": r["city"]} for r in rows]}
 
 
 @router.post("/api/v1/feed/upload-photo", status_code=201)

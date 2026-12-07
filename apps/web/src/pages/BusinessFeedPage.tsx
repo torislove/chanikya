@@ -315,7 +315,7 @@ export function BusinessFeedPage() {
                   <button
                     type="button"
                     aria-label="Sign out"
-                    onClick={() => api.logoutAccount().then(() => setAccount(null))}
+                    onClick={() => api.logoutAccount().then(() => { setAccount(null); window.dispatchEvent(new Event("chanikya:auth-changed")); })}
                     className="rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
                     <LogOut className="h-3.5 w-3.5" />

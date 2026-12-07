@@ -88,7 +88,7 @@ class FakeSocialV5Pool:
             }
             self.accounts[aid] = acc
             return acc
-        if "SELECT * FROM chanikya_accounts WHERE id =" in sql:
+        if "FROM chanikya_accounts WHERE id =" in sql:
             return self.accounts.get(str(args[0]))
         if "FROM business_profiles" in sql and "slug =" in sql:
             slug = str(args[0]).lower()
@@ -253,6 +253,16 @@ def test_otp_account_signin_interests_and_logout() -> None:
     me = c.get("/api/v1/auth/me")
     assert me.status_code == 200
     assert me.json()["signed_in"] is True
+
+    # Signed-in OTP owner unlocks publishing & story posting without separate browser cookie
+    pubs = c.get("/api/v1/feed/publishing-profiles")
+    assert pubs.status_code == 200
+    assert pubs.json()["sites"][0]["slug"] == "guntur-cnc-works"
+    otp_story = c.post(
+        "/api/v1/stories",
+        json={"profile_slug": "guntur-cnc-works", "story_kind": "promo", "headline": "Signed-in OTP Story"},
+    )
+    assert otp_story.status_code == 201
 
     upd = c.put(
         "/api/v1/auth/interests",

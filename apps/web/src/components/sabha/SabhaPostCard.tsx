@@ -155,7 +155,7 @@ export function SabhaPostCard({
           </div>
         )}
 
-        {photos.length > 0 && !linked && (
+        {photos.length > 0 && (
           <div className="relative group overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
             <div ref={emblaRef} className="overflow-hidden">
               <div className="flex">

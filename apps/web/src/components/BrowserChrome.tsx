@@ -62,7 +62,12 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
   const [authOpen, setAuthOpen] = useState(false);
 
   useEffect(() => {
-    api.authMe().then((res) => setAccount(res.account)).catch(() => undefined);
+    const syncAuth = () => {
+      api.authMe().then((res) => setAccount(res.account)).catch(() => undefined);
+    };
+    syncAuth();
+    window.addEventListener("chanikya:auth-changed", syncAuth);
+    return () => window.removeEventListener("chanikya:auth-changed", syncAuth);
   }, []);
 
   useEffect(() => {

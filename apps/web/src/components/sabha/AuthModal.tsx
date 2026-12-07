@@ -56,6 +56,7 @@ export function AuthModal({ onSuccess, onClose }: AuthModalProps) {
         display_name: displayName.trim() || "Chanikya Member",
         role_type: roleType,
       });
+      window.dispatchEvent(new Event("chanikya:auth-changed"));
       onSuccess(login.account);
       onClose();
     } catch (ex) {
