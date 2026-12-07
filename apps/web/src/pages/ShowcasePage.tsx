@@ -6,9 +6,10 @@ import { VerificationBadge, formatCountry } from "../components/Badges";
 import type { ShowcaseSummary } from "../types";
 
 export function ShowcasePage() {
-  const { navigate, country } = useAppState();
+  const { activeTab, navigate, country } = useAppState();
+  const initialQ = new URLSearchParams(activeTab.route.split("?")[1] || "").get("q") || "";
   const [profiles, setProfiles] = useState<ShowcaseSummary[]>([]);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQ);
   const [ptype, setPtype] = useState("");
   const [showCreate, setShowCreate] = useState(false);
 
@@ -59,12 +60,12 @@ export function ShowcasePage() {
     <div className="mx-auto max-w-5xl px-4 py-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--accent)]">
-            <Layers className="h-4 w-4" /> Verified Showcase
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-gold)]">
+            <Layers className="h-4 w-4" /> Free Business &amp; Freelancer Pages
           </div>
-          <h1 className="mt-1 text-xl font-semibold">Proof-of-work profiles for businesses, professionals &amp; students</h1>
+          <h1 className="mt-1 font-heading text-2xl font-bold">Showcase your work and attract real customers</h1>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-            Organic ranking only. Upload work samples (EXIF &amp; GPS automatically stripped), claim your domain, and prove channels.
+            100% organic ranking. Upload work samples, verify your website domain, and receive direct calls or WhatsApp leads with zero commission.
           </p>
         </div>
         <button

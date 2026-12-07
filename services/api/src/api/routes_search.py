@@ -9,8 +9,9 @@ from fastapi.responses import StreamingResponse
 
 from .blocking import host_of
 from .export import cards_to_csv, cards_to_vcards, safe_filename
-from .schemas import BusinessDetailResponse, Card, NewsItem, SearchResponse, XRayResponse
+from .schemas import BusinessDetailResponse, Card, SearchResponse, XRayResponse
 from .sse import sse_event
+from .suggest import correct_query
 
 router = APIRouter(tags=["search"])
 
@@ -75,17 +76,20 @@ async def search(
     limit: int = Query(default=20, ge=1, le=MAX_LIMIT),
     offset: int = Query(default=0, ge=0, le=10_000),
     mode: str = Query(default="auto", pattern="^(auto|b2c|b2b)$"),
+    exact: bool = Query(default=False),
 ) -> SearchResponse:
     await _enforce_rate_limit(request)
     country_norm = country.upper() if country else None
+    corr = correct_query(q) if (q and not exact) else None
+    effective_q = corr.corrected if (corr and corr.was_corrected) else q
     engine = "postgres"
     rows: list[dict[str, Any]] = []
     total = 0
 
     search_index = getattr(request.app.state, "search_index", None)
-    if search_index is not None and q:
+    if search_index is not None and effective_q:
         meili = await search_index.query(
-            q,
+            effective_q,
             country=country_norm,
             city=city,
             category=category,
@@ -102,7 +106,7 @@ async def search(
 
     if not rows:
         rows, total = await request.app.state.repository.search(
-            q=q,
+            q=effective_q,
             country=country_norm,
             city=city,
             category=category,
@@ -115,7 +119,16 @@ async def search(
         )
 
     cards = [_card(row) for row in rows]
-    return SearchResponse(query=q, mode=mode, engine=engine, total=total, count=len(cards), cards=cards)
+    return SearchResponse(
+        query=q,
+        corrected_query=corr.corrected if (corr and corr.was_corrected) else None,
+        was_corrected=bool(corr and corr.was_corrected),
+        mode=mode,
+        engine=engine,
+        total=total,
+        count=len(cards),
+        cards=cards,
+    )
 
 
 @router.post("/search/sync", tags=["search"])
@@ -168,7 +181,6 @@ async def xray(
         contacts=data.get("contacts", []),
         registries=data.get("registries", []),
         showcase=data.get("showcase"),
-        news=[NewsItem(**item) for item in data.get("news", [])],
     )
 
 

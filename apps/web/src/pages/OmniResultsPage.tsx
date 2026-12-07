@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowUpRight,
   Bookmark,
   Briefcase,
   Building2,
-  ExternalLink,
-  GraduationCap,
   MapPin,
+  Megaphone,
   MessageCircle,
   Phone,
-  SlidersHorizontal,
   Sparkles,
+  Store,
+  Users,
   Volume2,
 } from "lucide-react";
 import { api } from "../api/client";
@@ -20,30 +19,43 @@ import {
   VerificationBadge,
   contactHref,
   formatCountry,
+  formatDistance,
   formatFreshness,
 } from "../components/Badges";
 import { BusinessDrawer } from "../components/BusinessDrawer";
 import { MapPanel } from "../components/MapPanel";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
-import { BuddhiSparkIcon } from "../components/SanskritIcons";
 import type { BuddhiResponse, OmniResponse, SearchScope } from "../types";
 
+type ResultTab = "all" | "business" | "sites" | "feed" | "groups" | "jobs";
+
+const RESULT_TABS: Array<{ id: ResultTab; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "business", label: "Businesses & Map" },
+  { id: "sites", label: "Websites & Stores" },
+  { id: "feed", label: "Social Feed" },
+  { id: "groups", label: "Groups" },
+  { id: "jobs", label: "Jobs" },
+];
+
 export function OmniResultsPage() {
-  const { activeTab, country, navigate, openXrayFor, vault, toggleSaveBusiness, toggleSavePaper } = useAppState();
+  const { activeTab, country, navigate, openXrayFor, vault, toggleSaveBusiness, userLocation } = useAppState();
   const params = useMemo(() => new URLSearchParams(activeTab.route.split("?")[1] || ""), [activeTab.route]);
 
   const qParam = params.get("q") || "";
-  const scopeParam = (params.get("scope") || "auto") as string;
-  const aiParam = params.get("ai") === "1";
+  const exactParam = params.get("exact") === "1";
+  const latParam = params.get("lat") ? Number(params.get("lat")) : userLocation?.lat;
+  const lonParam = params.get("lon") ? Number(params.get("lon")) : userLocation?.lon;
+  const radiusParam = params.get("radius_m") ? Number(params.get("radius_m")) : (latParam != null ? 25000 : undefined);
 
   const [queryInput, setQueryInput] = useState(qParam);
+  const [tab, setTab] = useState<ResultTab>("all");
   const [data, setData] = useState<OmniResponse | null>(null);
-  const [buddhi, setBuddhi] = useState<BuddhiResponse | null>(null);
+  const [aiBrief, setAiBrief] = useState<BuddhiResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerId, setDrawerId] = useState<string | null>(null);
-  const [showRefine, setShowRefine] = useState(false);
   const [speaking, setSpeaking] = useState(false);
 
   useEffect(() => {
@@ -56,21 +68,25 @@ export function OmniResultsPage() {
     setLoading(true);
     setError(null);
 
-    const apiScope = ["artha", "gurukul", "karya", "showcase"].includes(scopeParam) ? scopeParam : "auto";
     api
       .buddhiAsk({
         q: qParam.trim(),
         country: country !== "ALL" ? country : undefined,
-        scope: apiScope,
+        scope: "auto",
+        active_mode: "all",
+        exact: exactParam,
+        lat: latParam,
+        lon: lonParam,
+        radius_m: radiusParam,
       })
       .then((res) => {
         if (!cancelled) {
-          setBuddhi(res);
+          setAiBrief(res);
           setData(res.intelligence);
         }
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not resolve intelligence");
+        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load search results.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -79,7 +95,7 @@ export function OmniResultsPage() {
     return () => {
       cancelled = true;
     };
-  }, [qParam, scopeParam, country, aiParam]);
+  }, [qParam, exactParam, country, latParam, lonParam, radiusParam]);
 
   const speakSummary = (text: string) => {
     if (!("speechSynthesis" in window)) return;
@@ -89,6 +105,7 @@ export function OmniResultsPage() {
       return;
     }
     const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "en-US";
     utter.onend = () => setSpeaking(false);
     utter.onerror = () => setSpeaking(false);
     setSpeaking(true);
@@ -98,156 +115,167 @@ export function OmniResultsPage() {
   const handleSearchSubmit = (nextQ: string, scope: SearchScope) => {
     const trimmed = nextQ.trim();
     if (!trimmed) return;
-    if (scope === "gurukul") {
-      navigate(`/study?q=${encodeURIComponent(trimmed)}`);
-      return;
-    }
-    if (scope === "karya") {
-      navigate(`/jobs?q=${encodeURIComponent(trimmed)}`);
-      return;
-    }
-    if (scope === "showcase") {
-      navigate(`/showcase`);
-      return;
-    }
-    navigate(`/omni?q=${encodeURIComponent(trimmed)}&scope=${scope}${scope === "buddhi" ? "&ai=1" : ""}`);
+    const locSuffix = userLocation ? `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : "";
+    navigate(`/omni?q=${encodeURIComponent(trimmed)}&scope=${scope}${locSuffix}`);
   };
 
   const parsed = data?.parsed;
   const cards = data?.businesses.cards || [];
+  const sites = data?.sites || [];
+  const storeItems = data?.store_items || [];
+  const posts = data?.posts || [];
+  const groups = data?.groups || [];
+  const jobs = data?.jobs.items || [];
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 py-5 space-y-5">
-      <div className="mx-auto max-w-3xl">
-        <ModeBarAboveSearch query={queryInput} onQueryChange={setQueryInput} onSubmit={handleSearchSubmit} />
+    <div className="mx-auto max-w-6xl px-4 py-5 space-y-5">
+      <ModeBarAboveSearch query={queryInput} onQueryChange={setQueryInput} onSubmit={handleSearchSubmit} />
+
+      {/* Google-Style Horizontal Result Tabs */}
+      <div className="flex items-center gap-5 border-b border-[var(--border-subtle)] overflow-x-auto">
+        {RESULT_TABS.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`relative pb-2.5 text-xs whitespace-nowrap transition cursor-pointer ${
+                active ? "font-semibold text-[var(--ink-primary)]" : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              {t.label}
+              {active && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[var(--brand-gold)]" />}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => navigate(`/search?q=${encodeURIComponent(parsed?.effective_query || qParam)}`)}
+          className="ml-auto pb-2.5 text-xs font-medium text-[var(--brand-gold)] whitespace-nowrap hover:underline cursor-pointer"
+        >
+          Advanced Filters &amp; CSV Export →
+        </button>
       </div>
 
-      {/* Auto-Detected Intelligence Chips + Quiet Optional Refine */}
-      {parsed && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">Auto-Detected:</span>
-            {(parsed.city || parsed.country) && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2.5 py-0.5 font-medium text-[var(--accent)]">
-                <MapPin className="h-3 w-3" /> {[parsed.city, formatCountry(parsed.country)].filter(Boolean).join(", ")}
-              </span>
-            )}
-            {parsed.category_name && (
-              <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-0.5 font-medium">
-                {parsed.category_name}
-              </span>
-            )}
-            {parsed.host && (
-              <span className="rounded-full border border-[color:rgba(52,199,145,0.4)] bg-[var(--ok-soft)] px-2.5 py-0.5 font-mono-tabular text-[var(--ok)]">
-                X-Ray: {parsed.host}
-              </span>
-            )}
-            <span className="text-[var(--ink-muted)]">Engine: {data?.engine}</span>
-          </div>
-
+      {/* Google-Style Auto Typo Correction Banner */}
+      {!loading && parsed?.was_corrected && parsed.corrected_query && (
+        <div className="rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-4 py-2.5 text-sm">
+          <span>Showing results for </span>
+          <strong className="font-semibold text-[var(--ink-primary)]">{parsed.corrected_query}</strong>
+          <span className="mx-2 text-[var(--ink-muted)]">·</span>
           <button
             type="button"
-            onClick={() => setShowRefine(!showRefine)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-xs text-[var(--ink-secondary)] hover:border-[var(--border-gold)] cursor-pointer"
+            onClick={() => navigate(`/omni?q=${encodeURIComponent(parsed.raw)}&exact=1`)}
+            className="text-xs font-medium text-[var(--ink-secondary)] underline hover:text-[var(--ink-primary)] cursor-pointer"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" /> {showRefine ? "Hide Filters" : "Refine"}
-          </button>
-        </div>
-      )}
-
-      {showRefine && (
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3 text-xs">
-          <button type="button" onClick={() => navigate(`/search?q=${encodeURIComponent(qParam)}`)} className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 hover:border-[var(--border-gold)] cursor-pointer">
-            Open Full Filter Matrix &amp; CSV/vCard Export →
-          </button>
-          <button type="button" onClick={() => navigate(`/study?q=${encodeURIComponent(qParam)}`)} className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 hover:border-[var(--border-gold)] cursor-pointer">
-            Search Study &amp; Textbooks →
-          </button>
-          <button type="button" onClick={() => navigate("/jobs")} className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 hover:border-[var(--border-gold)] cursor-pointer">
-            Browse All Karma Jobs →
+            Search instead for “{parsed.raw}”
           </button>
         </div>
       )}
 
       {loading && (
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-8 text-center text-xs text-[var(--ink-muted)]">
-          <Sparkles className="mx-auto mb-2 h-5 w-5 text-[var(--accent)] animate-pulse" />
-          Gathering verified businesses, registry facts, jobs, showcase profiles &amp; open research…
+          <img src="/brand/chanikya-loader.svg" alt="Searching" className="mx-auto mb-2 h-10 w-10" />
+          Searching businesses, websites, storefronts, social posts, groups, and jobs…
         </div>
       )}
 
       {error && <div className="rounded-xl border border-[var(--bad)] bg-[var(--bad-soft)] p-3 text-xs text-[var(--bad)]">{error}</div>}
 
-      {/* Buddhi Grounded AI & Voice Brief */}
-      {!loading && buddhi && (
-        <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-4 space-y-3">
+      {/* Business AI Quick Summary (All tab) */}
+      {!loading && tab === "all" && aiBrief && (
+        <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <BuddhiSparkIcon className="h-4 w-4 text-[var(--accent)]" />
-              <span className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">
-                Buddhi Intelligence Brief
-              </span>
-              <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[var(--ink-muted)]">
-                {buddhi.model}
-              </span>
+              <Sparkles className="h-4 w-4 text-[var(--brand-gold)]" />
+              <span className="font-heading text-xs font-bold text-[var(--ink-primary)]">Business AI Summary</span>
+              {(parsed?.suburb || parsed?.city) && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-subtle)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)]">
+                  <MapPin className="h-3 w-3 text-[var(--brand-gold)]" />
+                  {[parsed.suburb, parsed.city, formatCountry(parsed.country)].filter(Boolean).join(", ")}
+                </span>
+              )}
             </div>
             <button
               type="button"
-              onClick={() => speakSummary(buddhi.speech_text)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium hover:border-[var(--border-gold)] cursor-pointer"
+              onClick={() => speakSummary(aiBrief.speech_text)}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium cursor-pointer"
             >
-              <Volume2 className="h-3.5 w-3.5 text-[var(--accent)]" />
-              {speaking ? "Stop Speaking" : "Speak Answer"}
+              <Volume2 className="h-3.5 w-3.5" /> {speaking ? "Stop" : "Read Aloud"}
             </button>
           </div>
-          <p className="text-sm leading-relaxed text-[var(--ink-primary)]">{buddhi.summary}</p>
-          {buddhi.followups.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {buddhi.followups.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => handleSearchSubmit(f, "buddhi")}
-                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3 py-1 text-[11px] text-[var(--ink-secondary)] hover:border-[var(--border-gold)] cursor-pointer"
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
-          )}
+          <p className="text-sm leading-relaxed text-[var(--ink-primary)]">{aiBrief.summary}</p>
         </section>
       )}
 
-      {/* Automatic X-Ray Dossier (when a domain is searched) */}
+      {/* Website Verification Match */}
       {!loading && data?.xray && (
-        <section className="rounded-2xl border border-[color:rgba(52,199,145,0.4)] bg-[var(--ok-soft)] p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="text-xs font-bold uppercase tracking-wider text-[var(--ok)]">Automatic Domain X-Ray · {data.xray.host}</div>
-            <div className="text-sm font-semibold">
-              {data.xray.business?.name || data.xray.showcase?.display_name || "No entity matched this domain yet"}
-            </div>
+        <section className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold text-[var(--ok)]">Website Check · {data.xray.host}</div>
+            <div className="text-sm font-semibold">{data.xray.business?.name || data.xray.showcase?.display_name || "Not listed yet"}</div>
           </div>
-          <button
-            type="button"
-            onClick={() => openXrayFor(data.xray!.host)}
-            className="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
-          >
-            Open Full X-Ray Sidebar
+          <button type="button" onClick={() => openXrayFor(data.xray!.host)} className="rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer">
+            Inspect Website
           </button>
         </section>
       )}
 
-      {/* Split Map + Businesses */}
-      {!loading && cards.length > 0 && (
+      {/* Hosted Business Websites & Store Products */}
+      {!loading && (tab === "all" || tab === "sites") && (sites.length > 0 || storeItems.length > 0) && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="inline-flex items-center gap-1.5 font-heading font-bold">
+              <Store className="h-4 w-4 text-[var(--brand-gold)]" /> Hosted Websites &amp; Online Storefronts ({sites.length + storeItems.length})
+            </span>
+            <button type="button" onClick={() => navigate("/sites")} className="text-[var(--brand-gold)] hover:underline cursor-pointer">
+              All Websites &amp; Stores →
+            </button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {sites.map((s) => (
+              <button
+                key={s.slug}
+                type="button"
+                onClick={() => navigate(`/b/${s.slug}`)}
+                className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-4 text-left hover:bg-[var(--accent-soft)] transition cursor-pointer space-y-1.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-heading text-sm font-bold">{s.trade_name}</div>
+                  <VerificationBadge level={s.verification_level} />
+                </div>
+                <div className="text-[11px] text-[var(--brand-gold)] capitalize">{s.business_type.replaceAll("_", " ")} · {s.category}</div>
+                {s.tagline && <p className="text-xs text-[var(--ink-secondary)] line-clamp-2">{s.tagline}</p>}
+                <div className="text-[11px] text-[var(--ink-muted)]">{s.city}, {formatCountry(s.country)} · {s.item_count || 0} store items</div>
+              </button>
+            ))}
+            {storeItems.map((it) => (
+              <button
+                key={it.id}
+                type="button"
+                onClick={() => it.profile_slug && navigate(`/b/${it.profile_slug}`)}
+                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 text-left hover:border-[var(--border-gold)] transition cursor-pointer space-y-1"
+              >
+                <div className="text-xs font-bold text-[var(--brand-gold)]">Store Item · {it.trade_name}</div>
+                <div className="text-sm font-semibold">{it.title}</div>
+                <div className="font-mono-tabular text-xs font-semibold">
+                  {it.price_amount != null ? `${it.currency} ${it.price_amount.toLocaleString()} / ${it.unit}` : "Request Quote"}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Businesses & Map */}
+      {!loading && (tab === "all" || tab === "business") && cards.length > 0 && (
         <section className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold uppercase tracking-[0.14em] text-[var(--accent)]">
-                Businesses &amp; Practitioners ({data?.businesses.total})
+              <span className="inline-flex items-center gap-1.5 font-heading font-bold">
+                <Building2 className="h-4 w-4 text-[var(--brand-gold)]" /> Verified Directory Businesses ({data?.businesses.total})
               </span>
-              <button type="button" onClick={() => navigate(`/search?q=${encodeURIComponent(qParam)}`)} className="text-[var(--accent)] hover:underline cursor-pointer">
-                View all &amp; export CSV/vCard →
-              </button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {cards.map((card) => {
@@ -266,13 +294,14 @@ export function OmniResultsPage() {
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
-                        <button type="button" onClick={() => setDrawerId(card.id)} className="text-left text-sm font-semibold hover:text-[var(--accent)] cursor-pointer">
+                        <button type="button" onClick={() => setDrawerId(card.id)} className="text-left text-sm font-semibold hover:underline cursor-pointer">
                           {card.name}
                         </button>
                         <VerificationBadge level={card.verification_level} />
                       </div>
                       <div className="text-xs text-[var(--ink-muted)]">
-                        <span className="capitalize">{card.kind}</span> · {[card.suburb, card.city, formatCountry(card.country)].filter(Boolean).join(", ")}
+                        {[card.suburb, card.city, formatCountry(card.country)].filter(Boolean).join(", ")}
+                        {card.distance_m != null && <span className="font-mono-tabular"> · {formatDistance(card.distance_m)}</span>}
                       </div>
                       {card.primary_contact && (
                         <div className="flex items-center gap-2 flex-wrap">
@@ -285,20 +314,20 @@ export function OmniResultsPage() {
 
                     <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2 text-[11px]">
                       {phoneHref && (
-                        <a href={phoneHref} className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 font-medium">
+                        <a href={phoneHref} className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium">
                           <Phone className="h-3 w-3 text-[var(--ok)]" /> Call
                         </a>
                       )}
                       {waHref && (
-                        <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 font-medium">
+                        <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium">
                           <MessageCircle className="h-3 w-3 text-[var(--ok)]" /> WhatsApp
                         </a>
                       )}
-                      <button type="button" onClick={() => toggleSaveBusiness(card)} className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 cursor-pointer">
+                      <button type="button" onClick={() => toggleSaveBusiness(card)} className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 cursor-pointer">
                         <Bookmark className="h-3 w-3" /> {saved ? "Saved" : "Save"}
                       </button>
-                      <button type="button" onClick={() => setDrawerId(card.id)} className="ml-auto font-medium text-[var(--accent)] hover:underline cursor-pointer">
-                        Evidence →
+                      <button type="button" onClick={() => setDrawerId(card.id)} className="ml-auto font-medium text-[var(--brand-gold)] hover:underline cursor-pointer">
+                        Details →
                       </button>
                     </div>
                   </article>
@@ -313,70 +342,68 @@ export function OmniResultsPage() {
         </section>
       )}
 
-      {/* Parallel Showcase, Jobs & Study Results */}
-      {!loading && data && (
+      {/* Business Social Feed, Groups & Jobs */}
+      {!loading && (
         <div className="grid gap-4 md:grid-cols-3">
-          {data.showcase.length > 0 && (
+          {(tab === "all" || tab === "feed") && posts.length > 0 && (
             <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-                <Building2 className="h-4 w-4" /> Verified Showcase ({data.showcase.length})
+              <div className="flex items-center gap-1.5 font-heading text-xs font-bold">
+                <Megaphone className="h-4 w-4 text-[var(--brand-gold)]" /> Social Feed ({posts.length})
               </div>
-              {data.showcase.map((p) => (
-                <button key={p.handle} type="button" onClick={() => navigate(`/u/${p.handle}`)} className="block w-full rounded-xl border border-[var(--border-subtle)] p-2.5 text-left hover:border-[var(--border-gold)] cursor-pointer">
-                  <div className="text-xs font-semibold">{p.display_name} <span className="font-mono-tabular text-[var(--accent)]">@{p.handle}</span></div>
-                  <div className="text-[11px] text-[var(--ink-muted)]">{p.headline || p.profile_type}</div>
+              {posts.map((p) => (
+                <button key={p.id} type="button" onClick={() => navigate(`/b/${p.profile_slug}`)} className="block w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 text-left hover:border-[var(--border-gold)] cursor-pointer">
+                  <div className="text-[10px] font-bold uppercase text-[var(--brand-gold)]">{p.post_type.replaceAll("_", " ")} · {p.trade_name}</div>
+                  <div className="text-xs font-semibold">{p.title}</div>
                 </button>
               ))}
             </section>
           )}
 
-          {data.jobs.items.length > 0 && (
+          {(tab === "all" || tab === "groups") && groups.length > 0 && (
             <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-                <Briefcase className="h-4 w-4" /> Fee-Free Karma Jobs ({data.jobs.total})
+              <div className="flex items-center gap-1.5 font-heading text-xs font-bold">
+                <Users className="h-4 w-4 text-[var(--brand-gold)]" /> Community Groups ({groups.length})
               </div>
-              {data.jobs.items.map((j) => (
-                <button key={j.id} type="button" onClick={() => navigate("/jobs")} className="block w-full rounded-xl border border-[var(--border-subtle)] p-2.5 text-left hover:border-[var(--border-gold)] cursor-pointer">
+              {groups.map((g) => (
+                <button key={g.slug} type="button" onClick={() => navigate(`/groups/${g.slug}`)} className="block w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 text-left hover:border-[var(--border-gold)] cursor-pointer">
+                  <div className="text-xs font-semibold">{g.name}</div>
+                  <div className="text-[11px] text-[var(--ink-muted)]">{g.city} · {g.member_count || 0} members</div>
+                </button>
+              ))}
+            </section>
+          )}
+
+          {(tab === "all" || tab === "jobs") && jobs.length > 0 && (
+            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 space-y-2.5">
+              <div className="flex items-center gap-1.5 font-heading text-xs font-bold">
+                <Briefcase className="h-4 w-4 text-[var(--brand-gold)]" /> Fee-Free Jobs ({data?.jobs.total})
+              </div>
+              {jobs.map((j) => (
+                <button key={j.id} type="button" onClick={() => navigate("/jobs")} className="block w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 text-left hover:border-[var(--border-gold)] cursor-pointer">
                   <div className="text-xs font-semibold">{j.title}</div>
                   <div className="text-[11px] text-[var(--ink-muted)]">{j.employer_name} · {j.is_remote ? "Remote" : j.city || j.country}</div>
                 </button>
               ))}
             </section>
           )}
-
-          {data.study && data.study.items.length > 0 && (
-            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--info)]">
-                <GraduationCap className="h-4 w-4" /> Gurukul Open Study ({data.study.count})
-              </div>
-              {data.study.items.map((item) => (
-                <div key={item.url} className="rounded-xl border border-[var(--border-subtle)] p-2.5 space-y-1">
-                  <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold hover:text-[var(--accent)]">
-                    {item.title} <ExternalLink className="h-3 w-3 shrink-0" />
-                  </a>
-                  <div className="flex items-center justify-between text-[10px] text-[var(--ink-muted)]">
-                    <span>{item.source_label}</span>
-                    <button type="button" onClick={() => toggleSavePaper(item)} className="text-[var(--accent)] hover:underline cursor-pointer">
-                      Save to Vault
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
-
-          {data.news.length > 0 && (
-            <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 space-y-2.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">Related Business News</div>
-              {data.news.map((n) => (
-                <a key={n.id} href={n.canonical_url} target="_blank" rel="noopener noreferrer" className="flex items-start justify-between gap-2 text-xs hover:text-[var(--accent)]">
-                  <span>{n.headline}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
-                </a>
-              ))}
-            </section>
-          )}
         </div>
+      )}
+
+      {/* Customer Acquisition Banner */}
+      {!loading && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] px-5 py-3.5 text-xs">
+          <div>
+            <span className="font-semibold text-[var(--ink-primary)]">Own a business or practise as a professional?</span>{" "}
+            <span className="text-[var(--ink-muted)]">Launch your free website &amp; online store, post on the Business Feed, and get direct leads.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/add")}
+            className="rounded-full bg-[var(--accent)] px-4 py-1.5 font-semibold text-[var(--accent-ink)] cursor-pointer shrink-0"
+          >
+            Create Free Website →
+          </button>
+        </section>
       )}
 
       <BusinessDrawer businessId={drawerId} onClose={() => setDrawerId(null)} />

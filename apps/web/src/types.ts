@@ -1,19 +1,34 @@
-export type BrowserMode = "dhyana" | "work" | "study" | "private";
-export type SearchScope = "dhyana" | "artha" | "gurukul" | "karya" | "showcase" | "kavacha" | "buddhi";
-export type ThemeId = "parchment" | "ink";
-export type ThemePreference = "system" | ThemeId;
+export type SearchScope = "all" | "business" | "sites" | "feed" | "groups" | "jobs" | "showcase" | "ai";
+export type ThemeId = "light" | "dark";
 export type JobLane = "student" | "trades" | "pro";
 export type ShieldPreset = "off" | "family" | "strict";
-export type TabLayout = "horizontal" | "vertical";
 export type SearchMode = "auto" | "b2c" | "b2b";
+
+export interface UserLocation {
+  lat: number;
+  lon: number;
+  label?: string;
+}
 
 export interface BrowserTab {
   id: string;
   title: string;
   route: string;
-  pinned?: boolean;
-  hibernated?: boolean;
   lastActiveAt: number;
+}
+
+export interface SuggestItem {
+  text: string;
+  kind: "correction" | "business" | "site" | "product" | "category" | "location" | "group" | "job" | "showcase" | "recent";
+  subtitle?: string;
+  route?: string;
+}
+
+export interface SuggestResponse {
+  query: string;
+  corrected_query: string;
+  was_corrected: boolean;
+  suggestions: SuggestItem[];
 }
 
 export interface BusinessCard {
@@ -47,6 +62,8 @@ export interface BusinessCard {
 
 export interface SearchResponse {
   query?: string | null;
+  corrected_query?: string | null;
+  was_corrected?: boolean;
   mode: string;
   engine: string;
   total: number;
@@ -95,7 +112,6 @@ export interface XRayResult {
     availability: string;
     domain: string;
   } | null;
-  news: NewsItem[];
 }
 
 export interface PillarItem {
@@ -113,51 +129,12 @@ export interface CategoryItem {
   naics: string[];
 }
 
-export interface MarketsSnapshot {
-  as_of: string;
-  simulated: boolean;
-  tickers: Record<string, number>;
-  previous_close: Record<string, number>;
-}
-
-export interface NewsItem {
-  id: string;
-  headline: string;
-  source_name: string;
-  canonical_url: string;
-  published_at?: string | null;
-  country_tag?: string | null;
-  sector_tag?: string | null;
-}
-
 export interface PulseData {
   businesses: number;
   countries: number;
   reachable_pct: number;
   fresh_pct: number;
   top_cities: Array<{ city: string; count: number }>;
-}
-
-export interface GurukulSource {
-  id: string;
-  label: string;
-  licence: string;
-  detail: string;
-  default: boolean;
-}
-
-export interface GurukulItem {
-  source: string;
-  source_label: string;
-  licence: string;
-  title: string;
-  url: string;
-  authors?: string | null;
-  year?: number | null;
-  kind: string;
-  summary?: string | null;
-  open_access: boolean;
-  extra: Record<string, string>;
 }
 
 export interface JobItem {
@@ -224,6 +201,190 @@ export interface ShowcaseProfile {
   proofs: Array<{ proof_class: string; outcome: string; checked_at?: string | null }>;
 }
 
+export interface BusinessSiteProfile {
+  id: string;
+  slug: string;
+  trade_name: string;
+  legal_name?: string | null;
+  business_type: string;
+  category: string;
+  tagline?: string | null;
+  about?: string | null;
+  year_established?: number | null;
+  team_size?: string | null;
+  country: string;
+  city: string;
+  suburb?: string | null;
+  postcode?: string | null;
+  address_line?: string | null;
+  service_radius_km?: number | null;
+  phone?: string | null;
+  whatsapp?: string | null;
+  email?: string | null;
+  external_website?: string | null;
+  registry_authority?: string | null;
+  registry_id?: string | null;
+  operating_hours?: Record<string, string>;
+  payment_methods?: string[];
+  entity_archetype?: "business" | "freelancer_pro" | "branch";
+  state_region?: string | null;
+  landmark?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  service_mode?: "walk_in" | "local_radius" | "nationwide" | "global_remote";
+  secondary_phone?: string | null;
+  bilingual_name?: string | null;
+  extended_details?: Record<string, unknown>;
+  country_verification?: Record<string, unknown>;
+  social_links?: Record<string, string>;
+  genuineness_accepted: boolean;
+  genuineness_accepted_at?: string;
+  genuineness_statement?: string;
+  verification_level: string;
+  item_count?: number;
+  post_count?: number;
+}
+
+export type PhotoCategory =
+  | "logo"
+  | "cover"
+  | "storefront_exterior"
+  | "interior_workspace"
+  | "products_catalog"
+  | "factory_equipment"
+  | "completed_work"
+  | "team"
+  | "certificates_awards";
+
+export interface BusinessPhoto {
+  id: string;
+  profile_id: string;
+  category: PhotoCategory;
+  caption?: string | null;
+  image_url: string;
+  mime_type?: string;
+  file_size_bytes?: number;
+  sort_order?: number;
+  is_cover: boolean;
+  created_at?: string;
+}
+
+export interface PhotoQuota {
+  count: number;
+  max_allowed: number;
+  remaining: number;
+}
+
+export type BusinessProofType =
+  | "business_registration"
+  | "tax_gst_vat_trn"
+  | "trade_license"
+  | "quality_certification"
+  | "professional_council_id"
+  | "storefront_signboard_photo"
+  | "commercial_premises_proof"
+  | "export_chamber_membership"
+  | "award_press_recognition"
+  | "brochure_catalog_pdf"
+  | "other_commercial_proof";
+
+export interface BusinessProof {
+  id: string;
+  profile_id: string;
+  proof_type: BusinessProofType;
+  title: string;
+  issuing_authority?: string | null;
+  reference_number?: string | null;
+  file_url?: string | null;
+  mime_type?: string | null;
+  is_public_on_site: boolean;
+  verification_status: "submitted" | "verified" | "needs_update";
+  notes?: string | null;
+  created_at?: string;
+}
+
+export interface StoreItem {
+  id: string;
+  profile_id?: string;
+  profile_slug?: string;
+  trade_name?: string;
+  city?: string;
+  country?: string;
+  whatsapp?: string | null;
+  title: string;
+  description?: string | null;
+  category?: string | null;
+  price_amount?: number | null;
+  currency: string;
+  unit: string;
+  moq: number;
+  trade_mode: "b2c" | "b2b" | "both";
+  in_stock: boolean;
+  image_url?: string | null;
+  created_at?: string;
+}
+
+export interface BusinessPost {
+  id: string;
+  profile_slug: string;
+  trade_name: string;
+  business_type?: string;
+  category?: string;
+  verification_level?: string;
+  whatsapp?: string | null;
+  phone?: string | null;
+  external_website?: string | null;
+  post_type: "company_news" | "b2b_trade" | "b2c_offer";
+  title: string;
+  body: string;
+  city?: string | null;
+  country: string;
+  tags?: string[];
+  price_hint?: string | null;
+  moq_hint?: string | null;
+  created_at: string;
+}
+
+export interface BusinessGroup {
+  id?: string;
+  slug: string;
+  name: string;
+  industry: string;
+  city: string;
+  country: string;
+  description: string;
+  member_count?: number;
+  thread_count?: number;
+  created_at?: string;
+}
+
+export interface GroupMember {
+  slug: string;
+  trade_name: string;
+  business_type: string;
+  category: string;
+  city: string;
+  country: string;
+  verification_level: string;
+  whatsapp?: string | null;
+  role: string;
+  joined_at: string;
+}
+
+export interface GroupThread {
+  id: string;
+  thread_type: "sourcing_rfq" | "announcement" | "referral" | "discussion";
+  title: string;
+  body: string;
+  profile_slug: string;
+  trade_name: string;
+  city: string;
+  country: string;
+  whatsapp?: string | null;
+  verification_level?: string;
+  created_at: string;
+}
+
 export interface BlockingStatus {
   preset: ShieldPreset;
   presets: string[];
@@ -238,18 +399,22 @@ export interface BlockingStatus {
 
 export interface VaultData {
   businesses: BusinessCard[];
-  papers: GurukulItem[];
   bookmarks: Array<{ id: string; title: string; route: string; savedAt: string }>;
 }
 
 export interface OmniParsedQuery {
   raw: string;
+  effective_query?: string;
+  corrected_query?: string | null;
+  was_corrected?: boolean;
   clean_query?: string | null;
   country?: string | null;
   city?: string | null;
+  suburb?: string | null;
   category_id?: string | null;
   category_name?: string | null;
   host?: string | null;
+  near_me?: boolean;
   intents: string[];
 }
 
@@ -259,30 +424,15 @@ export interface OmniResponse {
   businesses: { total: number; cards: BusinessCard[] };
   jobs: { total: number; items: JobItem[] };
   showcase: ShowcaseSummary[];
+  sites?: BusinessSiteProfile[];
+  store_items?: StoreItem[];
+  posts?: BusinessPost[];
+  groups?: BusinessGroup[];
   xray?: XRayResult | null;
-  news: NewsItem[];
-  study?: {
-    query: string;
-    count: number;
-    items: GurukulItem[];
-  } | null;
-}
-
-export interface PatraResumeDraft {
-  name: string;
-  label: string;
-  email: string;
-  phone: string;
-  city: string;
-  country: string;
-  summary: string;
-  skills: string[];
-  experience: Array<{ company: string; role: string; period: string; summary: string }>;
-  education: Array<{ institution: string; studyType: string; area: string; period: string }>;
 }
 
 export interface BuddhiActionWidget {
-  type: "patra_resume" | "business_form" | "job_form" | "showcase_form" | "kosha_note";
+  type: "business_form" | "job_form" | "showcase_form";
   title: string;
   data: Record<string, unknown>;
 }
@@ -313,13 +463,6 @@ export interface BuddhiMessage {
   action_widget?: BuddhiActionWidget | null;
 }
 
-export interface KoshaNote {
-  id: string;
-  title: string;
-  body: string;
-  updatedAt: string;
-}
-
 export interface GlanceItem {
   title: string;
   subtitle?: string;
@@ -327,45 +470,4 @@ export interface GlanceItem {
   url?: string;
   actionLabel?: string;
   onAction?: () => void;
-}
-
-export type ExploreDomain = "unified" | "artha" | "gurukul" | "karya";
-
-export interface ExploreNode {
-  id: string;
-  label: string;
-  kind: string;
-  subtitle: string;
-  group: number;
-  rank: number;
-  citation: string;
-  x: number;
-  y: number;
-  z: number;
-  meta: Record<string, unknown>;
-}
-
-export interface ExploreEdge {
-  id: string;
-  source: string;
-  target: string;
-  kind: string;
-  label: string;
-  citation: string;
-  review: boolean;
-}
-
-export interface ExploreGraphResponse {
-  domain: ExploreDomain;
-  nodes: ExploreNode[];
-  edges: ExploreEdge[];
-  kind_counts: Record<string, number>;
-  edge_kind_counts: Record<string, number>;
-  metrics: {
-    total_nodes: number;
-    total_edges: number;
-    verified_proofs: number;
-    cities: number;
-    kinds: number;
-  };
 }

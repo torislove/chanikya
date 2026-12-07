@@ -1,128 +1,115 @@
 import { useEffect, useState } from "react";
-import { Palette, Settings as SettingsIcon } from "lucide-react";
+import { Moon, Settings as SettingsIcon, Shield, Sun } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
-import { HERITAGE_THEME_REGISTRY } from "../themeRegistry";
-import type { PulseData, TabLayout } from "../types";
-
-const THEME_GALLERY = [
-  ...HERITAGE_THEME_REGISTRY,
-  { id: "system" as const, name: "System Auto", era: "OS Adaptive", swatch: "#1e293b", note: "Matches OS light/dark automatically" },
-];
+import type { PulseData } from "../types";
 
 const REFUSED = [
   "PAN, Aadhaar, SSN, Tax File Number",
-  "Emirates ID, passport & driving-licence numbers",
-  "Bank account & card details",
-  "Raw identity document images",
+  "Emirates ID, passport, and driving-licence numbers",
+  "Bank account and card details",
+  "Personal identity document uploads",
 ];
 
 export function SettingsPage() {
-  const { theme, setTheme, tabLayout, setTabLayout, compactMode, setCompactMode } = useAppState();
+  const { theme, setTheme, navigate } = useAppState();
   const [status, setStatus] = useState<{ api: string; meilisearch: string; redis: string } | null>(null);
-  const [buddhiStatus, setBuddhiStatus] = useState<Record<string, string | boolean> | null>(null);
+  const [aiStatus, setAiStatus] = useState<Record<string, string | boolean> | null>(null);
   const [pulse, setPulse] = useState<PulseData | null>(null);
 
   useEffect(() => {
     api.systemStatus().then(setStatus).catch(() => setStatus({ api: "unreachable", meilisearch: "unknown", redis: "unknown" }));
-    api.buddhiStatus().then(setBuddhiStatus).catch(() => undefined);
+    api.buddhiStatus().then(setAiStatus).catch(() => undefined);
     api.pulse().then(setPulse).catch(() => undefined);
   }, []);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 space-y-6">
+    <div className="mx-auto max-w-4xl px-4 py-6 space-y-6">
       <div>
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--accent)]">
-          <SettingsIcon className="h-4 w-4" /> Settings, Themes &amp; AI Runtime
+        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
+          <SettingsIcon className="h-4 w-4" /> Settings
         </div>
-        <h1 className="mt-1 font-display-serif text-2xl font-semibold">Dual-stage editorial theme (☼ Parchment &amp; ☾ Cosmic Ink) &amp; runtime honesty</h1>
+        <h1 className="mt-1 font-heading text-2xl font-bold">Appearance, Privacy &amp; System Status</h1>
       </div>
 
-      {/* 6 Signature Themes + System Auto */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">
-            <Palette className="h-4 w-4" /> Dual-Stage Editorial Theme
-          </div>
-          <span className="text-[11px] font-editorial-serif italic text-[var(--ink-muted)]">
-            Explore Constellation automatically keeps a Cosmic Obsidian stage for bright gilt contrast
-          </span>
-        </div>
-        <div className="grid gap-2.5 sm:grid-cols-3">
-          {THEME_GALLERY.map((item) => {
-            const active = theme === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTheme(item.id)}
-                className={`flex items-start gap-3 rounded-xl border p-3 text-left transition cursor-pointer ${
-                  active ? "border-[var(--border-gold)] bg-[var(--accent-soft)]" : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
-                }`}
-              >
-                <span className="mt-0.5 h-5 w-5 shrink-0 rounded-full border border-[var(--border-strong)]" style={{ backgroundColor: item.swatch }} />
-                <div>
-                  <div className="text-xs font-semibold">{item.name}</div>
-                  <div className="text-[10px] uppercase tracking-wider text-[var(--accent)]">{item.era}</div>
-                  <div className="text-[11px] text-[var(--ink-muted)]">{item.note}</div>
-                </div>
-              </button>
-            );
-          })}
+      {/* Pure Light (White) & Dark (Black) Toggle Only */}
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
+        <h2 className="font-heading text-sm font-semibold">Theme</h2>
+        <div className="grid grid-cols-2 gap-3 max-w-md">
+          <button
+            type="button"
+            onClick={() => setTheme("light")}
+            className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition cursor-pointer ${
+              theme === "light"
+                ? "border-[var(--accent)] bg-[var(--bg-canvas)]"
+                : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+            }`}
+          >
+            <Sun className="h-5 w-5 shrink-0" />
+            <div>
+              <div className="text-sm font-semibold">Light (White)</div>
+              <div className="text-xs text-[var(--ink-muted)]">Clean white canvas</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTheme("dark")}
+            className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition cursor-pointer ${
+              theme === "dark"
+                ? "border-[var(--accent)] bg-[var(--bg-canvas)]"
+                : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
+            }`}
+          >
+            <Moon className="h-5 w-5 shrink-0" />
+            <div>
+              <div className="text-sm font-semibold">Dark (Black)</div>
+              <div className="text-xs text-[var(--ink-muted)]">Clean black canvas</div>
+            </div>
+          </button>
         </div>
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
-          <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Chrome &amp; Tab Ergonomics</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                ["horizontal", "Horizontal Top Tabs"],
-                ["vertical", "Compact Vertical Rail"],
-              ] as Array<[TabLayout, string]>
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTabLayout(id)}
-                className={`rounded-xl border py-2.5 text-xs font-medium cursor-pointer ${
-                  tabLayout === id ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--border-subtle)] text-[var(--ink-secondary)]"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+        <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
+          <div className="flex items-center gap-2 font-heading text-sm font-semibold">
+            <Shield className="h-4 w-4" /> Privacy &amp; Ad Blocking
           </div>
-          <label className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] pt-1 cursor-pointer">
-            <input type="checkbox" checked={compactMode} onChange={(e) => setCompactMode(e.target.checked)} className="accent-[var(--accent)]" />
-            Zen Compact Mode (hide tab bar &amp; rail for maximum reading/map canvas)
-          </label>
+          <p className="text-xs text-[var(--ink-secondary)]">
+            Configure ad, tracker, malware, and family site filtering or test any URL against the local blocklist.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/blocking")}
+            className="rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
+          >
+            Open Privacy Controls →
+          </button>
         </section>
 
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-2.5">
-          <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Engine &amp; Buddhi AI Status</h2>
+        <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-2.5">
+          <h2 className="font-heading text-sm font-semibold">Search &amp; AI Status</h2>
           <dl className="grid grid-cols-2 gap-y-1.5 text-xs">
-            <dt className="text-[var(--ink-muted)]">FastAPI Core</dt>
+            <dt className="text-[var(--ink-muted)]">API Server</dt>
             <dd className={status?.api === "ok" ? "text-[var(--ok)] font-semibold" : "text-[var(--bad)]"}>{status?.api || "checking…"}</dd>
-            <dt className="text-[var(--ink-muted)]">Meilisearch CE (MIT)</dt>
+            <dt className="text-[var(--ink-muted)]">Search Index</dt>
             <dd className={status?.meilisearch === "ok" ? "text-[var(--ok)] font-semibold" : "text-[var(--warn)]"}>{status?.meilisearch || "checking…"}</dd>
-            <dt className="text-[var(--ink-muted)]">Redis 7 Cache (BSD-3)</dt>
+            <dt className="text-[var(--ink-muted)]">Cache (Redis)</dt>
             <dd className={status?.redis === "ok" ? "text-[var(--ok)] font-semibold" : "text-[var(--warn)]"}>{status?.redis || "checking…"}</dd>
-            <dt className="text-[var(--ink-muted)]">Buddhi Runtime</dt>
-            <dd className="truncate font-mono-tabular text-[11px]">{String(buddhiStatus?.model || "grounded")}</dd>
-            <dt className="text-[var(--ink-muted)]">Voice Stack</dt>
-            <dd className="truncate text-[11px]">{String(buddhiStatus?.voice_tts || "Kokoro-82M / Web Speech")}</dd>
+            <dt className="text-[var(--ink-muted)]">AI Assistant</dt>
+            <dd className="truncate font-mono-tabular text-[11px]">{String(aiStatus?.model || "ready")}</dd>
             <dt className="text-[var(--ink-muted)]">Indexed Businesses</dt>
             <dd className="font-mono-tabular">{pulse?.businesses ?? "—"}</dd>
           </dl>
         </section>
       </div>
 
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-2">
-        <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Never Collected (Refusal Guard)</h2>
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-2">
+        <h2 className="font-heading text-sm font-semibold">Data We Never Collect</h2>
         <ul className="list-disc pl-5 text-xs text-[var(--ink-secondary)] space-y-1">
-          {REFUSED.map((r) => <li key={r}>{r}</li>)}
+          {REFUSED.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
         </ul>
       </section>
     </div>

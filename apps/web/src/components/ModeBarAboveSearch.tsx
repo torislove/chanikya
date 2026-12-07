@@ -1,51 +1,159 @@
-import { Mic, MicOff, Search } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Briefcase,
+  Building2,
+  Clock,
+  Crosshair,
+  MapPin,
+  Mic,
+  MicOff,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  Store,
+  Tag,
+  Users,
+  X,
+} from "lucide-react";
+import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
-import { getStrings } from "../i18n/translations";
-import type { SearchScope } from "../types";
-import { MedallionIcon } from "./MedallionIcon";
+import type { SearchScope, SuggestItem } from "../types";
 
-interface ModeBarAboveSearchProps {
+interface Props {
   query: string;
-  onQueryChange: (val: string) => void;
-  onSubmit: (queryText: string, scope: SearchScope) => void;
+  onQueryChange: (q: string) => void;
+  onSubmit: (q: string, scope: SearchScope) => void;
+  placeholder?: string;
+  autoFocus?: boolean;
 }
 
-export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAboveSearchProps) {
-  const { searchScope, selectSacredScope, lang, askBuddhi } = useAppState();
-  const t = getStrings(lang);
+function renderBoldMatch(text: string, query: string) {
+  const clean = query.trim();
+  if (!clean) return text;
+  const idx = text.toLowerCase().indexOf(clean.toLowerCase());
+  if (idx === -1) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <strong className="font-semibold text-[var(--ink-primary)]">{text.slice(idx, idx + clean.length)}</strong>
+      {text.slice(idx + clean.length)}
+    </>
+  );
+}
+
+function SuggestionIcon({ kind }: { kind: SuggestItem["kind"] }) {
+  if (kind === "correction") return <Sparkles className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />;
+  if (kind === "site") return <Store className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />;
+  if (kind === "product") return <ShoppingBag className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />;
+  if (kind === "business") return <Building2 className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />;
+  if (kind === "location") return <MapPin className="h-4 w-4 text-[var(--ok)] shrink-0" />;
+  if (kind === "group") return <Users className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />;
+  if (kind === "job") return <Briefcase className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />;
+  if (kind === "recent") return <Clock className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />;
+  return <Tag className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />;
+}
+
+export function ModeBarAboveSearch({
+  query,
+  onQueryChange,
+  onSubmit,
+  placeholder = "Search businesses, professionals, products, cities, groups, or jobs…",
+  autoFocus = false,
+}: Props) {
+  const {
+    country,
+    navigate,
+    recentSearches,
+    addRecentSearch,
+    removeRecentSearch,
+    clearRecentSearches,
+    userLocation,
+    locating,
+    locateMe,
+    clearLocation,
+  } = useAppState();
+
   const [listening, setListening] = useState(false);
-  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [suggestions, setSuggestions] = useState<SuggestItem[]>([]);
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const boxRef = useRef<HTMLDivElement>(null);
 
-  const pills: Array<{
-    id: SearchScope;
-    label: string;
-    sanskrit: string;
-    sub: string;
-    desc: string;
-  }> = [
-    { id: "dhyana", label: "Dhyāna", sanskrit: "ध्यान", sub: "Focus", desc: "Undivided attention · Search only" },
-    { id: "artha", label: "Artha", sanskrit: "अर्थ", sub: "Business", desc: "Businesses, suppliers & registries" },
-    { id: "gurukul", label: "Gurukul", sanskrit: "गुरुकुल", sub: "Study", desc: "Open papers, books & Kosha vault" },
-    { id: "karya", label: "Kārya", sanskrit: "कार्य", sub: "Jobs & CV", desc: "3-lane fee-free roles & Patra" },
-    { id: "showcase", label: "Showcase", sanskrit: "प्रतिष्ठा", sub: "Guilds", desc: "Verified proof-of-work profiles" },
-    { id: "kavacha", label: "Kavacha", sanskrit: "कवच", sub: "Shield", desc: "Family protection & tracker block" },
-    { id: "buddhi", label: "Buddhi", sanskrit: "बुद्धि", sub: "Vāk AI", desc: "Conversational AI, Forms & Voice" },
-  ];
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
 
-  const toggleVoice = () => {
+  // Instant Google-class live autocomplete (works from 1 character!)
+  useEffect(() => {
+    if (!open) return;
+    const trimmed = query.trim();
+    if (!trimmed) {
+      const recents: SuggestItem[] = recentSearches.map((text) => ({
+        text,
+        kind: "recent",
+        subtitle: "Recent search",
+      }));
+      if (recents.length > 0) {
+        setSuggestions(recents);
+        setActiveIdx(-1);
+        return;
+      }
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      api
+        .suggest({ q: trimmed, country: country !== "ALL" ? country : undefined, limit: 9 })
+        .then((res) => {
+          if (!cancelled) {
+            setSuggestions(res.suggestions);
+            setActiveIdx(-1);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setSuggestions([]);
+        });
+    }, 85);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query, open, country, recentSearches]);
+
+  const chooseItem = (item: SuggestItem) => {
+    setOpen(false);
+    addRecentSearch(item.text);
+    onQueryChange(item.text);
+    if (item.route) {
+      navigate(item.route);
+      return;
+    }
+    onSubmit(item.text, "all");
+  };
+
+  const executeSearch = (text: string) => {
+    const trimmed = text.trim();
+    setOpen(false);
+    if (trimmed) addRecentSearch(trimmed);
+    onSubmit(trimmed, "all");
+  };
+
+  const triggerVoice = () => {
     const SpeechRec =
       (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown }).SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setVoiceNote("Voice microphone is ready when your browser supports Web Speech or Vāk Whisper sidecar.");
-      return;
-    }
+    if (!SpeechRec) return;
     if (listening) {
       setListening(false);
       return;
     }
-    setVoiceNote(null);
     setListening(true);
     const rec = new SpeechRec() as {
       lang: string;
@@ -55,100 +163,192 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
       onend: () => void;
       start: () => void;
     };
-    rec.lang = lang === "hi" ? "hi-IN" : lang === "ar" ? "ar-AE" : "en-US";
+    rec.lang = "en-US";
     rec.interimResults = false;
     rec.onresult = (event) => {
       const transcript = event.results?.[0]?.[0]?.transcript || "";
       if (transcript) {
         onQueryChange(transcript);
-        askBuddhi(transcript, { speak: true });
+        executeSearch(transcript);
       }
     };
-    rec.onerror = () => {
-      setListening(false);
-      setVoiceNote("Could not access microphone. Check browser mic permissions.");
-    };
+    rec.onerror = () => setListening(false);
     rec.onend = () => setListening(false);
     rec.start();
   };
 
-  return (
-    <div className="w-full space-y-3.5">
-      {/* Symmetrical Equal-Height Sacred Medallion Dock (inline SVGs, zero image failures) */}
-      <div
-        role="tablist"
-        aria-label="Chanikya Sacred Medallion Dock"
-        className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"
-      >
-        {pills.map((pill) => {
-          const active = searchScope === pill.id;
-          return (
-            <button
-              key={pill.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              title={`${pill.sanskrit} — ${pill.desc}`}
-              onClick={() => selectSacredScope(pill.id)}
-              className={`liquid-glass-pill group flex min-h-[56px] items-center gap-2.5 rounded border px-2.5 py-2 text-left transition cursor-pointer ${
-                active
-                  ? "border-[var(--border-gold)] ring-1 ring-[var(--accent)]/60 text-[var(--accent)]"
-                  : "border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              <MedallionIcon scope={pill.id} size={28} active={active} />
-              <div className="min-w-0 leading-tight">
-                <div className="text-xs font-semibold truncate">{pill.label}</div>
-                <div className="text-[10px] font-editorial-serif italic text-[var(--ink-muted)] truncate">
-                  {pill.sub}
-                </div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
+  const showDropdown = open && suggestions.length > 0;
 
-      {/* Single Fearless Search Bar + Voice Mic */}
+  return (
+    <div ref={boxRef} className="relative w-full max-w-2xl mx-auto">
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit(query, searchScope);
+          if (showDropdown && activeIdx >= 0 && suggestions[activeIdx]) {
+            chooseItem(suggestions[activeIdx]);
+            return;
+          }
+          executeSearch(query);
         }}
-        className="w-full"
+        className={`flex h-14 items-center gap-2 border bg-[var(--bg-input)] px-5 transition ${
+          showDropdown
+            ? "rounded-t-[28px] rounded-b-none border-[var(--border-gold)] border-b-[var(--border-subtle)] shadow-[var(--shadow-soft)]"
+            : "rounded-full border-[var(--border-strong)] shadow-[var(--shadow-soft)] hover:border-[var(--border-gold)] focus-within:border-[var(--border-gold)]"
+        }`}
       >
-        <div className="liquid-glass flex items-center gap-2 rounded border border-[var(--border-gold)] p-1.5 focus-within:ring-1 focus-within:ring-[var(--accent)]">
-          <Search className="ml-2.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
-          <input
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder={t.searchPlaceholder}
-            aria-label="Global intelligent search"
-            className="flex-1 bg-transparent px-2 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-          />
+        <Search className="h-5 w-5 shrink-0 text-[var(--brand-gold)]" />
+        <input
+          name="q"
+          value={query}
+          autoFocus={autoFocus}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            onQueryChange(e.target.value);
+            setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (!showDropdown) return;
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setActiveIdx((i) => (i + 1) % suggestions.length);
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setActiveIdx((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
+            } else if (e.key === "Escape") {
+              setOpen(false);
+            }
+          }}
+          placeholder={placeholder}
+          autoComplete="off"
+          aria-label="Search Chanikya"
+          aria-expanded={showDropdown}
+          className="flex-1 min-w-0 bg-transparent text-[15px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+        />
+
+        {query && (
           <button
             type="button"
-            onClick={toggleVoice}
-            title="Vāk Voice Search — speak in any language"
-            className={`inline-flex items-center gap-1.5 rounded border px-3 py-2 text-xs font-medium cursor-pointer transition ${
-              listening
-                ? "border-[var(--bad)] bg-[var(--bad-soft)] text-[var(--bad)]"
-                : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--ink-secondary)] hover:text-[var(--accent)]"
-            }`}
+            onClick={() => {
+              onQueryChange("");
+              setOpen(true);
+            }}
+            aria-label="Clear search"
+            className="rounded-full p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
-            {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-            <span className="hidden sm:inline">{listening ? "Listening…" : t.talkLabel}</span>
+            <X className="h-4 w-4" />
           </button>
-          <button
-            type="submit"
-            className="rounded bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer hover:opacity-95"
-          >
-            {t.searchButton}
-          </button>
-        </div>
+        )}
+
+        <span className="h-5 w-px bg-[var(--border-subtle)] shrink-0" />
+
+        <button
+          type="button"
+          onClick={() => (userLocation ? clearLocation() : locateMe())}
+          title={userLocation ? "Clear Near Me location" : "Search businesses near my location"}
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium transition cursor-pointer shrink-0 ${
+            userLocation
+              ? "bg-[var(--ok-soft)] text-[var(--ok)]"
+              : "text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+          }`}
+        >
+          <Crosshair className={`h-4 w-4 ${locating ? "animate-spin" : ""}`} />
+          <span className="hidden sm:inline">{userLocation ? "Near you" : "Near me"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={triggerVoice}
+          title="Search by voice"
+          aria-label="Voice search"
+          className={`rounded-full p-2 transition cursor-pointer ${
+            listening
+              ? "bg-[var(--bad-soft)] text-[var(--bad)]"
+              : "text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+          }`}
+        >
+          {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+        </button>
       </form>
 
-      <p className="text-center font-editorial-serif italic text-xs text-[var(--ink-muted)]">{t.autoHint}</p>
-      {voiceNote && <p className="text-center text-[11px] text-[var(--warn)]">{voiceNote}</p>}
+      {/* Connected Google-Grade Live Autocomplete Dropdown */}
+      {showDropdown && (
+        <div
+          role="listbox"
+          className="absolute left-0 right-0 z-40 overflow-hidden rounded-b-[28px] border border-t-0 border-[var(--border-gold)] bg-[var(--bg-input)] shadow-[var(--shadow-soft)] text-left"
+        >
+          <div className="py-2">
+            {suggestions.map((item, idx) => {
+              const highlighted = idx === activeIdx;
+              return (
+                <div
+                  key={`${item.kind}-${item.text}`}
+                  role="option"
+                  aria-selected={highlighted}
+                  onMouseEnter={() => setActiveIdx(idx)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    chooseItem(item);
+                  }}
+                  className={`flex items-center justify-between gap-3 px-5 py-2.5 text-sm cursor-pointer transition ${
+                    highlighted ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]"
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <SuggestionIcon kind={item.kind} />
+                    <div className="min-w-0">
+                      <div className="truncate text-[var(--ink-secondary)]">
+                        {item.kind === "correction" ? (
+                          <span className="font-semibold text-[var(--ink-primary)]">{item.text}</span>
+                        ) : (
+                          renderBoldMatch(item.text, query)
+                        )}
+                      </div>
+                      {item.subtitle && (
+                        <div className="truncate text-[11px] text-[var(--ink-muted)]">{item.subtitle}</div>
+                      )}
+                    </div>
+                  </div>
+
+                  {item.kind === "recent" ? (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        removeRecentSearch(item.text);
+                      }}
+                      aria-label={`Remove ${item.text}`}
+                      className="rounded-full p-1 text-[var(--ink-muted)] hover:text-[var(--bad)] cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  ) : (
+                    <span className="shrink-0 rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-medium capitalize text-[var(--ink-muted)]">
+                      {item.kind === "correction" ? "Did you mean" : item.kind === "site" ? "Website" : item.kind}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {!query.trim() && recentSearches.length > 0 && (
+            <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-5 py-2 text-[11px] text-[var(--ink-muted)]">
+              <span>Saved privately on this device</span>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  clearRecentSearches();
+                }}
+                className="hover:text-[var(--ink-primary)] hover:underline cursor-pointer"
+              >
+                Clear recent
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

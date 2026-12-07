@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Building2, ExternalLink, Globe, Newspaper, Phone, ShieldCheck, X } from "lucide-react";
+import { Building2, ExternalLink, Globe, Phone, ShieldCheck, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import type { XRayResult } from "../types";
@@ -27,7 +27,7 @@ export function XRaySidebar() {
         if (!cancelled) setData(res);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to inspect host");
+        if (!cancelled) setError(err instanceof Error ? err.message : "Could not check website.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -41,13 +41,13 @@ export function XRaySidebar() {
 
   return (
     <aside
-      aria-label="X-Ray Business Sidebar"
-      className="flex h-full w-full sm:w-[340px] shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-chrome)]"
+      aria-label="Website Check Sidebar"
+      className="flex h-full w-full sm:w-[340px] shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
     >
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 text-[var(--accent)]" />
-          <span className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">X-Ray Intelligence</span>
+          <ShieldCheck className="h-4 w-4 text-[var(--ink-primary)]" />
+          <span className="font-heading text-xs font-semibold text-[var(--ink-primary)]">Business Website Check</span>
         </div>
         <button
           type="button"
@@ -69,20 +69,20 @@ export function XRaySidebar() {
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Inspect domain (e.g. company.in)"
-            className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] focus:border-[var(--border-gold)] focus:outline-none"
+            placeholder="Check domain (e.g. company.com)"
+            className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] focus:border-[var(--accent)] focus:outline-none"
           />
           <button
             type="submit"
             className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
           >
-            Scan
+            Check
           </button>
         </div>
       </form>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {loading && <p className="text-xs text-[var(--ink-muted)]">Scanning public registry &amp; index…</p>}
+        {loading && <p className="text-xs text-[var(--ink-muted)]">Checking verified business index…</p>}
         {error && <div className="rounded-xl border border-[var(--bad)] bg-[var(--bad-soft)] p-3 text-xs text-[var(--bad)]">{error}</div>}
 
         {!loading && !error && data && (
@@ -92,8 +92,8 @@ export function XRaySidebar() {
                 <Globe className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />
                 <span className="truncate font-mono-tabular text-xs font-medium">{data.host}</span>
               </div>
-              <span className={`text-[10px] font-semibold uppercase ${data.found ? "text-[var(--ok)]" : "text-[var(--ink-muted)]"}`}>
-                {data.found ? "Matched" : "Unindexed"}
+              <span className={`text-[11px] font-semibold ${data.found ? "text-[var(--ok)]" : "text-[var(--ink-muted)]"}`}>
+                {data.found ? "Found" : "Not listed"}
               </span>
             </div>
 
@@ -115,9 +115,9 @@ export function XRaySidebar() {
             )}
 
             {data.showcase && (
-              <div className="space-y-2 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] p-3.5">
+              <div className="space-y-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">Verified Showcase</span>
+                  <span className="text-[11px] font-semibold text-[var(--ink-primary)]">Showcase Page</span>
                   <VerificationBadge level={data.showcase.verification_level} />
                 </div>
                 <div className="text-sm font-semibold">{data.showcase.display_name}</div>
@@ -125,7 +125,7 @@ export function XRaySidebar() {
                 <button
                   type="button"
                   onClick={() => navigate(`/u/${data.showcase!.handle}`)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--ink-primary)] hover:underline cursor-pointer"
                 >
                   Open @{data.showcase.handle} <ExternalLink className="h-3 w-3" />
                 </button>
@@ -134,8 +134,8 @@ export function XRaySidebar() {
 
             {data.contacts.length > 0 && (
               <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3.5">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                  <Phone className="h-3.5 w-3.5" /> Direct Channels
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+                  <Phone className="h-3.5 w-3.5" /> Direct Contacts
                 </div>
                 <div className="space-y-1.5">
                   {data.contacts.map((c, i) => {
@@ -159,8 +159,8 @@ export function XRaySidebar() {
 
             {data.registries.length > 0 && (
               <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3.5">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                  <Building2 className="h-3.5 w-3.5" /> Registry Facts
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+                  <Building2 className="h-3.5 w-3.5" /> Public Registry Records
                 </div>
                 {data.registries.map((r, i) => (
                   <div key={i} className="flex items-center justify-between text-xs">
@@ -169,40 +169,20 @@ export function XRaySidebar() {
                     <span className="text-[10px] uppercase text-[var(--ok)]">{r.status}</span>
                   </div>
                 ))}
-                <p className="text-[11px] text-[var(--ink-muted)]">Registry facts show public status with date — never a legal guarantee.</p>
-              </div>
-            )}
-
-            {data.news.length > 0 && (
-              <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3.5">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                  <Newspaper className="h-3.5 w-3.5" /> Recent Headlines
-                </div>
-                {data.news.map((item) => (
-                  <a
-                    key={item.id}
-                    href={item.canonical_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:underline"
-                  >
-                    {item.headline}
-                  </a>
-                ))}
               </div>
             )}
 
             {!data.found && (
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3.5 space-y-2">
                 <p className="text-xs text-[var(--ink-secondary)]">
-                  No verified profile or indexed business matches <span className="font-mono-tabular">{data.host}</span> yet.
+                  <span className="font-mono-tabular">{data.host}</span> is not listed yet.
                 </p>
                 <button
                   type="button"
                   onClick={() => navigate(`/add?name=${encodeURIComponent(data.host)}`)}
                   className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
                 >
-                  List or claim this business
+                  List or claim this business (Free)
                 </button>
               </div>
             )}

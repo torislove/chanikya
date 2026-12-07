@@ -6,28 +6,25 @@ const API_TARGET = process.env.CHANIKYA_API_URL || "http://127.0.0.1:8000";
 
 const PROXY_PATHS = [
   "/search",
+  "/suggest",
   "/businesses",
   "/xray",
   "/omni",
   "/buddhi",
   "/api",
-  "/markets",
-  "/news",
   "/pulse",
   "/categories",
   "/submissions",
   "/showcase",
-  "/sources",
-  "/gurukul",
   "/jobs",
   "/blocking",
   "/export",
+  "/embed",
   "/stream",
   "/health",
   "/system",
   "/brand",
   "/media",
-  "/llms.txt",
 ];
 
 export default defineConfig({
@@ -39,6 +36,6 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    chunkSizeWarningLimit: 1200,
+    chunkSizeWarningLimit: 900,
   },
 });

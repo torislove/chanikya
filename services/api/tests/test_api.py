@@ -129,26 +129,6 @@ def test_submission_daily_limit() -> None:
     assert client(repository=repository).post("/submissions", json=payload).status_code == 429
 
 
-def test_markets_is_labelled_simulated() -> None:
-    body = client().get("/markets").json()
-    assert body["simulated"] is True
-    assert "NIFTY50" in body["tickers"]
-    assert "USDINR" in body["tickers"]
-
-
-def test_markets_are_deterministic_for_the_same_bucket() -> None:
-    from api.markets import build_snapshot
-
-    first = build_snapshot()
-    second = build_snapshot()
-    assert first.tickers == second.tickers
-
-
-def test_news_endpoint() -> None:
-    body = client().get("/news", params={"country": "IN"}).json()
-    assert body[0]["headline"].startswith("Sensex")
-
-
 def test_pulse_endpoint() -> None:
     body = client().get("/pulse").json()
     assert body["businesses"] == 2

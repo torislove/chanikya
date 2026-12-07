@@ -25,10 +25,12 @@ import { BusinessDrawer } from "../components/BusinessDrawer";
 import type { BusinessCard, CategoryItem, PillarItem, SearchMode } from "../types";
 
 export function SearchPage() {
-  const { activeTab, country, openXrayFor, vault, toggleSaveBusiness } = useAppState();
+  const { activeTab, country, openXrayFor, vault, toggleSaveBusiness, userLocation, locateMe, clearLocation } = useAppState();
   const params = useMemo(() => new URLSearchParams(activeTab.route.split("?")[1] || ""), [activeTab.route]);
 
   const [q, setQ] = useState(params.get("q") || "");
+  const [exact, setExact] = useState(params.get("exact") === "1");
+  const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
   const [filterCountry, setFilterCountry] = useState(params.get("country") || (country !== "ALL" ? country : ""));
   const [city, setCity] = useState(params.get("city") || "");
   const [pillar, setPillar] = useState(params.get("pillar") || "");
@@ -77,18 +79,23 @@ export function SearchPage() {
         city: city.trim() || undefined,
         category: category || undefined,
         kind: kind || undefined,
+        lat: userLocation?.lat,
+        lon: userLocation?.lon,
+        radius_m: userLocation ? 25000 : undefined,
         mode,
+        exact: exact ? true : undefined,
         limit: 30,
       });
       setCards(res.cards);
       setTotal(res.total);
       setEngine(res.engine);
+      setCorrectedQuery(res.was_corrected && res.corrected_query ? res.corrected_query : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed");
     } finally {
       setLoading(false);
     }
-  }, [q, filterCountry, city, category, kind, mode]);
+  }, [q, filterCountry, city, category, kind, mode, exact, userLocation]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -155,13 +162,27 @@ export function SearchPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]" />
             <input
               value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search business, CNC job work, dentist, kirana, @practitioner…"
+              onChange={(e) => {
+                setQ(e.target.value);
+                setExact(false);
+              }}
+              placeholder="Search business, dentist, CNC, plumber, city…"
               className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] py-2 pl-9 pr-3 text-sm focus:border-[var(--border-gold)] focus:outline-none"
             />
           </div>
           <button type="submit" className="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer">
             Search
+          </button>
+          <button
+            type="button"
+            onClick={() => (userLocation ? clearLocation() : locateMe())}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
+              userLocation
+                ? "border-[var(--ok)] bg-[var(--ok-soft)] text-[var(--ok)]"
+                : "border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
+            }`}
+          >
+            {userLocation ? "Near You ✓" : "Near Me"}
           </button>
           <button
             type="button"
@@ -285,6 +306,19 @@ export function SearchPage() {
         <div className="rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs text-[var(--ink-primary)]">
           <Sparkles className="mr-1.5 inline h-3.5 w-3.5 text-[var(--accent)]" />
           {liveStatus}
+        </div>
+      )}
+
+      {correctedQuery && (
+        <div className="rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-4 py-2 text-xs">
+          Showing results for <strong className="font-semibold text-[var(--ink-primary)]">{correctedQuery}</strong> ·{" "}
+          <button
+            type="button"
+            onClick={() => setExact(true)}
+            className="underline hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            Search instead for “{q}”
+          </button>
         </div>
       )}
 

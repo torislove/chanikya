@@ -1,8 +1,8 @@
-"""Omni-Search intelligent query parser & parallel fanout engine.
+"""Business-only Omni-Search intelligent query parser, typo auto-correction & parallel fanout.
 
-Turns a single human query (e.g. "cnc job work pune", "organic chemistry textbook",
-"koramangala.example") into parsed location, category, domain, and intent signals
-without forcing the user through 10 dropdown filters.
+Turns any human query (including typos like "dentst in bengalru" or "cnc machinng pne",
+areas like "koramangala", or domains like "koramangala.example") into parsed location,
+category, website domain, and business/jobs intent signals.
 """
 
 from __future__ import annotations
@@ -16,8 +16,7 @@ from shared_schemas.categories import get_category, resolve_category
 from shared_schemas.geo import find_suburb, metros
 
 from .blocking import host_of
-from .gurukul import DEFAULT_SOURCES as GURUKUL_DEFAULT_SOURCES
-from .gurukul import search as gurukul_search
+from .suggest import correct_query
 
 # Common city -> ISO country index derived from our metro seed plus major world hubs.
 CITY_COUNTRY: dict[str, tuple[str, str]] = {
@@ -34,6 +33,7 @@ CITY_COUNTRY: dict[str, tuple[str, str]] = {
     "ahmedabad": ("Ahmedabad", "IN"),
     "surat": ("Surat", "IN"),
     "jaipur": ("Jaipur", "IN"),
+    "indore": ("Indore", "IN"),
     "kochi": ("Kochi", "IN"),
     "coimbatore": ("Coimbatore", "IN"),
     "dubai": ("Dubai", "AE"),
@@ -64,63 +64,71 @@ for _country_metros in metros().values():
     for _metro in _country_metros:
         CITY_COUNTRY.setdefault(_metro.city.lower(), (_metro.city, _metro.country))
 
-STUDY_CUES = frozenset({
-    "paper", "papers", "research", "textbook", "book", "books", "study", "course",
-    "arxiv", "pubmed", "theorem", "algorithm", "algorithms", "physics", "chemistry", "biology",
-    "math", "mathematics", "calculus", "algebra", "notes", "openstax", "gutenberg",
-    "neural", "quantum", "machine", "learning", "deep", "rag", "explain", "what",
-    "how", "why", "transformer", "transformers", "economics", "history", "tutorial",
-    "python", "javascript", "rust", "exam", "syllabus", "university",
-})
-
 JOB_CUES = frozenset({
-    "job", "jobs", "hiring", "intern", "internship", "vacancy", "vacancies",
+    "job", "jobs", "hiring", "intern", "internship", "internships", "vacancy", "vacancies",
     "career", "careers", "salary", "opening", "openings", "remote", "freelance",
     "work", "role", "roles",
 })
 
-STOPWORDS = frozenset({"in", "at", "near", "around", "for", "with", "best", "top", "find", "the", "a", "an", "and", "or"})
+STOPWORDS = frozenset({
+    "in", "at", "near", "around", "for", "with", "best", "top", "find",
+    "the", "a", "an", "and", "or", "me", "nearby", "businesses", "business",
+})
 
 
 @dataclass(frozen=True)
 class ParsedOmniQuery:
     raw: str
+    effective_query: str
+    corrected_query: str | None
+    was_corrected: bool
     clean_query: str | None
     country: str | None
     city: str | None
+    suburb: str | None
     category_id: str | None
     category_name: str | None
     host: str | None
+    near_me: bool
     intents: tuple[str, ...]
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "raw": self.raw,
+            "effective_query": self.effective_query,
+            "corrected_query": self.corrected_query,
+            "was_corrected": self.was_corrected,
             "clean_query": self.clean_query,
             "country": self.country,
             "city": self.city,
+            "suburb": self.suburb,
             "category_id": self.category_id,
             "category_name": self.category_name,
             "host": self.host,
+            "near_me": self.near_me,
             "intents": list(self.intents),
         }
 
 
-def parse_omni_query(q: str, explicit_country: str | None = None) -> ParsedOmniQuery:
-    """Extract domain, city, country, category, and intents from natural text."""
+def parse_omni_query(q: str, explicit_country: str | None = None, *, exact: bool = False) -> ParsedOmniQuery:
+    """Extract domain, typo correction, city/suburb, country, category, and business/jobs intents."""
     raw = (q or "").strip()
-    tokens = [tok for tok in re.split(r"\s+", raw) if tok]
-    lowered = raw.lower()
+    corr = correct_query(raw) if not exact else None
+    effective = corr.corrected if (corr and corr.was_corrected) else raw
+    tokens = [tok for tok in re.split(r"\s+", effective) if tok]
+    lowered = effective.lower()
+    near_me = "near me" in lowered or "nearby" in lowered
 
     host: str | None = None
     if len(tokens) == 1 and "." in tokens[0] and not tokens[0].startswith("@"):
         host = host_of(tokens[0])
 
     detected_city: str | None = None
+    detected_suburb: str | None = None
     detected_country: str | None = explicit_country.upper() if explicit_country and explicit_country != "ALL" else None
     consumed: set[str] = set()
 
-    # Check multi-word city/area names first, then single tokens
+    # Check multi-word city names first
     for phrase, (canonical_city, iso) in sorted(CITY_COUNTRY.items(), key=lambda x: len(x[0]), reverse=True):
         if re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", lowered):
             detected_city = canonical_city
@@ -129,21 +137,23 @@ def parse_omni_query(q: str, explicit_country: str | None = None) -> ParsedOmniQ
                 consumed.add(part)
             break
 
-    # Check area-to-city swaps for launch markets (e.g. Koramangala -> Bengaluru)
-    if detected_city is None:
-        for token in tokens:
-            clean_tok = re.sub(r"[^\w]", "", token)
-            for market in ([detected_country] if detected_country else ["IN", "US", "GB", "AU", "AE"]):
-                found = find_suburb(market, clean_tok)
-                if found:
-                    detected_city = found[0].city
-                    detected_country = detected_country or market
-                    consumed.add(token.lower())
-                    break
-            if detected_city:
+    # Check suburb/area names (e.g. Koramangala -> Bengaluru)
+    for token in tokens:
+        clean_tok = re.sub(r"[^\w]", "", token)
+        if not clean_tok:
+            continue
+        for market in ([detected_country] if detected_country else ["IN", "US", "GB", "AU", "AE"]):
+            found = find_suburb(market, clean_tok)
+            if found:
+                metro_obj, canonical_sub = found
+                detected_suburb = canonical_sub
+                detected_city = detected_city or metro_obj.city
+                detected_country = detected_country or market
+                consumed.add(token.lower())
                 break
+        if detected_suburb:
+            break
 
-    # Strip location & stopwords to resolve category and clean query
     remaining_tokens = [
         tok for tok in tokens
         if tok.lower() not in consumed and tok.lower() not in STOPWORDS
@@ -169,26 +179,28 @@ def parse_omni_query(q: str, explicit_country: str | None = None) -> ParsedOmniQ
     lower_set = {re.sub(r"[^\w]", "", t.lower()) for t in tokens}
     if host:
         intents.append("xray")
-    if lower_set & STUDY_CUES:
-        intents.append("study")
     if lower_set & JOB_CUES:
         intents.append("jobs")
-    if category_id or detected_city or not intents:
+    if category_id or detected_city or detected_suburb or near_me or not intents:
         intents.append("business")
 
-    # If the remaining text resolves cleanly as the category itself, do not over-filter business names
     clean_query = clean_text or None
     if category_id and clean_query and resolve_category(clean_query, detected_country) == category_id:
         clean_query = None
 
     return ParsedOmniQuery(
         raw=raw,
+        effective_query=effective,
+        corrected_query=corr.corrected if (corr and corr.was_corrected) else None,
+        was_corrected=bool(corr and corr.was_corrected),
         clean_query=clean_query,
         country=detected_country,
         city=detected_city,
+        suburb=detected_suburb,
         category_id=category_id,
         category_name=cat_obj.name if cat_obj else None,
         host=host,
+        near_me=near_me,
         intents=tuple(dict.fromkeys(intents)),
     )
 
@@ -201,20 +213,26 @@ async def run_omni_fanout(
     repository: Any,
     search_index: Any,
     pool: Any = None,
-    include_study: bool = True,
+    exact: bool = False,
+    lat: float | None = None,
+    lon: float | None = None,
+    radius_m: float | None = None,
 ) -> dict[str, Any]:
-    """Execute parallel backend intelligence across businesses, showcase, jobs, xray, news, and study."""
-    parsed = parse_omni_query(q, country)
+    """Execute parallel business-only intelligence across businesses, showcase, jobs, and website X-Ray."""
+    parsed = parse_omni_query(q, country, exact=exact)
     search_q = parsed.clean_query
 
     async def fetch_businesses() -> tuple[list[dict[str, Any]], int, str]:
         if search_index is not None and (search_q or parsed.category_id):
-            meili_q = search_q or parsed.category_name or parsed.raw
+            meili_q = search_q or parsed.category_name or parsed.effective_query
             res = await search_index.query(
                 meili_q,
                 country=parsed.country,
                 city=parsed.city,
                 category=parsed.category_id,
+                lat=lat,
+                lon=lon,
+                radius_m=radius_m,
                 limit=16,
                 offset=0,
             )
@@ -226,9 +244,9 @@ async def run_omni_fanout(
             city=parsed.city,
             category=parsed.category_id,
             kind=None,
-            lat=None,
-            lon=None,
-            radius_m=None,
+            lat=lat,
+            lon=lon,
+            radius_m=radius_m,
             limit=16,
             offset=0,
         )
@@ -250,7 +268,7 @@ async def run_omni_fanout(
     async def fetch_showcase() -> list[dict[str, Any]]:
         if pool is None:
             return []
-        term = (search_q or parsed.raw).lstrip("@")
+        term = (search_q or parsed.effective_query).lstrip("@")
         rows = await pool.fetch(
             """
             SELECT handle, profile_type::text, display_name, headline, country, city,
@@ -267,36 +285,102 @@ async def run_omni_fanout(
         )
         return [dict(r) for r in rows]
 
+    async def fetch_sites_posts_groups() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+        if pool is None:
+            return [], [], [], []
+        term = (search_q or parsed.effective_query).lstrip("@")
+        try:
+            sites = await pool.fetch(
+                """
+                SELECT slug, trade_name, business_type, category, tagline, city, suburb, country,
+                       whatsapp, phone, verification_level,
+                       (SELECT count(*) FROM store_items si WHERE si.profile_id = business_profiles.id) AS item_count
+                FROM business_profiles
+                WHERE ($1::text IS NULL OR trade_name ILIKE '%' || $1 || '%'
+                       OR category ILIKE '%' || $1 || '%'
+                       OR COALESCE(tagline, '') ILIKE '%' || $1 || '%'
+                       OR city ILIKE '%' || $1 || '%')
+                  AND ($2::text IS NULL OR country = $2)
+                ORDER BY (verification_level <> 'self_listed') DESC, created_at DESC
+                LIMIT 6
+                """,
+                term,
+                parsed.country,
+            )
+            items = await pool.fetch(
+                """
+                SELECT si.id, si.title, si.description, si.price_amount, si.currency, si.unit, si.moq, si.trade_mode,
+                       bp.slug AS profile_slug, bp.trade_name, bp.city, bp.country, bp.whatsapp
+                FROM store_items si
+                JOIN business_profiles bp ON bp.id = si.profile_id
+                WHERE si.title ILIKE '%' || $1 || '%'
+                   OR COALESCE(si.description, '') ILIKE '%' || $1 || '%'
+                   OR COALESCE(si.category, '') ILIKE '%' || $1 || '%'
+                   OR bp.trade_name ILIKE '%' || $1 || '%'
+                LIMIT 6
+                """,
+                term,
+            )
+            posts = await pool.fetch(
+                """
+                SELECT post.id, post.post_type, post.title, post.body, post.city, post.country,
+                       post.price_hint, post.moq_hint, post.created_at,
+                       bp.slug AS profile_slug, bp.trade_name, bp.whatsapp, bp.verification_level
+                FROM business_posts post
+                JOIN business_profiles bp ON bp.id = post.profile_id
+                WHERE post.title ILIKE '%' || $1 || '%'
+                   OR post.body ILIKE '%' || $1 || '%'
+                   OR bp.trade_name ILIKE '%' || $1 || '%'
+                   OR COALESCE(post.city, bp.city) ILIKE '%' || $1 || '%'
+                ORDER BY post.created_at DESC
+                LIMIT 6
+                """,
+                term,
+            )
+            groups = await pool.fetch(
+                """
+                SELECT bg.slug, bg.name, bg.industry, bg.city, bg.country, bg.description,
+                       (SELECT count(*) FROM group_members gm WHERE gm.group_id = bg.id) AS member_count
+                FROM business_groups bg
+                WHERE bg.name ILIKE '%' || $1 || '%'
+                   OR bg.industry ILIKE '%' || $1 || '%'
+                   OR bg.city ILIKE '%' || $1 || '%'
+                LIMIT 4
+                """,
+                term,
+            )
+            return (
+                [dict(r) for r in sites],
+                [
+                    {
+                        **dict(r),
+                        "id": str(r["id"]),
+                        "price_amount": float(r["price_amount"]) if r["price_amount"] is not None else None,
+                    }
+                    for r in items
+                ],
+                [{**dict(r), "id": str(r["id"]), "created_at": r["created_at"].isoformat()} for r in posts],
+                [dict(r) for r in groups],
+            )
+        except Exception:  # noqa: BLE001
+            return [], [], [], []
+
     async def fetch_xray() -> dict[str, Any] | None:
         if not parsed.host:
             return None
         return await repository.xray_by_host(parsed.host)
 
-    async def fetch_news() -> list[dict[str, Any]]:
-        return await repository.news(parsed.country, None, 5)
-
-    async def fetch_study() -> dict[str, Any] | None:
-        if not include_study or (scope != "gurukul" and "study" not in parsed.intents):
-            return None
-        try:
-            return await asyncio.wait_for(
-                gurukul_search(parsed.raw, GURUKUL_DEFAULT_SOURCES[:3], limit=5),
-                timeout=4.5,
-            )
-        except Exception:  # noqa: BLE001
-            return None
-
-    biz_res, job_res, showcase_res, xray_res, news_res, study_res = await asyncio.gather(
+    biz_res, job_res, showcase_res, xray_res, network_res = await asyncio.gather(
         fetch_businesses(),
         fetch_jobs(),
         fetch_showcase(),
         fetch_xray(),
-        fetch_news(),
-        fetch_study(),
+        fetch_sites_posts_groups(),
     )
 
     biz_rows, biz_total, engine = biz_res
     job_rows, job_total = job_res
+    sites_res, store_items_res, posts_res, groups_res = network_res
 
     return {
         "parsed": parsed.as_dict(),
@@ -304,7 +388,9 @@ async def run_omni_fanout(
         "businesses": {"total": biz_total, "cards": biz_rows},
         "jobs": {"total": job_total, "items": job_rows},
         "showcase": showcase_res,
+        "sites": sites_res,
+        "store_items": store_items_res,
+        "posts": posts_res,
+        "groups": groups_res,
         "xray": xray_res,
-        "news": news_res,
-        "study": study_res,
     }

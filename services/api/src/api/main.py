@@ -20,16 +20,17 @@ from fastapi.staticfiles import StaticFiles
 
 from . import (
     routes_blocking,
+    routes_business_media,
+    routes_business_site,
     routes_catalog,
     routes_dashboard,
-    routes_explore,
-    routes_gurukul,
+    routes_groups,
     routes_jobs,
     routes_moderation,
     routes_omni,
     routes_search,
     routes_showcase,
-    routes_sources,
+    routes_social,
     routes_submit,
 )
 from .blocking import DEFAULT_BLOCKER
@@ -130,7 +131,7 @@ def create_app(**overrides: Any) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "tauri://localhost"],
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["content-type"],
     )
 
@@ -139,7 +140,7 @@ def create_app(**overrides: Any) -> FastAPI:
         response = await call_next(request)
         for header, value in SECURITY_HEADERS.items():
             response.headers.setdefault(header, value)
-        if request.url.path.startswith(("/search", "/news", "/pulse", "/stream", "/xray", "/omni", "/api/v1/")):
+        if request.url.path.startswith(("/search", "/pulse", "/stream", "/xray", "/omni", "/api/v1/")):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
@@ -152,16 +153,17 @@ def create_app(**overrides: Any) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(routes_omni.router)
-    app.include_router(routes_explore.router)
+    app.include_router(routes_business_site.router)
+    app.include_router(routes_business_media.router)
+    app.include_router(routes_social.router)
+    app.include_router(routes_groups.router)
     app.include_router(routes_search.router)
     app.include_router(routes_submit.router)
     app.include_router(routes_dashboard.router)
-    app.include_router(routes_sources.router)
     app.include_router(routes_showcase.router)
     app.include_router(routes_blocking.router)
     app.include_router(routes_moderation.router)
     app.include_router(routes_catalog.router)
-    app.include_router(routes_gurukul.router)
     app.include_router(routes_jobs.router)
 
     if BRAND_DIR.is_dir():

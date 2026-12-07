@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { GraduationCap, MapPin, Plus, ShieldCheck, X } from "lucide-react";
+import { MapPin, Plus, ShieldCheck, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import type { JobItem, JobLane } from "../types";
 import { formatCountry } from "../components/Badges";
 import { JobLaneSvg } from "../components/PillarIcons";
 
-const LANE_META: Array<{ id: "" | JobLane; title: string; subtitle: string; color: string }> = [
-  { id: "", title: "All 3 Lanes", subtitle: "Every verified opening", color: "text-[var(--accent)]" },
-  { id: "student", title: "Student Internships", subtitle: "Interns, trainees & freshers", color: "text-[var(--u-gurukul)]" },
-  { id: "trades", title: "Skilled Trades & Local", subtitle: "Workshops, clinics, stores", color: "text-[var(--u-artha)]" },
-  { id: "pro", title: "Tech & Pro Contracts", subtitle: "Engineers, CAs, remote", color: "text-[var(--u-showcase)]" },
+const LANE_META: Array<{ id: "" | JobLane; title: string; subtitle: string }> = [
+  { id: "", title: "All Business Jobs", subtitle: "Every open role" },
+  { id: "trades", title: "Local & Skilled Trades", subtitle: "Workshops, clinics, stores" },
+  { id: "pro", title: "Tech & Pro", subtitle: "Engineers, finance, remote" },
+  { id: "student", title: "Entry-Level & Apprentices", subtitle: "Trainees & junior roles" },
 ];
 
 const JOB_TYPES = [
@@ -29,9 +29,10 @@ function salaryLabel(job: JobItem) {
 }
 
 export function JobsPage() {
-  const { country, navigate } = useAppState();
+  const { activeTab, country } = useAppState();
+  const initialQ = new URLSearchParams(activeTab.route.split("?")[1] || "").get("q") || "";
   const [lane, setLane] = useState<"" | JobLane>("");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQ);
   const [filterCountry, setFilterCountry] = useState(country !== "ALL" ? country : "");
   const [city, setCity] = useState("");
   const [jobType, setJobType] = useState("");
@@ -124,11 +125,11 @@ export function JobsPage() {
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--u-karya)]">
-            Kārya · 3 Distinct Career Lanes
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-gold)]">
+            Jobs &amp; Internships
           </div>
-          <h1 className="mt-1 text-xl font-semibold">
-            Student Internships, Skilled Trades &amp; Pro Contracts — Clearly Separated, Zero Fees
+          <h1 className="mt-1 font-heading text-2xl font-bold">
+            Local Trades, Pro Roles &amp; Apprenticeships — 100% Fee-Free Direct Hiring
           </h1>
         </div>
         <button
@@ -155,7 +156,7 @@ export function JobsPage() {
                   : "border-[var(--border-subtle)] bg-[var(--bg-panel)] hover:border-[var(--border-strong)]"
               }`}
             >
-              <span className={`mt-0.5 ${item.color}`}>
+              <span className="mt-0.5 text-[var(--brand-gold)]">
                 {item.id ? <JobLaneSvg lane={item.id} className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
               </span>
               <div>
@@ -226,13 +227,8 @@ export function JobsPage() {
           {jobs.map((job) => {
             const active = selected?.id === job.id;
             const jobLane = (job.lane || "trades") as JobLane;
-            const laneColor =
-              jobLane === "student"
-                ? "text-[var(--u-gurukul)] border-[color:rgba(92,168,246,0.4)]"
-                : jobLane === "pro"
-                  ? "text-[var(--u-showcase)] border-[color:rgba(167,139,250,0.4)]"
-                  : "text-[var(--u-artha)] border-[var(--border-gold)]";
-            const laneLabel = jobLane === "student" ? "Student / Intern" : jobLane === "pro" ? "Pro / Contract" : "Skilled Trade";
+            const laneColor = "text-[var(--brand-gold)] border-[var(--border-gold)]";
+            const laneLabel = jobLane === "student" ? "Entry / Apprentice" : jobLane === "pro" ? "Pro / Remote" : "Local & Trade";
 
             return (
               <button
@@ -283,17 +279,6 @@ export function JobsPage() {
             </div>
 
             <p className="whitespace-pre-line text-xs text-[var(--ink-secondary)]">{selected.description}</p>
-
-            {selected.lane === "student" && (
-              <div className="rounded-xl border border-[color:rgba(92,168,246,0.35)] bg-[var(--info-soft)] p-3 flex items-center justify-between gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 text-[var(--info)] font-medium">
-                  <GraduationCap className="h-4 w-4" /> Need free prep materials for this role?
-                </span>
-                <button type="button" onClick={() => navigate(`/study?q=${encodeURIComponent(selected.title)}`)} className="font-semibold text-[var(--info)] underline cursor-pointer">
-                  Open in Gurukul →
-                </button>
-              </div>
-            )}
 
             {selected.apply_channel === "in_app" ? (
               <form onSubmit={submitApply} className="space-y-3 border-t border-[var(--border-subtle)] pt-4">

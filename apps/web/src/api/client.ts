@@ -2,21 +2,25 @@ import type {
   BlockingStatus,
   BuddhiResponse,
   BusinessDetail,
+  BusinessGroup,
+  BusinessPhoto,
+  BusinessPost,
+  BusinessProof,
+  BusinessSiteProfile,
   CategoryItem,
-  ExploreDomain,
-  ExploreGraphResponse,
-  GurukulItem,
-  GurukulSource,
+  GroupMember,
+  GroupThread,
   JobItem,
-  MarketsSnapshot,
-  NewsItem,
   OmniResponse,
+  PhotoQuota,
   PillarItem,
   PulseData,
   SearchResponse,
   ShieldPreset,
   ShowcaseProfile,
   ShowcaseSummary,
+  StoreItem,
+  SuggestResponse,
   XRayResult,
 } from "../types";
 
@@ -77,10 +81,10 @@ function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 export const api = {
-  omni: (params: { q: string; country?: string; scope?: string }) =>
+  suggest: (params: { q: string; country?: string; limit?: number }) =>
+    request<SuggestResponse>("/api/v1/suggest", { params }),
+  omni: (params: { q: string; country?: string; scope?: string; exact?: boolean; lat?: number; lon?: number; radius_m?: number }) =>
     request<OmniResponse>("/api/v1/omni", { params }),
-  exploreGraph: (params: { domain?: ExploreDomain; country?: string; limit?: number }) =>
-    request<ExploreGraphResponse>("/api/v1/explore/graph", { params }),
   buddhiStatus: () => request<Record<string, string | boolean>>("/api/v1/buddhi/status"),
   buddhiAsk: (payload: {
     q: string;
@@ -90,6 +94,10 @@ export const api = {
     theme?: string;
     history?: Array<{ role: "user" | "assistant"; content: string }>;
     active_host?: string;
+    exact?: boolean;
+    lat?: number;
+    lon?: number;
+    radius_m?: number;
   }) => post<BuddhiResponse>("/api/v1/buddhi/ask", payload),
   search: (params: Record<string, unknown>) => request<SearchResponse>("/search", { params }),
   businessDetail: (id: string) => request<BusinessDetail>(`/businesses/${encodeURIComponent(id)}/detail`),
@@ -100,14 +108,128 @@ export const api = {
     request<{ query: string; category_id: string | null; detail: string }>("/categories/resolve", {
       params: { q, country },
     }),
-  markets: () => request<MarketsSnapshot>("/markets"),
-  news: (params?: { country?: string; sector?: string; limit?: number }) =>
-    request<NewsItem[]>("/news", { params }),
-  newsFeeds: () => request<{ count: number; feeds: Array<Record<string, unknown>> }>("/news/feeds"),
   pulse: () => request<PulseData>("/pulse"),
   systemStatus: () => request<{ api: string; meilisearch: string; redis: string }>("/system/status"),
   submitBusiness: (payload: Record<string, unknown>) =>
     post<{ id: string; state: string; detail: string }>("/submissions", payload),
+  // Hosted Business & Professional Websites + Online Storefronts
+  listSites: (params?: { q?: string; country?: string; city?: string; business_type?: string }) =>
+    request<{ total: number; sites: BusinessSiteProfile[] }>("/api/v1/sites", { params }),
+  createSite: (payload: Record<string, unknown>) =>
+    post<{ site: BusinessSiteProfile; website_route: string; embed_script: string; detail: string }>("/api/v1/sites", payload),
+  getSite: (slug: string) =>
+    request<{
+      profile: BusinessSiteProfile;
+      items: StoreItem[];
+      photos?: BusinessPhoto[];
+      photo_quota?: PhotoQuota;
+      proofs?: BusinessProof[];
+      posts: BusinessPost[];
+      groups: Array<{ slug: string; name: string; industry: string; city: string; country: string; role: string }>;
+      inquiries_count: number;
+      embed_script: string;
+    }>(`/api/v1/sites/${encodeURIComponent(slug)}`),
+  listSitePhotos: (slug: string) =>
+    request<{ photos: BusinessPhoto[]; count: number; max_allowed: number; remaining: number }>(
+      `/api/v1/sites/${encodeURIComponent(slug)}/photos`,
+    ),
+  uploadSitePhoto: async (
+    slug: string,
+    params: { file?: File; image_url?: string; category: string; caption?: string; is_cover?: boolean },
+  ) => {
+    const body = new FormData();
+    if (params.file) body.append("file", params.file);
+    if (params.image_url) body.append("image_url", params.image_url);
+    body.append("category", params.category);
+    if (params.caption) body.append("caption", params.caption);
+    body.append("is_cover", String(Boolean(params.is_cover)));
+    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/photos`, { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Photo upload failed (${res.status})`, res.status);
+    return data as { photo: BusinessPhoto; count: number; max_allowed: number; remaining: number; detail: string };
+  },
+  updateSitePhoto: async (
+    slug: string,
+    photoId: string,
+    payload: { category?: string; caption?: string; is_cover?: boolean },
+  ) => {
+    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/photos/${encodeURIComponent(photoId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Update failed (${res.status})`, res.status);
+    return data as { photo: BusinessPhoto };
+  },
+  deleteSitePhoto: async (slug: string, photoId: string) => {
+    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/photos/${encodeURIComponent(photoId)}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Delete failed (${res.status})`, res.status);
+    return data as { deleted: boolean; count: number; max_allowed: number; remaining: number };
+  },
+  listSiteProofs: (slug: string) =>
+    request<{ proofs: BusinessProof[]; total: number }>(`/api/v1/sites/${encodeURIComponent(slug)}/proofs`),
+  uploadSiteProof: async (
+    slug: string,
+    params: {
+      proof_type: string;
+      title: string;
+      issuing_authority?: string;
+      reference_number?: string;
+      notes?: string;
+      external_url?: string;
+      is_public_on_site?: boolean;
+      file?: File;
+    },
+  ) => {
+    const body = new FormData();
+    body.append("proof_type", params.proof_type);
+    body.append("title", params.title);
+    if (params.issuing_authority) body.append("issuing_authority", params.issuing_authority);
+    if (params.reference_number) body.append("reference_number", params.reference_number);
+    if (params.notes) body.append("notes", params.notes);
+    if (params.external_url) body.append("external_url", params.external_url);
+    body.append("is_public_on_site", String(params.is_public_on_site ?? true));
+    if (params.file) body.append("file", params.file);
+    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/proofs`, { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Proof upload failed (${res.status})`, res.status);
+    return data as { proof: BusinessProof; detail: string };
+  },
+  deleteSiteProof: async (slug: string, proofId: string) => {
+    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/proofs/${encodeURIComponent(proofId)}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Delete failed (${res.status})`, res.status);
+    return data as { deleted: boolean };
+  },
+  addStoreItem: (slug: string, payload: Record<string, unknown>) =>
+    post<{ item: StoreItem; detail: string }>(`/api/v1/sites/${encodeURIComponent(slug)}/items`, payload),
+  sendInquiry: (slug: string, payload: Record<string, unknown>) =>
+    post<{ id: string; created_at: string; detail: string }>(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries`, payload),
+  // Business-Only Social Feed (B2B & B2C)
+  listFeed: (params?: { post_type?: string; country?: string; city?: string; q?: string }) =>
+    request<{ total: number; posts: BusinessPost[] }>("/api/v1/feed", { params }),
+  createPost: (payload: Record<string, unknown>) =>
+    post<{ post: BusinessPost; detail: string }>("/api/v1/feed", payload),
+  // City & Industry Business Community Groups
+  listGroups: (params?: { q?: string; country?: string; city?: string; industry?: string }) =>
+    request<{ total: number; groups: BusinessGroup[] }>("/api/v1/groups", { params }),
+  createGroup: (payload: Record<string, unknown>) =>
+    post<{ group: BusinessGroup; detail: string }>("/api/v1/groups", payload),
+  getGroup: (slug: string) =>
+    request<{ group: BusinessGroup; members: GroupMember[]; threads: GroupThread[] }>(
+      `/api/v1/groups/${encodeURIComponent(slug)}`,
+    ),
+  joinGroup: (slug: string, profile_slug: string) =>
+    post<{ state: string; detail: string }>(`/api/v1/groups/${encodeURIComponent(slug)}/join`, { profile_slug }),
+  createGroupThread: (slug: string, payload: Record<string, unknown>) =>
+    post<{ thread: GroupThread; detail: string }>(`/api/v1/groups/${encodeURIComponent(slug)}/threads`, payload),
+  // Verified Showcase Profiles
   listShowcase: (params?: { q?: string; profile_type?: string; country?: string }) =>
     request<{ total: number; count: number; profiles: ShowcaseSummary[] }>("/showcase", { params }),
   getShowcase: (handle: string) => request<ShowcaseProfile>(`/showcase/${encodeURIComponent(handle)}`),
@@ -128,21 +250,6 @@ export const api = {
     if (!res.ok) throw new ApiError(data.detail || `Upload failed (${res.status})`, res.status);
     return data as { id: string; kind: string; url: string; bytes: number; exif_stripped: boolean; state: string };
   },
-  sources: () =>
-    request<{
-      policies: Record<string, string>;
-      sources: Array<{ id: string; name: string; pillar: string; license: string; policy: string; url: string; note: string }>;
-    }>("/sources"),
-  gurukulSources: () => request<{ sources: GurukulSource[]; detail: string }>("/gurukul/sources"),
-  gurukulSearch: (params: { q: string; sources?: string; limit?: number }) =>
-    request<{
-      query: string;
-      count: number;
-      cached?: boolean;
-      per_source: Record<string, number>;
-      errors: Array<{ source: string; detail: string }>;
-      items: GurukulItem[];
-    }>("/gurukul/search", { params }),
   listJobs: (params?: Record<string, unknown>) =>
     request<{ total: number; count: number; jobs: JobItem[]; detail: string }>("/jobs", { params }),
   createJob: (payload: Record<string, unknown>) =>

@@ -38,6 +38,8 @@ class Card(BaseModel):
 
 class SearchResponse(BaseModel):
     query: str | None = None
+    corrected_query: str | None = None
+    was_corrected: bool = False
     mode: str = "auto"
     engine: str = "postgres"
     total: int
@@ -60,30 +62,12 @@ class XRayResponse(BaseModel):
     contacts: list[dict[str, Any]] = Field(default_factory=list)
     registries: list[dict[str, Any]] = Field(default_factory=list)
     showcase: dict[str, Any] | None = None
-    news: list[NewsItem] = Field(default_factory=list)
 
 
 class SubmissionAccepted(BaseModel):
     id: str
     state: str
     detail: str
-
-
-class NewsItem(BaseModel):
-    id: str
-    headline: str
-    source_name: str
-    canonical_url: str
-    published_at: str | None = None
-    country_tag: str | None = None
-    sector_tag: str | None = None
-
-
-class MarketsSnapshot(BaseModel):
-    as_of: str
-    simulated: bool
-    tickers: dict[str, float]
-    previous_close: dict[str, float] = Field(default_factory=dict)
 
 
 class PulseResponse(BaseModel):
