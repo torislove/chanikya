@@ -31,7 +31,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: Number(process.env.CHANIKYA_WEB_PORT || 5173),
-    proxy: Object.fromEntries(PROXY_PATHS.map((p) => [p, API_TARGET])),
+    proxy: {
+      ...Object.fromEntries(PROXY_PATHS.map((p) => [p, API_TARGET])),
+      "/ws": { target: API_TARGET, ws: true },
+    },
   },
   build: {
     outDir: "dist",

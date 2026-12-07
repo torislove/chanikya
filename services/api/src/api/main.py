@@ -19,10 +19,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import (
+    routes_auth,
     routes_blocking,
     routes_business_media,
     routes_business_site,
     routes_catalog,
+    routes_circles,
     routes_dashboard,
     routes_domains,
     routes_geo,
@@ -30,6 +32,7 @@ from . import (
     routes_jobs,
     routes_moderation,
     routes_omni,
+    routes_rtc,
     routes_sabha_social,
     routes_search,
     routes_showcase,
@@ -57,10 +60,11 @@ BRAND_DIR = REPO_ROOT / "brand"
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
     "img-src 'self' data: blob: https://tiles.openfreemap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
+    "media-src 'self' blob:; "
     "style-src 'self' 'unsafe-inline'; "
     "script-src 'self'; "
     "worker-src 'self' blob:; "
-    "connect-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
+    "connect-src 'self' ws: wss: https://tiles.openfreemap.org https://*.openfreemap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
     "font-src 'self' data:; "
     "object-src 'none'; "
     "base-uri 'none'; "
@@ -135,7 +139,7 @@ def create_app(**overrides: Any) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "tauri://localhost"],
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["content-type"],
     )
 
@@ -159,9 +163,12 @@ def create_app(**overrides: Any) -> FastAPI:
     app.include_router(routes_omni.router)
     app.include_router(routes_business_site.router)
     app.include_router(routes_business_media.router)
+    app.include_router(routes_auth.router)
     app.include_router(routes_verify.router)
     app.include_router(routes_geo.router)
     app.include_router(routes_domains.router)
+    app.include_router(routes_circles.router)
+    app.include_router(routes_rtc.router)
     app.include_router(routes_sabha_social.router)
     app.include_router(routes_social.router)
     app.include_router(routes_groups.router)

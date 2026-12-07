@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from typing import Any, Literal
 
@@ -14,6 +15,7 @@ from .routes_business_media import MEDIA_ROOT, _sanitize_image
 
 router = APIRouter(tags=["business_social"])
 REQUIRED_POST_PHOTO = File(...)
+MAX_VIDEO_BYTES = 35 * 1024 * 1024  # 35 MB short product reel
 
 
 class BusinessPostIn(BaseModel):
@@ -28,6 +30,9 @@ class BusinessPostIn(BaseModel):
     price_hint: str | None = Field(default=None, max_length=60)
     moq_hint: str | None = Field(default=None, max_length=60)
     photo_url: str | None = Field(default=None, max_length=500)
+    media_urls: list[str] = Field(default_factory=list, max_length=8)
+    video_url: str | None = Field(default=None, max_length=500)
+    promo_badge: str | None = Field(default=None, max_length=60)
     category_name: str | None = Field(default=None, max_length=120)
     linked_item_id: str | None = Field(default=None, max_length=64)
     genuineness_confirmed: bool = False
@@ -69,6 +74,32 @@ async def upload_sabha_photo(
     return {"photo_url": f"/media/sabha/{fname}"}
 
 
+@router.post("/api/v1/feed/upload-video", status_code=201)
+async def upload_sabha_video(
+    request: Request,
+    profile_slug: str = Form(min_length=3, max_length=49),
+    file: UploadFile = REQUIRED_POST_PHOTO,
+) -> dict[str, str]:
+    """Upload a short business/product video reel (MP4 or WEBM, max 35 MB)."""
+    await publishing_profile(request, profile_slug)
+    raw = await file.read()
+    if len(raw) > MAX_VIDEO_BYTES:
+        raise HTTPException(status_code=413, detail="Video exceeds 35 MB limit.")
+    ct = (file.content_type or "").lower()
+    fname_low = (file.filename or "").lower()
+    if ct == "video/webm" or fname_low.endswith(".webm"):
+        ext = ".webm"
+    elif ct in {"video/mp4", "video/quicktime"} or fname_low.endswith((".mp4", ".mov")):
+        ext = ".mp4"
+    else:
+        raise HTTPException(status_code=422, detail="Upload an MP4 or WEBM video file.")
+    folder = (MEDIA_ROOT / "sabha" / "videos").resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    fname = f"{uuid.uuid4().hex}{ext}"
+    (folder / fname).write_bytes(raw)
+    return {"video_url": f"/media/sabha/videos/{fname}"}
+
+
 @router.get("/api/v1/feed")
 async def list_feed(
     request: Request,
@@ -77,7 +108,8 @@ async def list_feed(
     country: str | None = Query(default=None, min_length=2, max_length=2),
     city: str | None = Query(default=None, max_length=80),
     category: str | None = Query(default=None, max_length=120),
-    mode: str = Query(default="all", pattern="^(all|for_you|products)$"),
+    mode: str = Query(default="all", pattern="^(all|for_you|products|videos|promotions|circle)$"),
+    circle_id: str | None = Query(default=None, max_length=64),
     subscriber_id: str | None = Query(default=None, max_length=80),
     q: str | None = Query(default=None, max_length=120),
     limit: int = Query(default=30, ge=1, le=60),
@@ -90,7 +122,8 @@ async def list_feed(
     rows = await pool.fetch(
         """
         SELECT post.id, post.post_type, post.title, post.body, post.city, post.country,
-               post.tags, post.price_hint, post.moq_hint, post.photo_url, post.linked_item_id,
+               post.tags, post.price_hint, post.moq_hint, post.photo_url, post.video_url,
+               post.media_urls, post.promo_badge, post.linked_item_id,
                COALESCE(post.category_name, bp.category) AS category_name,
                post.shared_by_label, post.like_count, post.share_count, post.created_at,
                bp.slug AS profile_slug, bp.trade_name, bp.business_type, bp.category,
@@ -113,6 +146,11 @@ async def list_feed(
           AND ($5::text IS NULL OR COALESCE(post.category_name, bp.category) ILIKE '%' || $5 || '%'
                OR array_to_string(post.tags, ' ') ILIKE '%' || $5 || '%')
           AND ($6::text <> 'products' OR post.linked_item_id IS NOT NULL)
+          AND ($6::text <> 'videos' OR post.video_url IS NOT NULL)
+          AND ($6::text <> 'promotions' OR post.promo_badge IS NOT NULL OR post.post_type = 'b2c_offer')
+          AND ($6::text <> 'circle' OR $10::text IS NULL OR EXISTS (
+               SELECT 1 FROM circle_members cm WHERE cm.circle_id = $10::uuid AND cm.profile_id = bp.id
+          ))
           AND ($6::text <> 'for_you' OR $7::text IS NULL OR (
                EXISTS (SELECT 1 FROM sabha_follows sf WHERE sf.subscriber_id = $7 AND sf.profile_id = bp.id)
                OR EXISTS (
@@ -135,6 +173,7 @@ async def list_feed(
         sub_id,
         limit,
         post_id,
+        circle_id or None,
     )
     posts = []
     for r in rows:
@@ -154,6 +193,11 @@ async def list_feed(
             }
         for k in ("item_title", "item_price", "item_currency", "item_unit", "item_moq", "item_trade_mode", "item_image_url", "item_delivery_time"):
             d.pop(k, None)
+        if isinstance(d.get("media_urls"), str):
+            try:
+                d["media_urls"] = json.loads(d["media_urls"])
+            except Exception:  # noqa: BLE001
+                d["media_urls"] = []
         d["id"] = str(d["id"])
         d["linked_item_id"] = str(d["linked_item_id"]) if d.get("linked_item_id") else None
         d["linked_item"] = linked_item
@@ -170,7 +214,7 @@ async def create_post(payload: BusinessPostIn, request: Request) -> dict[str, An
             detail="You must confirm this post contains genuine, accurate business information.",
         )
 
-    for text in (payload.title, payload.body, payload.price_hint, payload.moq_hint):
+    for text in (payload.title, payload.body, payload.price_hint, payload.moq_hint, payload.promo_badge):
         if text:
             try:
                 assert_no_identity_numbers(text)
@@ -183,16 +227,21 @@ async def create_post(payload: BusinessPostIn, request: Request) -> dict[str, An
     pool, profile = await publishing_profile(request, payload.profile_slug)
 
     clean_tags = [t.strip().lower()[:30] for t in payload.tags if t.strip()][:8]
-    photo_url = payload.photo_url.strip()[:500] if payload.photo_url and payload.photo_url.strip() else None
+    clean_media = [u.strip()[:500] for u in payload.media_urls if u and u.strip()][:8]
+    photo_url = payload.photo_url.strip()[:500] if payload.photo_url and payload.photo_url.strip() else (clean_media[0] if clean_media else None)
+    video_url = payload.video_url.strip()[:500] if payload.video_url and payload.video_url.strip() else None
+    promo_badge = payload.promo_badge.strip()[:60] if payload.promo_badge and payload.promo_badge.strip() else None
     cat_name = payload.category_name.strip()[:120] if payload.category_name and payload.category_name.strip() else profile.get("category")
     row = await pool.fetchrow(
         """
         INSERT INTO business_posts (
             profile_id, post_type, title, body, city, country, tags,
-            price_hint, moq_hint, photo_url, category_name, linked_item_id, genuineness_confirmed
+            price_hint, moq_hint, photo_url, media_urls, video_url, promo_badge,
+            category_name, linked_item_id, genuineness_confirmed
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::uuid,true)
-        RETURNING id, post_type, title, body, city, country, tags, price_hint, moq_hint, photo_url, category_name, linked_item_id, like_count, created_at
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15::uuid,true)
+        RETURNING id, post_type, title, body, city, country, tags, price_hint, moq_hint,
+                  photo_url, media_urls, video_url, promo_badge, category_name, linked_item_id, like_count, created_at
         """,
         profile["id"],
         payload.post_type,
@@ -204,6 +253,9 @@ async def create_post(payload: BusinessPostIn, request: Request) -> dict[str, An
         payload.price_hint.strip() if payload.price_hint else None,
         payload.moq_hint.strip() if payload.moq_hint else None,
         photo_url,
+        json.dumps(clean_media),
+        video_url,
+        promo_badge,
         cat_name,
         payload.linked_item_id or None,
     )

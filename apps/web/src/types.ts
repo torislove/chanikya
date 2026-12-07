@@ -404,6 +404,9 @@ export interface BusinessPost {
   price_hint?: string | null;
   moq_hint?: string | null;
   photo_url?: string | null;
+  media_urls?: string[];
+  video_url?: string | null;
+  promo_badge?: string | null;
   linked_item_id?: string | null;
   linked_item?: LinkedProductSnapshot | null;
   category_name?: string | null;
@@ -548,6 +551,60 @@ export interface BuddhiMessage {
   active_mode?: string;
   persona_label?: string;
   action_widget?: BuddhiActionWidget | null;
+}
+
+export interface ChanikyaAccount {
+  id: string;
+  display_name: string;
+  role_type: "buyer" | "business" | "professional";
+  channel: "phone" | "email";
+  contact_target: string;
+  interests: string[];
+  created_at?: string;
+}
+
+export interface CircleMember {
+  slug: string;
+  trade_name: string;
+  category: string;
+  city: string;
+  country: string;
+  entity_archetype?: string;
+  logo_url?: string | null;
+  whatsapp?: string | null;
+  phone?: string | null;
+  phone_verified?: boolean;
+  verification_level?: string;
+  note?: string | null;
+}
+
+export interface ChanikyaCircle {
+  id: string;
+  name: string;
+  circle_kind: "suppliers" | "buyers" | "peers" | "advisors" | "custom";
+  description?: string | null;
+  member_count: number;
+  members: CircleMember[];
+}
+
+export interface BusinessStory {
+  id: string;
+  story_kind: "promo" | "product" | "video" | "update";
+  headline: string;
+  caption?: string | null;
+  media_url?: string | null;
+  video_url?: string | null;
+  cta_route?: string | null;
+  profile_slug: string;
+  trade_name: string;
+  city: string;
+  country: string;
+  category: string;
+  logo_url?: string | null;
+  whatsapp?: string | null;
+  phone_verified?: boolean;
+  expires_at: string;
+  created_at: string;
 }
 
 export interface DomainCheckCandidate {

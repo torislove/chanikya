@@ -1,9 +1,12 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, MapPin, MessageCircle, Plus, Send, Users, X } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowLeft, MapPin, MessageCircle, Plus, Send, UserPlus, Users, Video, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { VerificationBadge, formatCountry } from "../components/Badges";
-import type { BusinessGroup, BusinessSiteProfile, GroupMember, GroupThread } from "../types";
+import { getSubscriberId } from "../components/site/templateConfigs";
+import { AddToCircleModal } from "../components/sabha/CirclesPanel";
+import { VideoCallModal } from "../components/sabha/VideoCallModal";
+import type { BusinessGroup, BusinessSiteProfile, ChanikyaCircle, GroupMember, GroupThread } from "../types";
 
 export function BusinessGroupsPage({ initialSlug }: { initialSlug?: string }) {
   const { country, navigate } = useAppState();
@@ -19,6 +22,14 @@ export function BusinessGroupsPage({ initialSlug }: { initialSlug?: string }) {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedProfileSlug, setSelectedProfileSlug] = useState("");
+  const subscriberId = useMemo(() => getSubscriberId(), []);
+  const [circles, setCircles] = useState<ChanikyaCircle[]>([]);
+  const [circleTarget, setCircleTarget] = useState<{ slug: string; name: string } | null>(null);
+  const [activeCall, setActiveCall] = useState<{ roomId: string; title: string } | null>(null);
+
+  useEffect(() => {
+    api.listCircles(subscriberId).then((res) => setCircles(res.circles)).catch(() => undefined);
+  }, [subscriberId]);
 
   useEffect(() => {
     setSelectedSlug(initialSlug || null);
@@ -124,7 +135,20 @@ export function BusinessGroupsPage({ initialSlug }: { initialSlug?: string }) {
               <h1 className="mt-1 font-heading text-2xl font-bold">{activeGroup.group.name}</h1>
               <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">{activeGroup.group.description}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  api.createRtcRoom({
+                    title: `${activeGroup.group.name} · Live Community Meetup`,
+                    host_name: "Community Member",
+                    call_mode: "video",
+                  }).then((room) => setActiveCall({ roomId: room.room_id, title: room.title })).catch(() => undefined);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--brand-gold)] cursor-pointer"
+              >
+                <Video className="h-3.5 w-3.5" /> Group Video Call
+              </button>
               <select
                 value={selectedProfileSlug}
                 onChange={(e) => setSelectedProfileSlug(e.target.value)}
@@ -196,22 +220,70 @@ export function BusinessGroupsPage({ initialSlug }: { initialSlug?: string }) {
             <div className="font-heading text-sm font-bold">Verified Members ({activeGroup.members.length})</div>
             <div className="space-y-2.5">
               {activeGroup.members.map((m) => (
-                <button
+                <div
                   key={m.slug}
-                  type="button"
-                  onClick={() => navigate(`/b/${m.slug}`)}
-                  className="flex w-full items-start justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-left hover:border-[var(--border-gold)] cursor-pointer"
+                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 hover:border-[var(--border-gold)]"
                 >
-                  <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/b/${m.slug}`)}
+                    className="min-w-0 flex-1 text-left cursor-pointer"
+                  >
                     <div className="text-xs font-semibold truncate">{m.trade_name}</div>
                     <div className="text-[11px] text-[var(--ink-muted)] truncate">{m.category} · {m.city}</div>
+                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      title={`Add ${m.trade_name} to Circle`}
+                      onClick={() => setCircleTarget({ slug: m.slug, name: m.trade_name })}
+                      className="rounded-full border border-[var(--border-subtle)] p-1.5 text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--brand-gold)] cursor-pointer"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title={`Video call ${m.trade_name}`}
+                      onClick={() => {
+                        api.createRtcRoom({
+                          title: `${m.trade_name} · Community Call`,
+                          host_name: "Community Member",
+                          profile_slug: m.slug,
+                          call_mode: "video",
+                        }).then((room) => setActiveCall({ roomId: room.room_id, title: room.title })).catch(() => undefined);
+                      }}
+                      className="rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] p-1.5 text-[var(--brand-gold)] cursor-pointer"
+                    >
+                      <Video className="h-3.5 w-3.5" />
+                    </button>
+                    <VerificationBadge level={m.verification_level} />
                   </div>
-                  <VerificationBadge level={m.verification_level} />
-                </button>
+                </div>
               ))}
             </div>
           </section>
         </div>
+        {circleTarget && (
+          <AddToCircleModal
+            subscriberId={subscriberId}
+            targetSlug={circleTarget.slug}
+            targetName={circleTarget.name}
+            circles={circles}
+            onAdded={(msg) => {
+              setStatusMsg(msg);
+              api.listCircles(subscriberId).then((res) => setCircles(res.circles)).catch(() => undefined);
+            }}
+            onClose={() => setCircleTarget(null)}
+          />
+        )}
+        {activeCall && (
+          <VideoCallModal
+            roomId={activeCall.roomId}
+            title={activeCall.title}
+            displayName="Community Member"
+            onClose={() => setActiveCall(null)}
+          />
+        )}
       </div>
     );
   }

@@ -1,6 +1,9 @@
-import React from "react";
-import { Globe, Moon, Plus, Search, Settings, Sparkles, Sun, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Globe, LogIn, Moon, Plus, Search, Settings, Sparkles, Sun, UserCheck, X } from "lucide-react";
+import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
+import type { ChanikyaAccount } from "../types";
+import { AuthModal } from "./sabha/AuthModal";
 
 const COUNTRIES = [
   { code: "ALL", label: "Global" },
@@ -36,6 +39,13 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
     setBuddhiOpen,
     setCommandOpen,
   } = useAppState();
+
+  const [account, setAccount] = useState<ChanikyaAccount | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+
+  useEffect(() => {
+    api.authMe().then((res) => setAccount(res.account)).catch(() => undefined);
+  }, []);
 
   const currentPath = activeTab.route.split("?")[0] || "/";
 
@@ -99,6 +109,20 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Create Free Site</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAuthOpen(true)}
+              title={account ? `Signed in as ${account.display_name}` : "Sign in with Mobile or Email OTP"}
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                account
+                  ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--brand-gold)]"
+                  : "border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              {account ? <UserCheck className="h-3.5 w-3.5" /> : <LogIn className="h-3.5 w-3.5" />}
+              <span>{account ? account.display_name.split(" ")[0] : "Sign In"}</span>
             </button>
 
             <button
@@ -200,6 +224,12 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="relative flex-1 min-h-0 overflow-hidden">{children}</main>
+      {authOpen && (
+        <AuthModal
+          onSuccess={(acc) => setAccount(acc)}
+          onClose={() => setAuthOpen(false)}
+        />
+      )}
     </div>
   );
 }

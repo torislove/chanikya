@@ -17,7 +17,9 @@ import {
   Phone,
   Send,
   ShieldCheck,
+  UserPlus,
   Users,
+  Video,
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
@@ -31,11 +33,14 @@ import { ProductShareModal } from "../components/site/ProductShareModal";
 import { SiteStorefrontSection } from "../components/site/SiteStorefrontSection";
 import { ACCENT_THEMES, getSubscriberId, getTemplateMeta } from "../components/site/templateConfigs";
 import { WebsiteStudioBar } from "../components/site/WebsiteStudioBar";
+import { AddToCircleModal } from "../components/sabha/CirclesPanel";
+import { VideoCallModal } from "../components/sabha/VideoCallModal";
 import type {
   BusinessPhoto,
   BusinessPost,
   BusinessProof,
   BusinessSiteProfile,
+  ChanikyaCircle,
   PhotoQuota,
   StoreItem,
 } from "../types";
@@ -63,6 +68,9 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
   const [showGeneralInquiry, setShowGeneralInquiry] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
+  const [circles, setCircles] = useState<ChanikyaCircle[]>([]);
+  const [showAddToCircle, setShowAddToCircle] = useState(false);
+  const [activeCall, setActiveCall] = useState<{ roomId: string; title: string } | null>(null);
 
   const subscriberId = useMemo(() => getSubscriberId(), []);
   const highlightedItemId = useMemo(() => {
@@ -100,6 +108,7 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
       .getSabhaSubscriptions(subscriberId)
       .then((s) => setFollowing(s.followed_slugs.includes(slug.toLowerCase())))
       .catch(() => undefined);
+    api.listCircles(subscriberId).then((res) => setCircles(res.circles)).catch(() => undefined);
     return () => controller.abort();
   }, [loadSite, slug, subscriberId]);
 
@@ -319,6 +328,27 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
               >
                 <Heart className={`h-3.5 w-3.5 ${following ? "fill-current" : ""}`} />
                 {following ? "Following" : "Follow"} · {followerCount}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAddToCircle(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--border-gold)] cursor-pointer"
+              >
+                <UserPlus className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> + Circle
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  api.createRtcRoom({
+                    title: `${profile.trade_name} · Live Video Call`,
+                    host_name: "Visitor",
+                    profile_slug: profile.slug,
+                    call_mode: "video",
+                  }).then((room) => setActiveCall({ roomId: room.room_id, title: room.title })).catch(() => undefined);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-4 py-2 text-xs font-semibold text-[var(--brand-gold)] cursor-pointer"
+              >
+                <Video className="h-3.5 w-3.5" /> Video Call
               </button>
               {waHref && (
                 <a
@@ -628,6 +658,29 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
           </section>
         </div>
       </div>
+
+      {showAddToCircle && (
+        <AddToCircleModal
+          subscriberId={subscriberId}
+          targetSlug={profile.slug}
+          targetName={profile.trade_name}
+          circles={circles}
+          onAdded={(msg) => {
+            setActionMsg(msg);
+            api.listCircles(subscriberId).then((res) => setCircles(res.circles)).catch(() => undefined);
+          }}
+          onClose={() => setShowAddToCircle(false)}
+        />
+      )}
+
+      {activeCall && (
+        <VideoCallModal
+          roomId={activeCall.roomId}
+          title={activeCall.title}
+          displayName="Visitor"
+          onClose={() => setActiveCall(null)}
+        />
+      )}
     </div>
   );
 }

@@ -8,7 +8,10 @@ import type {
   SabhaComment,
   BusinessProof,
   BusinessSiteProfile,
+  BusinessStory,
   CategoryItem,
+  ChanikyaAccount,
+  ChanikyaCircle,
   DomainCheckResponse,
   GroupMember,
   GroupThread,
@@ -263,6 +266,15 @@ export const api = {
     if (!res.ok) throw new ApiError(data.detail || `Photo upload failed (${res.status})`, res.status);
     return data as { photo_url: string };
   },
+  uploadSabhaVideo: async (profileSlug: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("profile_slug", profileSlug);
+    const res = await fetch("/api/v1/feed/upload-video", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Video upload failed (${res.status})`, res.status);
+    return data as { video_url: string };
+  },
   listSiteInquiries: (slug: string, signal?: AbortSignal) =>
     request<{ inquiries: StoreInquiry[] }>(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries`, { signal }),
   sendInquiry: (slug: string, payload: Record<string, unknown>) =>
@@ -275,7 +287,8 @@ export const api = {
       country?: string;
       city?: string;
       category?: string;
-      mode?: "all" | "for_you" | "products";
+      mode?: "all" | "for_you" | "products" | "videos" | "promotions" | "circle";
+      circle_id?: string;
       subscriber_id?: string;
       q?: string;
     },
@@ -287,6 +300,73 @@ export const api = {
     post<{ comment: SabhaComment }>("/api/v1/feed/" + encodeURIComponent(postId) + "/comments", payload),
   createPost: (payload: Record<string, unknown>) =>
     post<{ post: BusinessPost; detail: string }>("/api/v1/feed", payload),
+  // Seamless OTP Account, Visual Icon Interests, Circles, Business Stories & WebRTC Video Calls
+  authMe: () =>
+    request<{
+      signed_in: boolean;
+      account: ChanikyaAccount | null;
+      linked_businesses: Array<{ slug: string; trade_name: string; category: string; city: string; country: string; logo_url?: string | null }>;
+    }>("/api/v1/auth/me"),
+  otpLogin: (payload: {
+    channel: "phone" | "email";
+    target: string;
+    country?: string;
+    verification_token: string;
+    display_name: string;
+    role_type: "buyer" | "business" | "professional";
+    interests?: string[];
+  }) =>
+    post<{
+      signed_in: boolean;
+      account: ChanikyaAccount;
+      linked_businesses: Array<{ slug: string; trade_name: string; category: string; city: string; country: string }>;
+      detail: string;
+    }>("/api/v1/auth/otp-login", payload),
+  saveInterests: async (interests: string[], subscriber_id?: string) => {
+    const res = await fetch("/api/v1/auth/interests", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ interests, subscriber_id }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || "Could not save interests", res.status);
+    return data as { interests: string[]; saved: boolean };
+  },
+  logoutAccount: () => post<{ signed_in: boolean }>("/api/v1/auth/logout", {}),
+  listCircles: (subscriber_id: string) =>
+    request<{ circles: ChanikyaCircle[] }>("/api/v1/circles", { params: { subscriber_id } }),
+  createCircle: (payload: { subscriber_id: string; name: string; circle_kind: string; description?: string }) =>
+    post<{ circle: ChanikyaCircle; detail: string }>("/api/v1/circles", payload),
+  addCircleMember: (circleId: string, payload: { subscriber_id: string; profile_slug: string; note?: string }) =>
+    post<{ added: boolean; circle_name: string; profile_slug: string; detail: string }>(
+      `/api/v1/circles/${encodeURIComponent(circleId)}/members`,
+      payload,
+    ),
+  removeCircleMember: async (circleId: string, slug: string, subscriber_id: string) => {
+    const res = await fetch(
+      `/api/v1/circles/${encodeURIComponent(circleId)}/members/${encodeURIComponent(slug)}?subscriber_id=${encodeURIComponent(subscriber_id)}`,
+      { method: "DELETE" },
+    );
+    return res.json() as Promise<{ removed: boolean }>;
+  },
+  listStories: () => request<{ stories: BusinessStory[] }>("/api/v1/stories"),
+  createStory: (payload: {
+    profile_slug: string;
+    story_kind: "promo" | "product" | "video" | "update";
+    headline: string;
+    caption?: string;
+    media_url?: string;
+    video_url?: string;
+  }) => post<{ story: BusinessStory; detail: string }>("/api/v1/stories", payload),
+  createRtcRoom: (payload: { title: string; host_name: string; profile_slug?: string; call_mode: "video" | "audio" | "screen" }) =>
+    post<{ room_id: string; title: string; host_name: string; call_mode: string; join_url: string; active_peers: number }>(
+      "/api/v1/rtc/rooms",
+      payload,
+    ),
+  getRtcRoom: (roomId: string) =>
+    request<{ id: string; title: string; host_name?: string; call_mode: string; active_peers: number }>(
+      `/api/v1/rtc/rooms/${encodeURIComponent(roomId)}`,
+    ),
   // Website Studio + Chanikya Sabha Follows, Category Subscriptions, Likes & Product Sharing
   updateSiteStudio: async (slug: string, payload: Record<string, unknown>) => {
     const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/studio`, {
