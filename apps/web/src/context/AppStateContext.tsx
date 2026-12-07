@@ -4,16 +4,22 @@ import type {
   BrowserTab,
   BusinessCard,
   GurukulItem,
+  SearchScope,
   ShieldPreset,
   TabLayout,
   ThemePreference,
   VaultData,
 } from "../types";
+import { getLangMeta, type BhashaLang } from "../i18n/translations";
 import { hostBridge } from "../bridge/hostBridge";
 
 interface AppState {
   mode: BrowserMode;
   setMode: (mode: BrowserMode) => void;
+  searchScope: SearchScope;
+  setSearchScope: (scope: SearchScope) => void;
+  lang: BhashaLang;
+  setLang: (lang: BhashaLang) => void;
   theme: ThemePreference;
   resolvedTheme: "dark" | "light";
   setTheme: (theme: ThemePreference) => void;
@@ -66,6 +72,7 @@ function readJson<T>(key: string, fallback: T): T {
 function titleForRoute(route: string): string {
   const path = route.split("?")[0] || "/";
   if (path === "/") return "New Tab";
+  if (path.startsWith("/omni")) return "Omni Intelligence";
   if (path.startsWith("/search")) return "Discovery";
   if (path.startsWith("/study")) return "Study · Gurukul";
   if (path.startsWith("/jobs")) return "Karma Jobs";
@@ -88,13 +95,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const saved = localStorage.getItem("chanikya.mode") as BrowserMode | null;
     return saved && ["dhyana", "work", "study"].includes(saved) ? saved : "dhyana";
   });
+  const [searchScope, setSearchScope] = useState<SearchScope>("dhyana");
+  const [lang, setLangState] = useState<BhashaLang>(
+    () => (localStorage.getItem("chanikya.lang") as BhashaLang | null) || "en",
+  );
   const [theme, setThemeState] = useState<ThemePreference>(
     () => (localStorage.getItem("chanikya.theme") as ThemePreference | null) || "dark",
   );
   const [systemDark, setSystemDark] = useState(() =>
     window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)").matches : true,
   );
-  const [country, setCountryState] = useState(() => localStorage.getItem("chanikya.country") || "IN");
+  const [country, setCountryState] = useState(() => localStorage.getItem("chanikya.country") || "ALL");
   const [shieldPreset, setShieldState] = useState<ShieldPreset>(
     () => (localStorage.getItem("chanikya.shield.preset") as ShieldPreset | null) || "family",
   );
@@ -123,6 +134,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", resolvedTheme);
   }, [resolvedTheme]);
+
+  useEffect(() => {
+    const meta = getLangMeta(lang);
+    document.documentElement.setAttribute("lang", meta.code);
+    document.documentElement.setAttribute("dir", meta.dir);
+  }, [lang]);
+
+  const setLang = useCallback((next: BhashaLang) => {
+    setLangState(next);
+    localStorage.setItem("chanikya.lang", next);
+  }, []);
 
   useEffect(() => {
     if (!window.matchMedia) return;
@@ -356,6 +378,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const value: AppState = {
     mode,
     setMode,
+    searchScope,
+    setSearchScope,
+    lang,
+    setLang,
     theme,
     resolvedTheme,
     setTheme,

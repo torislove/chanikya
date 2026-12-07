@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   Bookmark,
@@ -6,20 +6,21 @@ import {
   Building2,
   EyeOff,
   GraduationCap,
-  Search,
-  Sparkles,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { MarketChart } from "../components/MarketChart";
-import type { MarketsSnapshot, NewsItem, PillarItem, PulseData, SearchMode } from "../types";
+import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
+import { getStrings } from "../i18n/translations";
+import type { MarketsSnapshot, NewsItem, PillarItem, PulseData, SearchScope } from "../types";
 
 export function HomePage() {
-  const { mode, setMode, country, navigate, vault } = useAppState();
+  const { mode, country, navigate, vault, lang } = useAppState();
+  const t = getStrings(lang);
+
   const [query, setQuery] = useState("");
-  const [searchMode, setSearchMode] = useState<SearchMode>("auto");
   const [markets, setMarkets] = useState<MarketsSnapshot | null>(null);
   const [pulse, setPulse] = useState<PulseData | null>(null);
   const [news, setNews] = useState<NewsItem[]>([]);
@@ -37,75 +38,84 @@ export function HomePage() {
     ]);
   }, [mode, country]);
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = query.trim();
-    if (mode === "study") {
-      navigate(`/study${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+  const handleOmniSubmit = (text: string, scope: SearchScope) => {
+    const q = text.trim();
+    if (!q) {
+      if (scope === "gurukul") navigate("/study");
+      else if (scope === "karya") navigate("/jobs");
+      else if (scope === "showcase") navigate("/showcase");
+      else if (scope === "kavacha") navigate("/blocking");
+      else navigate("/search");
       return;
     }
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (country !== "ALL") params.set("country", country);
-    params.set("mode", searchMode);
-    navigate(`/search?${params.toString()}`);
+    if (scope === "gurukul") {
+      navigate(`/study?q=${encodeURIComponent(q)}`);
+      return;
+    }
+    if (scope === "karya") {
+      navigate(`/jobs`);
+      return;
+    }
+    navigate(`/omni?q=${encodeURIComponent(q)}&scope=${scope}${scope === "buddhi" ? "&ai=1" : ""}`);
   };
 
-  /* ---------------- DHYĀNA / PRIVATE: TRUE STILLNESS ---------------- */
+  /* ---------------- DHYĀNA / PRIVATE: SERENE FOCUS CANVAS + SVG MODES ABOVE SEARCH ---------------- */
   if (mode === "dhyana" || mode === "private") {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-140px)] max-w-2xl flex-col items-center justify-center px-4 py-12 text-center">
-        <img src="/brand/chanikya-emblem.svg" alt="Chanikya" className="h-24 w-24 drop-shadow-2xl" />
-        <h1 className="mt-4 text-sm font-bold uppercase tracking-[0.36em] text-[var(--accent)]">Chanikya</h1>
-        <p className="mt-2 max-w-md text-xs text-[var(--ink-secondary)]">
-          {mode === "private"
-            ? "Private ephemeral session. Nothing searched or opened here is written to your local vault."
-            : "Dhyāna (ध्यान) — sustained, undivided attention. Search only; zero feeds, zero ads, zero noise."}
-        </p>
-
-        <form onSubmit={handleSearch} className="mt-7 w-full space-y-3">
-          <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2 shadow-[var(--shadow-soft)] focus-within:border-[var(--border-gold)]">
-            <Search className="ml-2.5 h-4 w-4 text-[var(--ink-muted)]" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search businesses, trades, professionals, or open knowledge…"
-              aria-label="Focused search"
-              className="flex-1 bg-transparent px-2 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
-            >
-              Search
-            </button>
-          </div>
-        </form>
-
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMode("work")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3.5 py-1.5 text-xs text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)] cursor-pointer"
-          >
-            <Briefcase className="h-3.5 w-3.5 text-[var(--accent)]" /> Enter Work Command Center
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("study");
-              navigate("/study");
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3.5 py-1.5 text-xs text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)] cursor-pointer"
-          >
-            <GraduationCap className="h-3.5 w-3.5 text-[var(--info)]" /> Open Study (Gurukul)
-          </button>
-          {mode === "private" && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[color:rgba(235,107,90,0.4)] bg-[var(--bad-soft)] px-3 py-1.5 text-xs text-[var(--bad)]">
-              <EyeOff className="h-3.5 w-3.5" /> Ephemeral
-            </span>
-          )}
+      <div className="mx-auto flex min-h-[calc(100vh-140px)] max-w-3xl flex-col items-center justify-center px-4 py-10 text-center space-y-6">
+        <div className="space-y-2">
+          <img src="/brand/chanikya-emblem.svg" alt="Chanikya" className="mx-auto h-20 w-20 drop-shadow-2xl" />
+          <h1 className="text-sm font-bold uppercase tracking-[0.36em] text-[var(--accent)]">Chanikya</h1>
+          <p className="mx-auto max-w-lg text-xs text-[var(--ink-secondary)]">
+            {mode === "private"
+              ? "Private ephemeral session — zero history or saved vault state."
+              : t.tagline}
+          </p>
         </div>
+
+        <ModeBarAboveSearch query={query} onQueryChange={setQuery} onSubmit={handleOmniSubmit} />
+
+        {/* Crystal-Clear 1-Click Guided Paths for Everyone */}
+        <div className="grid w-full gap-2.5 pt-2 sm:grid-cols-3 text-left">
+          <button
+            type="button"
+            onClick={() => navigate("/study")}
+            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]/75 p-3.5 hover:border-[var(--border-gold)] transition cursor-pointer"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--info)]">
+              <GraduationCap className="h-3.5 w-3.5" /> Students &amp; Study
+            </div>
+            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">{t.paths.students}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate("/showcase")}
+            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]/75 p-3.5 hover:border-[var(--border-gold)] transition cursor-pointer"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ok)]">
+              <Briefcase className="h-3.5 w-3.5" /> Pros &amp; Freelancers
+            </div>
+            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">{t.paths.pros}</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate("/add")}
+            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]/75 p-3.5 hover:border-[var(--border-gold)] transition cursor-pointer"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
+              <Building2 className="h-3.5 w-3.5" /> Companies &amp; Shops
+            </div>
+            <p className="mt-1 text-[11px] text-[var(--ink-muted)]">{t.paths.businesses}</p>
+          </button>
+        </div>
+
+        {mode === "private" && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-[color:rgba(235,107,90,0.4)] bg-[var(--bad-soft)] px-3 py-1 text-xs text-[var(--bad)]">
+            <EyeOff className="h-3.5 w-3.5" /> Private Ephemeral Mode
+          </span>
+        )}
       </div>
     );
   }
@@ -113,31 +123,15 @@ export function HomePage() {
   /* ---------------- STUDY MODE NEW TAB ---------------- */
   if (mode === "study") {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 space-y-8">
+      <div className="mx-auto max-w-4xl px-4 py-10 space-y-8">
         <div className="text-center space-y-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--info-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--info)]">
-            <GraduationCap className="h-3.5 w-3.5" /> Study Mode · Gurukul
+            <GraduationCap className="h-3.5 w-3.5" /> Gurukul · Open Study &amp; Research
           </span>
           <h1 className="text-2xl font-semibold tracking-tight">Open research, papers &amp; free textbooks</h1>
-          <p className="text-xs text-[var(--ink-secondary)]">
-            Zero paywall bypass. Direct metadata links to OpenAlex, arXiv, PubMed, OpenStax, Gutenberg &amp; GitHub.
-          </p>
         </div>
 
-        <form onSubmit={handleSearch} className="mx-auto max-w-2xl">
-          <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2 shadow-[var(--shadow-soft)] focus-within:border-[var(--border-gold)]">
-            <Search className="ml-2.5 h-4 w-4 text-[var(--ink-muted)]" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. retrieval augmented generation, organic chemistry, linear algebra…"
-              className="flex-1 bg-transparent px-2 py-2 text-sm focus:outline-none"
-            />
-            <button type="submit" className="rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer">
-              Search Study
-            </button>
-          </div>
-        </form>
+        <ModeBarAboveSearch query={query} onQueryChange={setQuery} onSubmit={handleOmniSubmit} />
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
@@ -159,14 +153,14 @@ export function HomePage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-[var(--ink-muted)]">Save papers from Gurukul into your local vault for instant citation export.</p>
+              <p className="text-xs text-[var(--ink-muted)]">Save papers from Gurukul into your local vault for instant BibTeX export.</p>
             )}
           </div>
 
           <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-2">
-            <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Study Guarantees</h2>
+            <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Student Guarantee</h2>
             <p className="text-xs text-[var(--ink-secondary)]">
-              Every result declares its source and licence (CC0, CC-BY, Public Domain). Non-commercial textbooks link directly to the publisher — never rehosted.
+              Zero paywall bypass. Every paper &amp; textbook names its source and licence (CC0, CC-BY, Public Domain).
             </p>
             <button type="button" onClick={() => navigate("/study")} className="mt-2 rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-hover)] cursor-pointer">
               Browse Full Source Directory
@@ -177,122 +171,26 @@ export function HomePage() {
     );
   }
 
-  /* ---------------- WORK MODE: BUSINESS COMMAND CENTER ---------------- */
+  /* ---------------- WORK MODE: COMMAND CENTER ---------------- */
   const tickers = markets ? Object.entries(markets.tickers) : [];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-6">
-      {/* Market & FX Ticker Strip */}
-      {markets && (
-        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3.5 space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">Markets &amp; FX</span>
-              <span className="rounded border border-[var(--border-gold)] bg-[var(--warn-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warn)]">
-                {markets.simulated ? "Simulated sample · not live quotes" : `Delayed · ${markets.as_of}`}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowChart(!showChart)}
-              className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
-            >
-              {showChart ? "Hide Chart" : "Expand Chart"}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
-            {tickers.map(([name, val]) => {
-              const prev = markets.previous_close?.[name];
-              const up = prev === undefined ? true : val >= prev;
-              const selected = activeTicker === name && showChart;
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => {
-                    setActiveTicker(name);
-                    setShowChart(true);
-                  }}
-                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left transition cursor-pointer ${
-                    selected
-                      ? "border-[var(--border-gold)] bg-[var(--accent-soft)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 hover:border-[var(--border-strong)]"
-                  }`}
-                >
-                  <span className="text-[11px] font-semibold text-[var(--ink-secondary)]">{name}</span>
-                  <span className={`inline-flex items-center gap-1 font-mono-tabular text-xs font-semibold ${up ? "text-[var(--ok)]" : "text-[var(--bad)]"}`}>
-                    {val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    {up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {showChart && markets.tickers[activeTicker] !== undefined && (
-            <div className="border-t border-[var(--border-subtle)] pt-3">
-              <div className="mb-1 flex items-center justify-between text-xs">
-                <span className="font-semibold text-[var(--ink-primary)]">{activeTicker} · 30-day trend view</span>
-                <span className="font-mono-tabular text-[var(--ink-muted)]">{markets.tickers[activeTicker]}</span>
-              </div>
-              <MarketChart symbol={activeTicker} basePrice={markets.tickers[activeTicker]} />
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Command Search Hero */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-6 text-center space-y-4">
-        <div className="flex items-center justify-center gap-2.5">
-          <img src="/brand/chanikya-emblem.svg" alt="" className="h-9 w-9" />
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-6 space-y-5">
+        <div className="flex items-center justify-center gap-2.5 text-center">
+          <img src="/brand/chanikya-emblem.svg" alt="" className="h-8 w-8" />
           <div className="text-left">
-            <h1 className="text-base font-semibold tracking-tight">Commercial Discovery Command Center</h1>
-            <p className="text-xs text-[var(--ink-muted)]">Direct verified businesses, practitioners, B2B suppliers &amp; jobs — zero ad tax</p>
+            <h1 className="text-base font-semibold tracking-tight">Global Commercial &amp; Knowledge Command Center</h1>
+            <p className="text-xs text-[var(--ink-muted)]">Type or speak naturally — zero dropdowns required</p>
           </div>
         </div>
 
-        <form onSubmit={handleSearch} className="mx-auto max-w-2xl space-y-3">
-          <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-1.5 focus-within:border-[var(--border-gold)]">
-            <Search className="ml-2.5 h-4 w-4 text-[var(--ink-muted)]" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search CNC machining, dentist, CA, freight forwarder, kirana…"
-              className="flex-1 bg-transparent px-2 py-2 text-sm focus:outline-none"
-            />
-            <button type="submit" className="rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer">
-              Search
-            </button>
-          </div>
+        <div className="mx-auto max-w-3xl">
+          <ModeBarAboveSearch query={query} onQueryChange={setQuery} onSubmit={handleOmniSubmit} />
+        </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {(
-              [
-                ["auto", "Auto (All)"],
-                ["b2c", "B2C Local"],
-                ["b2b", "B2B Commercial"],
-              ] as Array<[SearchMode, string]>
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setSearchMode(id)}
-                className={`rounded-full px-3.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                  searchMode === id
-                    ? "bg-[var(--accent)] text-[var(--accent-ink)]"
-                    : "border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </form>
-
-        {/* All-Categories Quick Pillar Chips */}
         {pillars.length > 0 && (
-          <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+          <div className="flex flex-wrap justify-center gap-1.5">
             {pillars.map((p) => (
               <button
                 key={p.id}
@@ -307,7 +205,52 @@ export function HomePage() {
         )}
       </section>
 
-      {/* 2-Column Asymmetric Grid: News Left, Index Pulse + Actions Right */}
+      {markets && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">Markets &amp; FX</span>
+              <span className="rounded border border-[var(--border-gold)] bg-[var(--warn-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--warn)]">
+                {markets.simulated ? "Simulated sample · not live quotes" : `Delayed · ${markets.as_of}`}
+              </span>
+            </div>
+            <button type="button" onClick={() => setShowChart(!showChart)} className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer">
+              {showChart ? "Hide Chart" : "Expand Chart"}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+            {tickers.map(([name, val]) => {
+              const prev = markets.previous_close?.[name];
+              const up = prev === undefined ? true : val >= prev;
+              const selected = activeTicker === name && showChart;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => { setActiveTicker(name); setShowChart(true); }}
+                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left transition cursor-pointer ${
+                    selected ? "border-[var(--border-gold)] bg-[var(--accent-soft)]" : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50"
+                  }`}
+                >
+                  <span className="text-[11px] font-semibold text-[var(--ink-secondary)]">{name}</span>
+                  <span className={`inline-flex items-center gap-1 font-mono-tabular text-xs font-semibold ${up ? "text-[var(--ok)]" : "text-[var(--bad)]"}`}>
+                    {val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {showChart && markets.tickers[activeTicker] !== undefined && (
+            <div className="border-t border-[var(--border-subtle)] pt-3">
+              <MarketChart symbol={activeTicker} basePrice={markets.tickers[activeTicker]} />
+            </div>
+          )}
+        </section>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
           <div className="flex items-center justify-between">
@@ -320,12 +263,7 @@ export function HomePage() {
             <ul className="divide-y divide-[var(--border-subtle)]">
               {news.map((item) => (
                 <li key={item.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <a
-                    href={item.canonical_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group flex items-start justify-between gap-2 text-sm font-medium text-[var(--ink-primary)] hover:text-[var(--accent)]"
-                  >
+                  <a href={item.canonical_url} target="_blank" rel="noopener noreferrer" className="group flex items-start justify-between gap-2 text-sm font-medium hover:text-[var(--accent)]">
                     <span>{item.headline}</span>
                     <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-40 group-hover:opacity-100" />
                   </a>
@@ -336,76 +274,33 @@ export function HomePage() {
               ))}
             </ul>
           ) : (
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 p-4 text-xs text-[var(--ink-muted)]">
-              No stored headlines yet. Run <code className="font-mono-tabular">uv run python -m api.ingest_news --once</code> to pull RSS metadata feeds.
-            </div>
+            <p className="text-xs text-[var(--ink-muted)]">No stored headlines yet.</p>
           )}
         </section>
 
         <div className="space-y-4">
           <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
             <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Local Index Pulse</h2>
-            {pulse ? (
+            {pulse && (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div>
-                    <div className="font-mono-tabular text-xl font-semibold text-[var(--accent)]">{pulse.businesses}</div>
-                    <div className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Businesses</div>
-                  </div>
-                  <div>
-                    <div className="font-mono-tabular text-xl font-semibold text-[var(--accent)]">{pulse.countries}</div>
-                    <div className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Countries</div>
-                  </div>
-                  <div>
-                    <div className="font-mono-tabular text-xl font-semibold text-[var(--ok)]">{pulse.reachable_pct}%</div>
-                    <div className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Reachable</div>
-                  </div>
-                  <div>
-                    <div className="font-mono-tabular text-xl font-semibold text-[var(--ok)]">{pulse.fresh_pct}%</div>
-                    <div className="text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">Fresh</div>
-                  </div>
+                  <div><div className="font-mono-tabular text-xl font-semibold text-[var(--accent)]">{pulse.businesses}</div><div className="text-[10px] uppercase text-[var(--ink-muted)]">Businesses</div></div>
+                  <div><div className="font-mono-tabular text-xl font-semibold text-[var(--accent)]">{pulse.countries}</div><div className="text-[10px] uppercase text-[var(--ink-muted)]">Countries</div></div>
+                  <div><div className="font-mono-tabular text-xl font-semibold text-[var(--ok)]">{pulse.reachable_pct}%</div><div className="text-[10px] uppercase text-[var(--ink-muted)]">Reachable</div></div>
+                  <div><div className="font-mono-tabular text-xl font-semibold text-[var(--ok)]">{pulse.fresh_pct}%</div><div className="text-[10px] uppercase text-[var(--ink-muted)]">Fresh</div></div>
                 </div>
-                <p className="text-xs text-[var(--ink-muted)]">
-                  {pulse.top_cities.map((c) => `${c.city} (${c.count})`).join(" · ") || "No cities indexed yet"}
-                </p>
+                <p className="text-xs text-[var(--ink-muted)]">{pulse.top_cities.map((c) => `${c.city} (${c.count})`).join(" · ")}</p>
               </>
-            ) : (
-              <p className="text-xs text-[var(--ink-muted)]">Loading index pulse…</p>
             )}
           </section>
 
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
-            <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Quick Actions &amp; Vault</h2>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => navigate("/add")}
-                className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3 text-left text-xs font-medium hover:border-[var(--border-gold)] cursor-pointer"
-              >
-                <Building2 className="h-4 w-4 text-[var(--accent)]" /> Add / Claim Business
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate("/vault")}
-                className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3 text-left text-xs font-medium hover:border-[var(--border-gold)] cursor-pointer"
-              >
-                <Bookmark className="h-4 w-4 text-[var(--ok)]" /> Vault ({vault.businesses.length + vault.papers.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate("/jobs")}
-                className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3 text-left text-xs font-medium hover:border-[var(--border-gold)] cursor-pointer"
-              >
-                <Briefcase className="h-4 w-4 text-[var(--info)]" /> Karma Jobs
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("dhyana")}
-                className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3 text-left text-xs font-medium hover:border-[var(--border-gold)] cursor-pointer"
-              >
-                <Sparkles className="h-4 w-4 text-[var(--ok)]" /> Return to Dhyāna
-              </button>
-            </div>
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 grid grid-cols-2 gap-2.5">
+            <button type="button" onClick={() => navigate("/add")} className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3 text-left text-xs font-medium hover:border-[var(--border-gold)] cursor-pointer">
+              <Building2 className="h-4 w-4 text-[var(--accent)]" /> Add / Claim
+            </button>
+            <button type="button" onClick={() => navigate("/vault")} className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3 text-left text-xs font-medium hover:border-[var(--border-gold)] cursor-pointer">
+              <Bookmark className="h-4 w-4 text-[var(--ok)]" /> Vault ({vault.businesses.length + vault.papers.length})
+            </button>
           </section>
         </div>
       </div>

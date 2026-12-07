@@ -1,4 +1,5 @@
 export type BrowserMode = "dhyana" | "work" | "study" | "private";
+export type SearchScope = "dhyana" | "artha" | "gurukul" | "karya" | "showcase" | "kavacha" | "buddhi";
 export type ThemePreference = "system" | "dark" | "light";
 export type ShieldPreset = "off" | "family" | "strict";
 export type TabLayout = "horizontal" | "vertical";
@@ -236,4 +237,39 @@ export interface VaultData {
   businesses: BusinessCard[];
   papers: GurukulItem[];
   bookmarks: Array<{ id: string; title: string; route: string; savedAt: string }>;
+}
+
+export interface OmniParsedQuery {
+  raw: string;
+  clean_query?: string | null;
+  country?: string | null;
+  city?: string | null;
+  category_id?: string | null;
+  category_name?: string | null;
+  host?: string | null;
+  intents: string[];
+}
+
+export interface OmniResponse {
+  parsed: OmniParsedQuery;
+  engine: string;
+  businesses: { total: number; cards: BusinessCard[] };
+  jobs: { total: number; items: JobItem[] };
+  showcase: ShowcaseSummary[];
+  xray?: XRayResult | null;
+  news: NewsItem[];
+  study?: {
+    query: string;
+    count: number;
+    items: GurukulItem[];
+  } | null;
+}
+
+export interface BuddhiResponse {
+  summary: string;
+  speech_text: string;
+  highlights: string[];
+  followups: string[];
+  model: string;
+  intelligence: OmniResponse;
 }

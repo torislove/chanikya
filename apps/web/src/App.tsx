@@ -4,6 +4,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { XRaySidebar } from "./components/XRaySidebar";
 import { HomePage } from "./pages/HomePage";
+import { OmniResultsPage } from "./pages/OmniResultsPage";
 import { SearchPage } from "./pages/SearchPage";
 import { StudyPage } from "./pages/StudyPage";
 import { JobsPage } from "./pages/JobsPage";
@@ -18,6 +19,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 function renderRoute(route: string) {
   const path = route.split("?")[0] || "/";
   if (path === "/") return <HomePage />;
+  if (path === "/omni") return <OmniResultsPage />;
   if (path === "/search") return <SearchPage />;
   if (path === "/study") return <StudyPage />;
   if (path === "/jobs") return <JobsPage />;

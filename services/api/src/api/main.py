@@ -25,6 +25,7 @@ from . import (
     routes_gurukul,
     routes_jobs,
     routes_moderation,
+    routes_omni,
     routes_search,
     routes_showcase,
     routes_sources,
@@ -64,7 +65,7 @@ CONTENT_SECURITY_POLICY = (
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
     "Content-Security-Policy": CONTENT_SECURITY_POLICY,
 }
 
@@ -137,7 +138,7 @@ def create_app(**overrides: Any) -> FastAPI:
         response = await call_next(request)
         for header, value in SECURITY_HEADERS.items():
             response.headers.setdefault(header, value)
-        if request.url.path.startswith(("/search", "/news", "/pulse", "/stream", "/xray")):
+        if request.url.path.startswith(("/search", "/news", "/pulse", "/stream", "/xray", "/omni", "/api/v1/")):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
@@ -149,6 +150,7 @@ def create_app(**overrides: Any) -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    app.include_router(routes_omni.router)
     app.include_router(routes_search.router)
     app.include_router(routes_submit.router)
     app.include_router(routes_dashboard.router)

@@ -1,0 +1,62 @@
+"""Tests for /api/v1/omni intelligent parsing and Buddhi grounded AI responses."""
+
+from __future__ import annotations
+
+from api.main import create_app
+from api.omni import parse_omni_query
+from fakes import AllowAllLimiter, FakeBridge, FakeRedis, FakeRepository
+from fastapi.testclient import TestClient
+
+
+def client() -> TestClient:
+    return TestClient(
+        create_app(
+            repository=FakeRepository(),
+            redis=FakeRedis(),
+            ratelimiter=AllowAllLimiter(),
+            bridge=FakeBridge(),
+        )
+    )
+
+
+def test_parse_omni_extracts_city_country_and_category() -> None:
+    parsed = parse_omni_query("cnc job work pune")
+    assert parsed.city == "Pune"
+    assert parsed.country == "IN"
+    assert parsed.category_id == "cnc-machining"
+    assert parsed.clean_query is None
+    assert "business" in parsed.intents
+
+
+def test_parse_omni_extracts_area_swap_and_domain_xray() -> None:
+    area = parse_omni_query("dentist near koramangala")
+    assert area.city == "Bengaluru"
+    assert area.country == "IN"
+    assert area.category_id == "dentists"
+
+    domain = parse_omni_query("koramangala.example")
+    assert domain.host == "koramangala.example"
+    assert "xray" in domain.intents
+
+
+def test_omni_endpoint_returns_parallel_intelligence() -> None:
+    response = client().get("/api/v1/omni", params={"q": "koramangala.example"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["parsed"]["host"] == "koramangala.example"
+    assert body["xray"]["found"] is True
+    assert body["businesses"]["total"] == 2
+
+
+def test_buddhi_status_and_ask_grounded() -> None:
+    c = client()
+    status = c.get("/api/v1/buddhi/status")
+    assert status.status_code == 200
+    assert status.json()["grounded_backend"] == "ready"
+
+    ask = c.post("/api/v1/buddhi/ask", json={"q": "dentist in koramangala"})
+    assert ask.status_code == 200
+    body = ask.json()
+    assert "Koramangala Diagnostics" in body["summary"]
+    assert body["speech_text"]
+    assert len(body["followups"]) >= 1

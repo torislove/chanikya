@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useAppState } from "../context/AppStateContext";
 import { hostBridge } from "../bridge/hostBridge";
+import { BHASHA_LANGUAGES, type BhashaLang } from "../i18n/translations";
 import type { BrowserMode } from "../types";
 
 const MODE_OPTIONS: Array<{ id: BrowserMode; label: string; hint: string; icon: React.ReactNode }> = [
@@ -48,6 +49,8 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
     setTheme,
     country,
     setCountry,
+    lang,
+    setLang,
     shieldPreset,
     tabLayout,
     tabs,
@@ -115,7 +118,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
     if (mode === "study") {
       navigate(`/study?q=${encodeURIComponent(raw)}`);
     } else {
-      navigate(`/search?q=${encodeURIComponent(raw)}${country !== "ALL" ? `&country=${country}` : ""}`);
+      navigate(`/omni?q=${encodeURIComponent(raw)}${country !== "ALL" ? `&country=${country}` : ""}`);
     }
   };
 
@@ -281,6 +284,22 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
                 {COUNTRIES.map((c) => (
                   <option key={c.code} value={c.code} className="bg-[var(--bg-panel)] text-[var(--ink-primary)]">
                     {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="hidden sm:flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-1 text-xs" title="Bhāṣā — Language & RTL script">
+              <span className="font-semibold text-[var(--accent)]">अ</span>
+              <select
+                aria-label="Language"
+                value={lang}
+                onChange={(e) => setLang(e.target.value as BhashaLang)}
+                className="bg-transparent text-xs font-medium text-[var(--ink-primary)] focus:outline-none cursor-pointer"
+              >
+                {BHASHA_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} className="bg-[var(--bg-panel)] text-[var(--ink-primary)]">
+                    {l.native}
                   </option>
                 ))}
               </select>

@@ -1,5 +1,6 @@
 import type {
   BlockingStatus,
+  BuddhiResponse,
   BusinessDetail,
   CategoryItem,
   GurukulItem,
@@ -7,6 +8,7 @@ import type {
   JobItem,
   MarketsSnapshot,
   NewsItem,
+  OmniResponse,
   PillarItem,
   PulseData,
   SearchResponse,
@@ -73,6 +75,11 @@ function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 export const api = {
+  omni: (params: { q: string; country?: string; scope?: string }) =>
+    request<OmniResponse>("/api/v1/omni", { params }),
+  buddhiStatus: () => request<Record<string, string | boolean>>("/api/v1/buddhi/status"),
+  buddhiAsk: (payload: { q: string; country?: string; scope?: string }) =>
+    post<BuddhiResponse>("/api/v1/buddhi/ask", payload),
   search: (params: Record<string, unknown>) => request<SearchResponse>("/search", { params }),
   businessDetail: (id: string) => request<BusinessDetail>(`/businesses/${encodeURIComponent(id)}/detail`),
   xray: (host: string) => request<XRayResult>("/xray", { params: { host } }),
