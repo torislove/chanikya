@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <filter id="bg_nalanda_grain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.68" numOctaves="3" seed="91" result="noise" />
+      <feColorMatrix type="matrix" values="0 0 0 0 0.5  0 0 0 0 0.45  0 0 0 0 0.35  0 0 0 0.045 0" />
+    </filter>
+    
+    <radialGradient id="nal_paper" cx="50%" cy="46%" r="66%">
+      <stop offset="0%" stop-color="#FBF4E4" />
+      <stop offset="68%" stop-color="#F2E4C8" />
+      <stop offset="100%" stop-color="#E3CEA6" />
+    </radialGradient>
+    <pattern id="nal_rules" width="1440" height="58" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="57" x2="1440" y2="57" stroke="#985E12" stroke-opacity="0.09" stroke-width="1" />
+    </pattern>
+  </defs>
+  
+  <rect width="1440" height="900" fill="url(#nal_paper)" />
+  <rect width="1440" height="900" fill="url(#nal_rules)" />
+  <g fill="none" stroke="#8C5310" stroke-opacity="0.22" stroke-width="1.5">
+    <rect x="28" y="28" width="1384" height="844" rx="18" />
+    <rect x="40" y="40" width="1360" height="820" rx="12" stroke-dasharray="10 6" />
+    <circle cx="40" cy="40" r="34" />
+    <circle cx="1400" cy="40" r="34" />
+    <circle cx="40" cy="860" r="34" />
+    <circle cx="1400" cy="860" r="34" />
+  </g>
+  <path d="M0,840 L260,840 L310,790 L380,790 L430,840 L1010,840 L1060,790 L1130,790 L1180,840 L1440,840 L1440,900 L0,900 Z" fill="#B88438" opacity="0.10" />
+  <rect width="1440" height="900" filter="url(#bg_nalanda_grain)" />
+</svg>

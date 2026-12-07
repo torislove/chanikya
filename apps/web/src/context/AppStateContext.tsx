@@ -17,12 +17,14 @@ import type {
 import { api } from "../api/client";
 import { hostBridge } from "../bridge/hostBridge";
 import { getLangMeta, type BhashaLang } from "../i18n/translations";
+import { VALID_THEME_IDS } from "../themeRegistry";
 
 interface AppState {
   mode: BrowserMode;
   setMode: (mode: BrowserMode) => void;
   searchScope: SearchScope;
   setSearchScope: (scope: SearchScope) => void;
+  selectSacredScope: (scope: SearchScope) => void;
   lang: BhashaLang;
   setLang: (lang: BhashaLang) => void;
   theme: ThemePreference;
@@ -78,7 +80,7 @@ interface AppState {
 
 const AppStateContext = createContext<AppState | null>(null);
 const DEFAULT_VAULT: VaultData = { businesses: [], papers: [], bookmarks: [] };
-const VALID_THEMES: ThemeId[] = ["obsidian", "alabaster", "surya", "aranya", "firefox", "oled"];
+const VALID_THEMES: ThemeId[] = VALID_THEME_IDS;
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -94,6 +96,7 @@ function titleForRoute(route: string): string {
   if (path === "/") return "New Tab";
   if (path.startsWith("/omni")) return "Omni Intelligence";
   if (path.startsWith("/search")) return "Artha · Businesses";
+  if (path.startsWith("/explore")) return "Viśva-Canvas · Graph";
   if (path.startsWith("/study")) return "Gurukul · Study";
   if (path.startsWith("/jobs")) return "Kārya · Jobs";
   if (path.startsWith("/news")) return "Markets & News";
@@ -109,11 +112,13 @@ function initialRoute(): string {
   return window.location.hash.replace(/^#/, "") || "/";
 }
 
-export function speakText(text: string, langCode: BhashaLang) {
+export function speakText(text: string, langCode: BhashaLang, activeMode?: SearchScope) {
   if (!("speechSynthesis" in window) || !text.trim()) return;
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = langCode === "hi" ? "hi-IN" : langCode === "ar" ? "ar-AE" : "en-US";
+  utter.rate = activeMode === "dhyana" || activeMode === "gurukul" ? 0.94 : 1.02;
+  utter.pitch = activeMode === "dhyana" ? 0.96 : 1.0;
   window.speechSynthesis.speak(utter);
 }
 
@@ -128,10 +133,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
   const [theme, setThemeState] = useState<ThemePreference>(() => {
     const raw = localStorage.getItem("chanikya.theme") as string | null;
-    if (raw === "dark") return "obsidian";
-    if (raw === "light") return "alabaster";
+    if (raw === "dark" || raw === "obsidian" || raw === "tapoloka") return "ink";
+    if (raw === "light" || raw === "nalanda" || raw === "alabaster") return "parchment";
     if (raw && (raw === "system" || VALID_THEMES.includes(raw as ThemeId))) return raw as ThemePreference;
-    return "obsidian";
+    return "parchment";
   });
   const [systemDark, setSystemDark] = useState(() =>
     window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)").matches : true,
@@ -171,7 +176,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resolvedTheme: ThemeId =
-    theme === "system" ? (systemDark ? "obsidian" : "alabaster") : theme;
+    theme === "system" ? (systemDark ? "ink" : "parchment") : theme;
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", resolvedTheme);
@@ -281,6 +286,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [activeTabId, syncHash],
   );
 
+  const selectSacredScope = useCallback(
+    (scope: SearchScope) => {
+      setSearchScope(scope);
+      if (scope === "dhyana") setMode("dhyana");
+      else if (scope === "gurukul") setMode("study");
+      else if (scope === "artha" || scope === "karya" || scope === "showcase") setMode("work");
+      else if (scope === "buddhi") setBuddhiOpen(true);
+      else if (scope === "kavacha") navigate("/blocking");
+    },
+    [navigate, setMode],
+  );
+
   const openNewTab = useCallback(
     (route = "/", title?: string) => {
       const normalized = route.startsWith("/") ? route : `/${route}`;
@@ -343,7 +360,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const res = await api.buddhiAsk({
           q: clean,
           country: country !== "ALL" ? country : undefined,
-          scope: opts?.scope || (mode === "study" ? "gurukul" : "auto"),
+          scope: opts?.scope || (searchScope === "gurukul" || mode === "study" ? "gurukul" : searchScope === "artha" || searchScope === "karya" || searchScope === "showcase" ? searchScope : "auto"),
+          active_mode: searchScope,
+          theme: resolvedTheme,
           history: historySnapshot,
           active_host: xrayOpen ? xrayHost : undefined,
         });
@@ -355,10 +374,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           followups: res.followups,
           intelligence: res.intelligence,
           model: res.model,
+          active_mode: res.active_mode || searchScope,
+          persona_label: res.persona_label,
+          action_widget: res.action_widget,
         };
         setBuddhiMessages((prev) => [...prev, assistantMsg]);
         if (opts?.speak || autoSpeak) {
-          speakText(res.speech_text, lang);
+          speakText(res.speech_text, lang, searchScope);
         }
       } catch (err) {
         setBuddhiMessages((prev) => [
@@ -369,7 +391,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setBuddhiBusy(false);
       }
     },
-    [autoSpeak, buddhiMessages, country, lang, mode, xrayHost, xrayOpen],
+    [autoSpeak, buddhiMessages, country, lang, mode, resolvedTheme, searchScope, xrayHost, xrayOpen],
   );
 
   const clearBuddhi = useCallback(() => {
@@ -483,7 +505,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value: AppState = {
-    mode, setMode, searchScope, setSearchScope, lang, setLang,
+    mode, setMode, searchScope, setSearchScope, selectSacredScope, lang, setLang,
     theme, resolvedTheme, setTheme, compactMode, setCompactMode,
     country, setCountry, shieldPreset, setShieldPreset,
     siteExceptions, toggleSiteException, tabLayout, setTabLayout,

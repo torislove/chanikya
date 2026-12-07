@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Command, Compass, Globe, Moon, Search, Shield, Sparkles, Sun } from "lucide-react";
 import { useAppState } from "../context/AppStateContext";
 import { api } from "../api/client";
+import { matchesDiacriticFree } from "../utils/diacritics";
 import type { PillarItem } from "../types";
 
 interface PaletteItem {
@@ -45,6 +46,7 @@ export function CommandPalette() {
     const base: PaletteItem[] = [
       { id: "nav-home", group: "Navigate", label: "New Tab / Command Center", action: () => navigate("/") },
       { id: "nav-search", group: "Navigate", label: "Omni-Business Discovery & Map", action: () => navigate("/search") },
+      { id: "nav-explore", group: "Navigate", label: "Viśva-Canvas 2D & 3D Knowledge Graph", action: () => navigate("/explore") },
       { id: "nav-study", group: "Navigate", label: "Gurukul — Open Research & Textbooks", action: () => navigate("/study") },
       { id: "nav-jobs", group: "Navigate", label: "Karma — Free Scam-Checked Jobs", action: () => navigate("/jobs") },
       { id: "nav-showcase", group: "Navigate", label: "Verified Showcase Profiles", action: () => navigate("/showcase") },
@@ -57,12 +59,8 @@ export function CommandPalette() {
       { id: "act-buddhi", group: "Browser", label: "Open Buddhi Conversational AI (Ctrl+J)", action: () => setBuddhiOpen(true) },
       { id: "act-xray", group: "Browser", label: "Toggle X-Ray Business Sidebar", action: () => setXrayOpen(true) },
       { id: "act-compact", group: "Browser", label: `${compactMode ? "Exit" : "Enter"} Zen Compact Mode`, action: () => setCompactMode(!compactMode) },
-      { id: "theme-obsidian", group: "Themes", label: "Theme: Obsidian Sovereign (Dark Gold)", action: () => setTheme("obsidian") },
-      { id: "theme-alabaster", group: "Themes", label: "Theme: Nalanda Alabaster (Daylight)", action: () => setTheme("alabaster") },
-      { id: "theme-surya", group: "Themes", label: "Theme: Surya Amber (Twilight)", action: () => setTheme("surya") },
-      { id: "theme-aranya", group: "Themes", label: "Theme: Aranya Forest (Jade)", action: () => setTheme("aranya") },
-      { id: "theme-firefox", group: "Themes", label: "Theme: Firefox Steel Minimal", action: () => setTheme("firefox") },
-      { id: "theme-oled", group: "Themes", label: "Theme: OLED Pitch Black", action: () => setTheme("oled") },
+      { id: "theme-parchment", group: "Themes", label: "Theme: ☼ Parchment (Manuscript Daylight)", action: () => setTheme("parchment") },
+      { id: "theme-ink", group: "Themes", label: "Theme: ☾ Cosmic Ink (Obsidian Gold)", action: () => setTheme("ink") },
       { id: "mode-dhyana", group: "Modes", label: "Dhyāna Mode (Default — Search Only)", detail: "Zero feeds, zero distractions", action: () => setMode("dhyana") },
       { id: "mode-work", group: "Modes", label: "Work Mode (Full Commercial Discovery)", detail: "Markets, map, news, jobs, X-Ray", action: () => setMode("work") },
       { id: "mode-study", group: "Modes", label: "Study Mode (Gurukul Research)", detail: "OpenAlex, arXiv, PubMed, OpenStax", action: () => setMode("study") },
@@ -89,10 +87,10 @@ export function CommandPalette() {
   }, [compactMode, navigate, openNewTab, pillars, setBuddhiOpen, setCompactMode, setCountry, setMode, setShieldPreset, setTheme, setXrayOpen]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return items.slice(0, 14);
     return items
-      .filter((i) => i.label.toLowerCase().includes(q) || (i.detail || "").toLowerCase().includes(q) || i.group.toLowerCase().includes(q))
+      .filter((i) => matchesDiacriticFree(i.label, q) || matchesDiacriticFree(i.detail || "", q) || matchesDiacriticFree(i.group, q))
       .slice(0, 16);
   }, [items, query]);
 
@@ -148,7 +146,7 @@ export function CommandPalette() {
                   ) : item.group === "Markets" ? (
                     <Globe className="h-3.5 w-3.5 text-[var(--info)] shrink-0" />
                   ) : item.group === "Browser" || item.group === "Themes" ? (
-                    resolvedTheme === "alabaster" ? <Moon className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" /> : <Sun className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                    resolvedTheme === "parchment" ? <Moon className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" /> : <Sun className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
                   ) : item.group === "All Categories" ? (
                     <Search className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
                   ) : (

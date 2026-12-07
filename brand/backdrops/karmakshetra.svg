@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <filter id="bg_karmakshetra_grain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.68" numOctaves="3" seed="156" result="noise" />
+      <feColorMatrix type="matrix" values="0 0 0 0 0.5  0 0 0 0 0.45  0 0 0 0 0.35  0 0 0 0.045 0" />
+    </filter>
+    
+    <radialGradient id="kar_sky" cx="50%" cy="28%" r="74%">
+      <stop offset="0%" stop-color="#0E3B2B" />
+      <stop offset="56%" stop-color="#061D15" />
+      <stop offset="100%" stop-color="#030D09" />
+    </radialGradient>
+    <linearGradient id="kar_stone" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0B291E" />
+      <stop offset="100%" stop-color="#030C08" />
+    </linearGradient>
+  </defs>
+  
+  <rect width="1440" height="900" fill="url(#kar_sky)" />
+  <g fill="url(#kar_stone)" stroke="#DFB64B" stroke-opacity="0.16" stroke-width="1.2">
+    <polygon points="0,900 0,580 180,640 340,700 500,760 0,900" opacity="0.7" />
+    <polygon points="1440,900 1440,580 1260,640 1100,700 940,760 1440,900" opacity="0.7" />
+    <path d="M80,900 L80,290 Q165,205 250,290 L250,900 Z" opacity="0.55" />
+    <path d="M1190,900 L1190,290 Q1275,205 1360,290 L1360,900 Z" opacity="0.55" />
+  </g>
+  <rect x="0" y="795" width="1440" height="105" fill="#04110B" opacity="0.88" />
+  <rect width="1440" height="900" filter="url(#bg_karmakshetra_grain)" />
+</svg>

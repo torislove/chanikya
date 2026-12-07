@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%" role="img" aria-label="Kārya &amp; Patra Medallion — Karmakshetra Bow &amp; Charter">
+  <defs>
+    <radialGradient id="med_karya_bg" cx="44%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#0F3D2D" />
+      <stop offset="60%" stop-color="#061C15" />
+      <stop offset="100%" stop-color="#020D09" />
+    </radialGradient>
+    <radialGradient id="med_karya_rimVignette" cx="50%" cy="50%" r="50%">
+      <stop offset="70%" stop-color="#000000" stop-opacity="0" />
+      <stop offset="94%" stop-color="#000000" stop-opacity="0.48" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.78" />
+    </radialGradient>
+    <linearGradient id="med_karya_goldBurnished" x1="12%" y1="8%" x2="88%" y2="92%">
+      <stop offset="0%" stop-color="#FFF9DC" />
+      <stop offset="22%" stop-color="#FCE79C" />
+      <stop offset="52%" stop-color="#DFB64B" />
+      <stop offset="82%" stop-color="#B98924" />
+      <stop offset="100%" stop-color="#6B4709" />
+    </linearGradient>
+    <linearGradient id="med_karya_goldLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFDF0" />
+      <stop offset="35%" stop-color="#FCE79C" />
+      <stop offset="100%" stop-color="#DFB64B" />
+    </linearGradient>
+    <linearGradient id="med_karya_goldDeep" x1="0%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#C8962E" />
+      <stop offset="55%" stop-color="#9A6D17" />
+      <stop offset="100%" stop-color="#523707" />
+    </linearGradient>
+    <radialGradient id="med_karya_aura" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#FCE79C" stop-opacity="0.32" />
+      <stop offset="65%" stop-color="#FCE79C" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#FCE79C" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="med_karya_pearl" cx="35%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="38%" stop-color="#FFF9DC" />
+      <stop offset="78%" stop-color="#DFB64B" />
+      <stop offset="100%" stop-color="#7D560E" />
+    </radialGradient>
+    <filter id="med_karya_relief" x="-18%" y="-18%" width="136%" height="136%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000000" flood-opacity="0.65" />
+    </filter>
+    <filter id="med_karya_glow" x="-24%" y="-24%" width="148%" height="148%">
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+  <style>
+    .astrolabe-cw { transform-origin: 256px 256px; animation: rotCW 48s linear infinite; }
+    .astrolabe-ccw { transform-origin: 256px 256px; animation: rotCCW 64s linear infinite; }
+    .needle-seek { transform-origin: 256px 256px; animation: seek 4.2s ease-in-out infinite; }
+    .flame-pulse { transform-origin: 256px 150px; animation: flameBreathe 2.8s ease-in-out infinite; }
+    .wave-glow { animation: resonance 3s ease-in-out infinite; }
+    @keyframes rotCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes rotCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes seek { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+    @keyframes flameBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+    @keyframes resonance { 0%, 100% { opacity: 0.88; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .astrolabe-cw, .astrolabe-ccw, .needle-seek, .flame-pulse, .wave-glow { animation: none !important; }
+    }
+  </style>
+
+  <!-- Lacquered Heritage Coin Ground & Beveled Specular Outer Rim -->
+  <circle cx="256" cy="256" r="245" fill="url(#med_karya_bg)" stroke="url(#med_karya_goldDeep)" stroke-width="11" />
+  <circle cx="256" cy="256" r="244" fill="url(#med_karya_rimVignette)" stroke="url(#med_karya_goldBurnished)" stroke-width="5" />
+  <circle cx="256" cy="256" r="236" fill="none" stroke="#FFF9DC" stroke-width="1.2" opacity="0.7" />
+  <circle cx="256" cy="256" r="231" fill="none" stroke="url(#med_karya_goldDeep)" stroke-width="2" />
+  <circle cx="256" cy="256" r="196" fill="url(#med_karya_aura)" />
+
+  <!-- Subtle guilloché concentric engraving -->
+  <circle cx="256" cy="256" r="194" fill="none" stroke="url(#med_karya_goldDeep)" stroke-width="0.9" stroke-dasharray="2 6" opacity="0.65" />
+  <circle cx="256" cy="256" r="158" fill="none" stroke="url(#med_karya_goldDeep)" stroke-width="0.8" opacity="0.42" />
+
+  <!-- Precision Astrolabe 72-Tick Ring -->
+  <g class="">
+    <path d="M468.0,256.0L484.0,256.0 M460.8,310.9L476.2,315.0 M439.6,362.0L453.5,370.0 M405.9,405.9L417.2,417.2 M362.0,439.6L370.0,453.5 M310.9,460.8L315.0,476.2 M256.0,468.0L256.0,484.0 M201.1,460.8L197.0,476.2 M150.0,439.6L142.0,453.5 M106.1,405.9L94.8,417.2 M72.4,362.0L58.5,370.0 M51.2,310.9L35.8,315.0 M44.0,256.0L28.0,256.0 M51.2,201.1L35.8,197.0 M72.4,150.0L58.5,142.0 M106.1,106.1L94.8,94.8 M150.0,72.4L142.0,58.5 M201.1,51.2L197.0,35.8 M256.0,44.0L256.0,28.0 M310.9,51.2L315.0,35.8 M362.0,72.4L370.0,58.5 M405.9,106.1L417.2,94.8 M439.6,150.0L453.5,142.0 M460.8,201.1L476.2,197.0" stroke="url(#med_karya_goldLight)" stroke-width="3.2" stroke-linecap="round" />
+    <path d="M472.2,274.9L483.1,275.9 M469.7,293.7L480.5,295.6 M459.9,330.2L470.2,334.0 M452.7,347.7L462.6,352.4 M433.8,380.5L442.8,386.8 M422.2,395.5L430.7,402.6 M395.5,422.2L402.6,430.7 M380.5,433.8L386.8,442.8 M347.7,452.7L352.4,462.6 M330.2,459.9L334.0,470.2 M293.7,469.7L295.6,480.5 M274.9,472.2L275.9,483.1 M237.1,472.2L236.1,483.1 M218.3,469.7L216.4,480.5 M181.8,459.9L178.0,470.2 M164.3,452.7L159.6,462.6 M131.5,433.8L125.2,442.8 M116.5,422.2L109.4,430.7 M89.8,395.5L81.3,402.6 M78.2,380.5L69.2,386.8 M59.3,347.7L49.4,352.4 M52.1,330.2L41.8,334.0 M42.3,293.7L31.5,295.6 M39.8,274.9L28.9,275.9 M39.8,237.1L28.9,236.1 M42.3,218.3L31.5,216.4 M52.1,181.8L41.8,178.0 M59.3,164.3L49.4,159.6 M78.2,131.5L69.2,125.2 M89.8,116.5L81.3,109.4 M116.5,89.8L109.4,81.3 M131.5,78.2L125.2,69.2 M164.3,59.3L159.6,49.4 M181.8,52.1L178.0,41.8 M218.3,42.3L216.4,31.5 M237.1,39.8L236.1,28.9 M274.9,39.8L275.9,28.9 M293.7,42.3L295.6,31.5 M330.2,52.1L334.0,41.8 M347.7,59.3L352.4,49.4 M380.5,78.2L386.8,69.2 M395.5,89.8L402.6,81.3 M422.2,116.5L430.7,109.4 M433.8,131.5L442.8,125.2 M452.7,164.3L462.6,159.6 M459.9,181.8L470.2,178.0 M469.7,218.3L480.5,216.4 M472.2,237.1L483.1,236.1" stroke="url(#med_karya_goldBurnished)" stroke-width="1.6" stroke-linecap="round" opacity="0.84" />
+    <circle cx="256" cy="256" r="208" fill="none" stroke="url(#med_karya_goldBurnished)" stroke-width="2.4" />
+  </g>
+
+  <!-- Embossed Centerpiece Metalwork -->
+  <g filter="url(#med_karya_relief)">
+    
+    <path d="M158,92 C110,148 110,364 158,420" fill="none" stroke="url(#med_karya_goldLight)" stroke-width="14" stroke-linecap="round" />
+    <path d="M158,92 C110,148 110,364 158,420" fill="none" stroke="#04120D" stroke-width="4" stroke-linecap="round" />
+    <line x1="158" y1="92" x2="158" y2="420" stroke="url(#med_karya_goldBurnished)" stroke-width="4" />
+    <line x1="118" y1="256" x2="412" y2="256" stroke="url(#med_karya_goldLight)" stroke-width="9" stroke-linecap="round" />
+    <polygon points="424,256 384,234 394,256 384,278" fill="url(#med_karya_goldLight)" stroke="#04120D" stroke-width="3" />
+    <polygon points="118,256 144,238 136,256 144,274" fill="url(#med_karya_goldBurnished)" />
+    <rect x="186" y="138" width="168" height="236" rx="10" fill="url(#med_karya_goldBurnished)" stroke="#04120D" stroke-width="5" />
+    <rect x="172" y="126" width="196" height="24" rx="12" fill="url(#med_karya_goldLight)" stroke="#04120D" stroke-width="4.5" />
+    <rect x="172" y="362" width="196" height="24" rx="12" fill="url(#med_karya_goldLight)" stroke="#04120D" stroke-width="4.5" />
+    <line x1="212" y1="178" x2="328" y2="178" stroke="#061C15" stroke-width="6" stroke-linecap="round" />
+    <line x1="212" y1="204" x2="328" y2="204" stroke="#061C15" stroke-width="6" stroke-linecap="round" />
+    <line x1="212" y1="230" x2="294" y2="230" stroke="#061C15" stroke-width="6" stroke-linecap="round" />
+    <circle cx="312" cy="312" r="36" fill="url(#med_karya_goldLight)" stroke="#04120D" stroke-width="5" />
+    <circle cx="312" cy="312" r="24" fill="#061C15" stroke="url(#med_karya_goldBurnished)" stroke-width="3" />
+    <polyline points="301,312 309,320 325,303" fill="none" stroke="url(#med_karya_goldLight)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+            
+  </g>
+
+  <!-- Top-left realistic curved metallic glass gleam -->
+  <path d="M 78 162 A 206 206 0 0 1 346 68" fill="none" stroke="#FFFDF4" stroke-width="2.2" stroke-linecap="round" opacity="0.22" />
+</svg>

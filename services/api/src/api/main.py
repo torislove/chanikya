@@ -22,6 +22,7 @@ from . import (
     routes_blocking,
     routes_catalog,
     routes_dashboard,
+    routes_explore,
     routes_gurukul,
     routes_jobs,
     routes_moderation,
@@ -151,6 +152,7 @@ def create_app(**overrides: Any) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(routes_omni.router)
+    app.include_router(routes_explore.router)
     app.include_router(routes_search.router)
     app.include_router(routes_submit.router)
     app.include_router(routes_dashboard.router)

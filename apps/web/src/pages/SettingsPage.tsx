@@ -2,16 +2,12 @@ import { useEffect, useState } from "react";
 import { Palette, Settings as SettingsIcon } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
-import type { PulseData, TabLayout, ThemePreference } from "../types";
+import { HERITAGE_THEME_REGISTRY } from "../themeRegistry";
+import type { PulseData, TabLayout } from "../types";
 
-const THEME_GALLERY: Array<{ id: ThemePreference; name: string; swatch: string; note: string }> = [
-  { id: "obsidian", name: "Obsidian Sovereign", swatch: "#060a13", note: "Signature dark navy & burnished gold" },
-  { id: "alabaster", name: "Nalanda Alabaster", swatch: "#f6f4ef", note: "Warm archival daylight paper" },
-  { id: "surya", name: "Surya Amber", swatch: "#120e0b", note: "Evening amber study warmth" },
-  { id: "aranya", name: "Aranya Forest", swatch: "#07120e", note: "Deep botanical jade focus" },
-  { id: "firefox", name: "Firefox Steel", swatch: "#131720", note: "Classic neutral steel browser" },
-  { id: "oled", name: "OLED Pitch Black", swatch: "#000000", note: "True pitch black battery saver" },
-  { id: "system", name: "System Auto", swatch: "#1e293b", note: "Matches OS light/dark automatically" },
+const THEME_GALLERY = [
+  ...HERITAGE_THEME_REGISTRY,
+  { id: "system" as const, name: "System Auto", era: "OS Adaptive", swatch: "#1e293b", note: "Matches OS light/dark automatically" },
 ];
 
 const REFUSED = [
@@ -39,15 +35,20 @@ export function SettingsPage() {
         <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--accent)]">
           <SettingsIcon className="h-4 w-4" /> Settings, Themes &amp; AI Runtime
         </div>
-        <h1 className="mt-1 text-xl font-semibold">Six signature themes, Zen compact layout &amp; system honesty</h1>
+        <h1 className="mt-1 font-display-serif text-2xl font-semibold">Dual-stage editorial theme (☼ Parchment &amp; ☾ Cosmic Ink) &amp; runtime honesty</h1>
       </div>
 
       {/* 6 Signature Themes + System Auto */}
       <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
-        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">
-          <Palette className="h-4 w-4" /> Browser Theme Gallery
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[var(--accent)]">
+            <Palette className="h-4 w-4" /> Dual-Stage Editorial Theme
+          </div>
+          <span className="text-[11px] font-editorial-serif italic text-[var(--ink-muted)]">
+            Explore Constellation automatically keeps a Cosmic Obsidian stage for bright gilt contrast
+          </span>
         </div>
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-2.5 sm:grid-cols-3">
           {THEME_GALLERY.map((item) => {
             const active = theme === item.id;
             return (
@@ -62,6 +63,7 @@ export function SettingsPage() {
                 <span className="mt-0.5 h-5 w-5 shrink-0 rounded-full border border-[var(--border-strong)]" style={{ backgroundColor: item.swatch }} />
                 <div>
                   <div className="text-xs font-semibold">{item.name}</div>
+                  <div className="text-[10px] uppercase tracking-wider text-[var(--accent)]">{item.era}</div>
                   <div className="text-[11px] text-[var(--ink-muted)]">{item.note}</div>
                 </div>
               </button>

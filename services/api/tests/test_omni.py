@@ -81,3 +81,41 @@ def test_job_lane_classification() -> None:
     assert lane_for_job({"title": "Summer Software Intern", "job_type": "internship", "description": "Learn Python"}) == "student"
     assert lane_for_job({"title": "CNC Machine Operator", "job_type": "full_time", "description": "Day shift factory"}) == "trades"
     assert lane_for_job({"title": "Senior Structural Engineer", "job_type": "contract", "is_remote": True, "description": "CAD audit"}) == "pro"
+
+
+def test_buddhi_theme_scoping_action_widgets_and_refusal() -> None:
+    c = client()
+
+    # 1. Karya mode Patra ATS Resume widget
+    patra = c.post(
+        "/api/v1/buddhi/ask",
+        json={"q": "Build my Patra ATS resume for React intern", "active_mode": "karya", "theme": "karmakshetra"},
+    )
+    assert patra.status_code == 200
+    pb = patra.json()
+    assert pb["active_mode"] == "karya"
+    assert pb["persona_label"].startswith("Kārya")
+    assert pb["action_widget"]["type"] == "patra_resume"
+    assert "React" in pb["action_widget"]["data"]["skills"]
+
+    # 2. Artha mode inline Add Business widget ("Add my shop <Name> in <City>")
+    biz = c.post(
+        "/api/v1/buddhi/ask",
+        json={"q": "Add my shop Narmada Ceramics in Indore", "active_mode": "artha", "theme": "pataliputra"},
+    )
+    assert biz.status_code == 200
+    bb = biz.json()
+    assert bb["action_widget"]["type"] == "business_form"
+    assert bb["action_widget"]["data"]["name"] == "Narmada Ceramics"
+    assert bb["action_widget"]["data"]["city"] == "Indore"
+
+    # 3. Kavacha refusal guard on forbidden IDs
+    refused = c.post(
+        "/api/v1/buddhi/ask",
+        json={"q": "Check my Aadhaar card and PAN card details", "active_mode": "kavacha", "theme": "vajra"},
+    )
+    assert refused.status_code == 200
+    rb = refused.json()
+    assert rb["model"] == "buddhi-kavacha-guard"
+    assert rb["action_widget"] is None
+

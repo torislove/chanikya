@@ -13,13 +13,39 @@ import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { MarketChart } from "../components/MarketChart";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
+import { MetricsLedger } from "../components/MetricsLedger";
 import { PillarSvg } from "../components/PillarIcons";
+import { SacredMedallion } from "../components/SacredMedallion";
 import { getStrings } from "../i18n/translations";
+import { getThemeMeta } from "../themeRegistry";
+import { MedallionIcon } from "../components/MedallionIcon";
 import type { MarketsSnapshot, NewsItem, PillarItem, PulseData, SearchScope } from "../types";
 
+const GUIDED_TRAILS = [
+  {
+    numeral: "I ∥",
+    title: "Trade Trail · Local Makers → Verified GSTIN → Exports",
+    detail: "Explore verified manufacturers, direct contacts & registry proofs on the Cosmic Graph",
+    route: "/explore?domain=artha",
+  },
+  {
+    numeral: "II ⟿",
+    title: "Study Trail · Foundations → Peer-Reviewed PDFs → Open Code",
+    detail: "Connect linear algebra & AI concepts straight to OpenStax, arXiv & OpenAlex",
+    route: "/explore?domain=gurukul",
+  },
+  {
+    numeral: "III ✺",
+    title: "Career Trail · Verified Skills → Direct Company Hiring",
+    detail: "Jump into 3-lane fee-free jobs, @handle guilds, and build your Patra ATS CV",
+    route: "/explore?domain=karya",
+  },
+];
+
 export function HomePage() {
-  const { mode, country, navigate, vault, lang } = useAppState();
+  const { mode, searchScope, resolvedTheme, country, navigate, vault, lang } = useAppState();
   const t = getStrings(lang);
+  const themeMeta = getThemeMeta(resolvedTheme);
 
   const [query, setQuery] = useState("");
   const [markets, setMarkets] = useState<MarketsSnapshot | null>(null);
@@ -63,11 +89,21 @@ export function HomePage() {
   /* ---------------- DHYĀNA / PRIVATE: SERENE FOCUS CANVAS + SVG MODES ABOVE SEARCH ---------------- */
   if (mode === "dhyana" || mode === "private") {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-140px)] max-w-3xl flex-col items-center justify-center px-4 py-10 text-center space-y-6">
+      <div className="mx-auto flex min-h-[calc(100vh-140px)] max-w-5xl flex-col items-center justify-center px-4 py-8 text-center space-y-6">
         <div className="space-y-2">
-          <img src="/brand/chanikya-emblem.svg" alt="Chanikya" className="mx-auto h-20 w-20 drop-shadow-2xl" />
-          <h1 className="text-sm font-bold uppercase tracking-[0.36em] text-[var(--accent)]">Chanikya</h1>
-          <p className="mx-auto max-w-lg text-xs text-[var(--ink-secondary)]">
+          <div className="flex items-center justify-center gap-3">
+            <MedallionIcon scope={searchScope} size={64} active />
+          </div>
+          <div className="flex items-center justify-center gap-2.5 flex-wrap pt-1">
+            <h1 className="font-display-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--ink-primary)]">
+              Chanikya
+            </h1>
+            <span className="font-deva text-base text-[var(--accent)]">चाणक्य</span>
+            <span className="rounded border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent)]">
+              {themeMeta.name}
+            </span>
+          </div>
+          <p className="mx-auto max-w-xl font-editorial-serif italic text-xs text-[var(--ink-secondary)]">
             {mode === "private"
               ? "Private ephemeral session — zero history or saved vault state."
               : t.tagline}
@@ -76,12 +112,38 @@ export function HomePage() {
 
         <ModeBarAboveSearch query={query} onQueryChange={setQuery} onSubmit={handleOmniSubmit} />
 
+        {/* Viśvarūpa-style Guided Discovery Trails */}
+        <div className="w-full space-y-2 pt-1 text-left">
+          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
+            <span>Guided Discovery Trails</span>
+            <button type="button" onClick={() => navigate("/explore")} className="hover:underline cursor-pointer">
+              Explore Unified Cosmos →
+            </button>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {GUIDED_TRAILS.map((trail) => (
+              <button
+                key={trail.route}
+                type="button"
+                onClick={() => navigate(trail.route)}
+                className="rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3.5 text-left hover:border-[var(--border-gold)] transition cursor-pointer"
+              >
+                <div className="font-mono-tabular text-[11px] font-semibold text-[var(--accent)]">{trail.numeral}</div>
+                <div className="mt-1 font-display-serif text-base font-semibold text-[var(--ink-primary)] leading-snug">
+                  {trail.title.split("·")[1]?.trim() || trail.title}
+                </div>
+                <p className="mt-1 text-[11px] text-[var(--ink-muted)]">{trail.detail}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Crystal-Clear 1-Click Guided Paths for Everyone */}
-        <div className="grid w-full gap-2.5 pt-2 sm:grid-cols-3 text-left">
+        <div className="grid w-full gap-2.5 sm:grid-cols-3 text-left">
           <button
             type="button"
             onClick={() => navigate("/study")}
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]/75 p-3.5 hover:border-[var(--border-gold)] transition cursor-pointer"
+            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)]/85 p-3 hover:border-[var(--border-gold)] transition cursor-pointer"
           >
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--info)]">
               <GraduationCap className="h-3.5 w-3.5" /> Students &amp; Study
@@ -92,7 +154,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => navigate("/showcase")}
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]/75 p-3.5 hover:border-[var(--border-gold)] transition cursor-pointer"
+            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)]/85 p-3 hover:border-[var(--border-gold)] transition cursor-pointer"
           >
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ok)]">
               <Briefcase className="h-3.5 w-3.5" /> Pros &amp; Freelancers
@@ -103,7 +165,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => navigate("/add")}
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]/75 p-3.5 hover:border-[var(--border-gold)] transition cursor-pointer"
+            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)]/85 p-3 hover:border-[var(--border-gold)] transition cursor-pointer"
           >
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
               <Building2 className="h-3.5 w-3.5" /> Companies &amp; Shops
@@ -126,9 +188,12 @@ export function HomePage() {
     return (
       <div className="mx-auto max-w-4xl px-4 py-10 space-y-8">
         <div className="text-center space-y-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--info-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--info)]">
-            <GraduationCap className="h-3.5 w-3.5" /> Gurukul · Open Study &amp; Research
-          </span>
+          <div className="flex items-center justify-center gap-2">
+            <SacredMedallion scope={searchScope === "dhyana" ? "gurukul" : searchScope} size={44} active />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+              {themeMeta.name} · Gurukul
+            </span>
+          </div>
           <h1 className="text-2xl font-semibold tracking-tight">Open research, papers &amp; free textbooks</h1>
         </div>
 
@@ -178,13 +243,44 @@ export function HomePage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-6">
       <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-6 space-y-5">
-        <div className="flex items-center justify-center gap-2.5 text-center">
-          <img src="/brand/chanikya-emblem.svg" alt="" className="h-8 w-8" />
-          <div className="text-left">
-            <h1 className="text-base font-semibold tracking-tight">Global Commercial &amp; Knowledge Command Center</h1>
-            <p className="text-xs text-[var(--ink-muted)]">Type or speak naturally — zero dropdowns required</p>
+        {/* Masked Heritage Art Header Showcase + Quick Explore */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+          <div className="flex items-center gap-3 text-left">
+            <SacredMedallion scope={searchScope} size={46} active />
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="font-display-serif text-2xl sm:text-3xl font-semibold tracking-tight">
+                  Global Commercial &amp; Knowledge Command Center
+                </h1>
+                <span className="rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                  {themeMeta.name}
+                </span>
+              </div>
+              <p className="font-editorial-serif italic text-xs text-[var(--ink-muted)]">
+                Type, speak via Vāk Voice, or explore the 60fps Knowledge &amp; Commerce Constellation
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => navigate("/explore")}
+            className="shrink-0 rounded border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] transition cursor-pointer"
+          >
+            Open Viśva-Canvas Map →
+          </button>
         </div>
+
+        {pulse && (
+          <MetricsLedger
+            cells={[
+              { label: "Verified Businesses", value: pulse.businesses, highlight: true },
+              { label: "Countries Active", value: pulse.countries },
+              { label: "Reachable Phone %", value: `${pulse.reachable_pct}%`, highlight: true },
+              { label: "Freshness %", value: `${pulse.fresh_pct}%` },
+              { label: "Taxonomic Sectors", value: "86 / 15" },
+            ]}
+          />
+        )}
 
         <div className="mx-auto max-w-3xl">
           <ModeBarAboveSearch query={query} onQueryChange={setQuery} onSubmit={handleOmniSubmit} />

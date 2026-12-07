@@ -12,7 +12,6 @@ import {
   Maximize2,
   Minimize2,
   Newspaper,
-  Palette,
   PanelLeft,
   Plus,
   Search,
@@ -24,23 +23,15 @@ import {
 import { useAppState } from "../context/AppStateContext";
 import { hostBridge } from "../bridge/hostBridge";
 import { BHASHA_LANGUAGES, type BhashaLang } from "../i18n/translations";
-import type { BrowserMode, ThemeId } from "../types";
+import type { BrowserMode } from "../types";
 import { BuddhiSparkIcon } from "./SanskritIcons";
+import { MedallionIcon } from "./MedallionIcon";
 
 const MODE_OPTIONS: Array<{ id: BrowserMode; label: string; hint: string; icon: React.ReactNode }> = [
   { id: "dhyana", label: "Dhyāna", hint: "ध्यान — Undivided attention: search only, zero feeds, zero noise", icon: <Sparkles className="h-3.5 w-3.5" /> },
   { id: "work", label: "Work", hint: "Business discovery, split map, markets, jobs & X-Ray intelligence", icon: <Briefcase className="h-3.5 w-3.5" /> },
   { id: "study", label: "Study", hint: "Gurukul federated papers, open textbooks, Kosha notes & Patra CV", icon: <GraduationCap className="h-3.5 w-3.5" /> },
   { id: "private", label: "Private", hint: "Ephemeral session: zero local history or saved state", icon: <EyeOff className="h-3.5 w-3.5" /> },
-];
-
-const THEMES: Array<{ id: ThemeId; label: string }> = [
-  { id: "obsidian", label: "Obsidian Sovereign" },
-  { id: "alabaster", label: "Nalanda Alabaster" },
-  { id: "surya", label: "Surya Amber" },
-  { id: "aranya", label: "Aranya Forest" },
-  { id: "firefox", label: "Firefox Steel" },
-  { id: "oled", label: "OLED Pitch Black" },
 ];
 
 const COUNTRIES = [
@@ -111,6 +102,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
       ? [
           { route: "/", label: "Focus", icon: <Compass className="h-4 w-4" /> },
           { route: "/search", label: "Artha", icon: <Search className="h-4 w-4" /> },
+          { route: "/explore", label: "Viśva-Map", icon: <Layers className="h-4 w-4" /> },
           { route: "/study", label: "Gurukul", icon: <GraduationCap className="h-4 w-4" /> },
           { route: "/jobs", label: "Kārya", icon: <Briefcase className="h-4 w-4" /> },
           { route: "/blocking", label: "Kavacha", icon: <Shield className="h-4 w-4" /> },
@@ -119,6 +111,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
       : [
           { route: "/", label: "Home", icon: <Compass className="h-4 w-4" /> },
           { route: "/search", label: "Artha", icon: <Search className="h-4 w-4" /> },
+          { route: "/explore", label: "Viśva-Map", icon: <Layers className="h-4 w-4" /> },
           { route: "/study", label: "Gurukul", icon: <GraduationCap className="h-4 w-4" /> },
           { route: "/jobs", label: "Kārya", icon: <Briefcase className="h-4 w-4" /> },
           { route: "/showcase", label: "Showcase", icon: <Layers className="h-4 w-4" /> },
@@ -139,8 +132,8 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
               onClick={() => navigate("/")}
               className="mr-2 flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-bold tracking-[0.18em] uppercase text-[var(--accent)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0"
             >
-              <img src="/brand/chanikya-emblem.svg" alt="" className="h-5 w-5" />
-              <span className="hidden sm:inline">Chanikya</span>
+              <MedallionIcon scope="dhyana" size={22} />
+              <span className="hidden sm:inline font-display-serif tracking-[0.2em]">Chanikya</span>
             </button>
 
             <div className="flex items-center gap-1 min-w-0">
@@ -250,21 +243,15 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
               </select>
             </div>
 
-            <div className="hidden sm:flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2 py-1 text-xs" title="Switch Browser Theme">
-              <Palette className="h-3.5 w-3.5 text-[var(--accent)]" />
-              <select
-                aria-label="Theme"
-                value={resolvedTheme}
-                onChange={(e) => setTheme(e.target.value as ThemeId)}
-                className="bg-transparent text-xs font-medium text-[var(--ink-primary)] focus:outline-none cursor-pointer"
-              >
-                {THEMES.map((t) => (
-                  <option key={t.id} value={t.id} className="bg-[var(--bg-panel)] text-[var(--ink-primary)]">
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <button
+              type="button"
+              onClick={() => setTheme(resolvedTheme === "parchment" ? "ink" : "parchment")}
+              title={`Switch to ${resolvedTheme === "parchment" ? "Cosmic Ink (☾ Dark)" : "Parchment (☼ Light)"} theme`}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-gold)] cursor-pointer transition"
+            >
+              <span className="text-[var(--accent)]">{resolvedTheme === "parchment" ? "☾" : "☼"}</span>
+              <span>{resolvedTheme === "parchment" ? "Cosmic Ink" : "Parchment"}</span>
+            </button>
 
             <button
               type="button"
@@ -395,6 +382,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
         {[
           { route: "/", label: "Home", icon: <Compass className="h-4 w-4" /> },
           { route: "/search", label: "Artha", icon: <Search className="h-4 w-4" /> },
+          { route: "/explore", label: "Viśva-Map", icon: <Layers className="h-4 w-4" /> },
           { route: "/study", label: "Gurukul", icon: <GraduationCap className="h-4 w-4" /> },
           { route: "/jobs", label: "Jobs", icon: <Briefcase className="h-4 w-4" /> },
           { route: "/settings", label: "More", icon: <Settings className="h-4 w-4" /> },

@@ -29,6 +29,8 @@ class BuddhiAskRequest(BaseModel):
     q: str = Field(min_length=2, max_length=400)
     country: str | None = Field(default=None, max_length=3)
     scope: str = Field(default="auto", pattern="^(auto|artha|gurukul|karya|showcase)$")
+    active_mode: str = Field(default="dhyana", pattern="^(dhyana|artha|gurukul|karya|showcase|kavacha|buddhi|auto)$")
+    theme: str | None = Field(default=None, max_length=32)
     history: list[ChatTurn] = Field(default_factory=list, max_length=12)
     active_host: str | None = Field(default=None, max_length=253)
 
@@ -118,8 +120,16 @@ async def buddhi_ask(payload: BuddhiAskRequest, request: Request) -> dict[str, A
         normalized,
         history=history_dicts,
         active_host=payload.active_host,
+        active_mode=payload.active_mode,
+        theme=payload.theme,
     )
-    enriched = await enrich_with_local_llm(payload.q, brief, normalized, history=history_dicts)
+    enriched = await enrich_with_local_llm(
+        payload.q,
+        brief,
+        normalized,
+        history=history_dicts,
+        active_mode=payload.active_mode,
+    )
 
     return {
         **enriched,

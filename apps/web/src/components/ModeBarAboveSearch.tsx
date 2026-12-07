@@ -1,17 +1,9 @@
 import { Mic, MicOff, Search } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useAppState } from "../context/AppStateContext";
 import { getStrings } from "../i18n/translations";
 import type { SearchScope } from "../types";
-import {
-  ArthaCompassIcon,
-  BuddhiSparkIcon,
-  DhyanaLotusIcon,
-  GurukulBookIcon,
-  KaryaBowIcon,
-  KavachaShieldIcon,
-  ShowcaseCrestIcon,
-} from "./SanskritIcons";
+import { MedallionIcon } from "./MedallionIcon";
 
 interface ModeBarAboveSearchProps {
   query: string;
@@ -20,7 +12,7 @@ interface ModeBarAboveSearchProps {
 }
 
 export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAboveSearchProps) {
-  const { searchScope, setSearchScope, setMode, navigate, lang, setBuddhiOpen, askBuddhi } = useAppState();
+  const { searchScope, selectSacredScope, lang, askBuddhi } = useAppState();
   const t = getStrings(lang);
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
@@ -29,26 +21,17 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
     id: SearchScope;
     label: string;
     sanskrit: string;
+    sub: string;
     desc: string;
-    icon: ReactNode;
   }> = [
-    { id: "dhyana", label: t.modes.dhyana, sanskrit: "ध्यान", desc: "Pure calm focus · search only", icon: <DhyanaLotusIcon className="h-4 w-4" /> },
-    { id: "artha", label: t.modes.artha, sanskrit: "अर्थ", desc: "Businesses, suppliers, markets & map", icon: <ArthaCompassIcon className="h-4 w-4" /> },
-    { id: "gurukul", label: t.modes.gurukul, sanskrit: "गुरुकुल", desc: "Free papers, textbooks & Kosha vault", icon: <GurukulBookIcon className="h-4 w-4" /> },
-    { id: "karya", label: t.modes.karya, sanskrit: "कार्य", desc: "3-lane fee-free jobs & Patra CV", icon: <KaryaBowIcon className="h-4 w-4" /> },
-    { id: "showcase", label: t.modes.showcase, sanskrit: "प्रतिष्ठा", desc: "Verified pros & 3-min enrollment", icon: <ShowcaseCrestIcon className="h-4 w-4" /> },
-    { id: "kavacha", label: t.modes.kavacha, sanskrit: "कवच", desc: "Family & tracker shield", icon: <KavachaShieldIcon className="h-4 w-4" /> },
-    { id: "buddhi", label: t.modes.buddhi, sanskrit: "बुद्धि", desc: "Multi-turn AI + Auto Voice Talk-Back", icon: <BuddhiSparkIcon className="h-4 w-4" /> },
+    { id: "dhyana", label: t.modes.dhyana, sanskrit: "ध्यान", sub: "Focus", desc: "Undivided attention · Search only" },
+    { id: "artha", label: t.modes.artha, sanskrit: "अर्थ", sub: "Commerce", desc: "Businesses, suppliers & registries" },
+    { id: "gurukul", label: t.modes.gurukul, sanskrit: "गुरुकुल", sub: "Study", desc: "Open papers, books & Kosha vault" },
+    { id: "karya", label: t.modes.karya, sanskrit: "कार्य", sub: "Jobs & Patra", desc: "3-lane fee-free roles & CV" },
+    { id: "showcase", label: t.modes.showcase, sanskrit: "प्रतिष्ठा", sub: "Guilds", desc: "Verified proof-of-work profiles" },
+    { id: "kavacha", label: t.modes.kavacha, sanskrit: "कवच", sub: "Shield", desc: "Family protection & tracker block" },
+    { id: "buddhi", label: t.modes.buddhi, sanskrit: "बुद्धि", sub: "Vāk AI", desc: "Conversational AI, Forms & Voice" },
   ];
-
-  const handleSelectMode = (id: SearchScope) => {
-    setSearchScope(id);
-    if (id === "dhyana") setMode("dhyana");
-    else if (id === "gurukul") setMode("study");
-    else if (id === "artha" || id === "karya" || id === "showcase") setMode("work");
-    else if (id === "buddhi") setBuddhiOpen(true);
-    else if (id === "kavacha") navigate("/blocking");
-  };
 
   const toggleVoice = () => {
     const SpeechRec =
@@ -90,9 +73,13 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
   };
 
   return (
-    <div className="w-full space-y-3">
-      {/* Custom Sanskrit SVG Mode Bar Right Above the Search Bar */}
-      <div role="tablist" aria-label="Chanikya intelligent modes" className="flex flex-wrap items-center justify-center gap-2">
+    <div className="w-full space-y-3.5">
+      {/* Symmetrical Equal-Height Sacred Medallion Dock (inline SVGs, zero image failures) */}
+      <div
+        role="tablist"
+        aria-label="Chanikya Sacred Medallion Dock"
+        className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"
+      >
         {pills.map((pill) => {
           const active = searchScope === pill.id;
           return (
@@ -102,17 +89,20 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
               role="tab"
               aria-selected={active}
               title={`${pill.sanskrit} — ${pill.desc}`}
-              onClick={() => handleSelectMode(pill.id)}
-              className={`group flex items-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              onClick={() => selectSacredScope(pill.id)}
+              className={`group flex min-h-[56px] items-center gap-2.5 rounded border px-2.5 py-2 text-left transition cursor-pointer ${
                 active
-                  ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-sm"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-panel)]/85 text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                  ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-panel)]/90 text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)]"
               }`}
             >
-              <span className={active ? "text-[var(--accent)]" : "text-[var(--ink-muted)] group-hover:text-[var(--accent)]"}>
-                {pill.icon}
-              </span>
-              <span>{pill.label}</span>
+              <MedallionIcon scope={pill.id} size={28} active={active} />
+              <div className="min-w-0 leading-tight">
+                <div className="text-xs font-semibold truncate">{pill.label}</div>
+                <div className="text-[10px] font-editorial-serif italic text-[var(--ink-muted)] truncate">
+                  {pill.sub}
+                </div>
+              </div>
             </button>
           );
         })}
@@ -126,7 +116,7 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
         }}
         className="w-full"
       >
-        <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2 shadow-[var(--shadow-soft)] focus-within:border-[var(--border-gold)]">
+        <div className="flex items-center gap-2 rounded border border-[var(--border-gold)] bg-[var(--bg-panel)] p-1.5 shadow-[var(--shadow-soft)] focus-within:ring-1 focus-within:ring-[var(--accent)]">
           <Search className="ml-2.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
           <input
             value={query}
@@ -139,7 +129,7 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
             type="button"
             onClick={toggleVoice}
             title="Vāk Voice Search — speak in any language"
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium cursor-pointer transition ${
+            className={`inline-flex items-center gap-1.5 rounded border px-3 py-2 text-xs font-medium cursor-pointer transition ${
               listening
                 ? "border-[var(--bad)] bg-[var(--bad-soft)] text-[var(--bad)]"
                 : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--ink-secondary)] hover:text-[var(--accent)]"
@@ -150,14 +140,14 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
           </button>
           <button
             type="submit"
-            className="rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
+            className="rounded bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer hover:opacity-95"
           >
             {t.searchButton}
           </button>
         </div>
       </form>
 
-      <p className="text-center text-[11px] text-[var(--ink-muted)]">{t.autoHint}</p>
+      <p className="text-center font-editorial-serif italic text-xs text-[var(--ink-muted)]">{t.autoHint}</p>
       {voiceNote && <p className="text-center text-[11px] text-[var(--warn)]">{voiceNote}</p>}
     </div>
   );

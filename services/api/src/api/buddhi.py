@@ -1,9 +1,10 @@
-"""Buddhi AI: multi-turn grounded intelligence engine & optional llama.cpp bridge.
+"""Buddhi AI: theme-scoped multi-turn intelligence engine, voice & generative widgets.
 
 Reads strictly from our verified backend (`omni`, `gurukul`, `jobs`, `xray`)
-so it never fabricates phone numbers, registry IDs, or study citations. Supports
-multi-turn conversation history, active-tab context, Study concept synthesis,
-Business comparisons, and optional local llama.cpp (Phi-4-mini MIT / Qwen) enrichment.
+so it never fabricates phone numbers, registry IDs, or study citations. Adapts
+responses, tone, knowledge scope, and structured `action_widget` payloads strictly
+to the active Sacred Medallion mode/theme (`dhyana`, `artha`, `gurukul`, `karya`,
+`showcase`, `kavacha`, `buddhi`).
 """
 
 from __future__ import annotations
@@ -17,6 +18,42 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
+FORBIDDEN_ID_RE = re.compile(
+    r"\b(aadhaar|aadhar|pan card|ssn|social security|tax file number|tfn|emirates id|passport number|cvv|credit card number|bank account number)\b",
+    re.IGNORECASE,
+)
+
+THEME_PERSONAS: dict[str, dict[str, str]] = {
+    "dhyana": {
+        "label": "Dhyāna · Tapoloka Focus Guide",
+        "system": "You are calm, ultra-concise, and serene. Synthesize facts without clutter so the user protects undivided concentration.",
+    },
+    "artha": {
+        "label": "Artha · Pāṭaliputra Trade Advisor",
+        "system": "You are a factual commercial intelligence advisor. Compare verified suppliers, explain Direct Verified vs Proxy phone tags and legal registry facts with source, and never claim any business is safe or paid-promoted.",
+    },
+    "gurukul": {
+        "label": "Gurukul · Nālandā Study Guru",
+        "system": "You are a patient academic mentor. Explain concepts clearly, cite only open-access OpenAlex/arXiv/OpenStax/Gutenberg sources provided, and offer Kosha note capture.",
+    },
+    "karya": {
+        "label": "Kārya · Karmakshetra Career & Patra Mentor",
+        "system": "You are a practical career & craft mentor separating Student/Fresher, Skilled Trades, and Professional roles. Never charge candidate fees; help craft honest Patra ATS resumes.",
+    },
+    "showcase": {
+        "label": "Pratiṣṭhā · Vikramāditya Guild Curator",
+        "system": "You help freelancers, craftspeople, and specialists showcase real proof-of-work via @handle portfolios without commission fees.",
+    },
+    "kavacha": {
+        "label": "Kavacha · Vajra Privacy Guardian",
+        "system": "You enforce strict family protection, tracker blocking, and zero PII/ID storage policies.",
+    },
+    "buddhi": {
+        "label": "Buddhi · Unified Vāk Studio",
+        "system": "You unify Chanikya's Business, Study, Jobs, Showcase, and Shield intelligence cleanly in conversational speech.",
+    },
+}
+
 
 def buddhi_runtime_status() -> dict[str, Any]:
     llm_url = os.environ.get("BUDDHI_LLM_URL") or None
@@ -24,9 +61,10 @@ def buddhi_runtime_status() -> dict[str, Any]:
     return {
         "grounded_backend": "ready",
         "local_llm_url": bool(llm_url),
-        "model": model if llm_url else "buddhi-multi-turn-synthesizer (WebGPU / llama.cpp ready)",
+        "model": model if llm_url else "buddhi-theme-grounded-v3 (WebGPU / llama.cpp ready)",
         "voice_stt": "Web Speech / whisper.cpp (MIT, 99+ languages)",
         "voice_tts": "Auto Talk-Back / Kokoro-82M (Apache-2.0)",
+        "theme_scoping": "strict per active Sacred Medallion",
         "license_policy": "MIT / Apache-2.0 only; zero cloud telemetry",
     }
 
@@ -43,14 +81,225 @@ def resolve_followup_query(query: str, history: list[dict[str, str]]) -> str:
     return q
 
 
+def _extract_quoted_or_after(query: str, markers: tuple[str, ...]) -> str:
+    for marker in markers:
+        m = re.search(rf"{marker}\s+([A-Za-z0-9@._ -]{{2,45}})", query, re.IGNORECASE)
+        if m:
+            return m.group(1).strip(" .,:;")
+    return ""
+
+
+def _build_patra_resume(query: str, parsed: dict[str, Any]) -> dict[str, Any]:
+    city = parsed.get("city") or "Bengaluru"
+    country = parsed.get("country") or "IN"
+    role_match = re.search(r"(?:for|as a|as an|role)\s+([A-Za-z0-9 /&+-]{3,48})", query, re.IGNORECASE)
+    target_role = role_match.group(1).strip(" .") if role_match else "Operations & Technical Specialist"
+    name = _extract_quoted_or_after(query, ("named", "name is", "my name is", "for candidate")) or "Aarav Sharma"
+    skills = ["Problem Solving", "Documentation", "Client Communication"]
+    low = query.lower()
+    if any(k in low for k in ("python", "react", "software", "web", "developer", "intern")):
+        skills = ["Python", "TypeScript", "React", "SQL", "REST APIs"]
+    elif any(k in low for k in ("cnc", "lathe", "welder", "electrician", "machinist", "trade")):
+        skills = ["CNC Operation", "Blueprint Reading", "Vernier / Micrometer QA", "Workshop Safety"]
+
+    return {
+        "type": "patra_resume",
+        "title": f"Patra ATS Resume · {target_role}",
+        "data": {
+            "name": name,
+            "label": target_role,
+            "email": "candidate@example.org",
+            "phone": "+91",
+            "city": city,
+            "country": country,
+            "summary": f"Focused {target_role} with verified hands-on execution, clear documentation, and reliable delivery.",
+            "skills": skills,
+            "experience": [
+                {
+                    "company": "Project / Apprenticeship",
+                    "role": target_role,
+                    "period": "2024 – Present",
+                    "summary": "Delivered measurable work outcomes with clean quality logs and direct client/team coordination.",
+                }
+            ],
+            "education": [
+                {
+                    "institution": "Open University / Vocational Institute",
+                    "studyType": "Certificate / Degree",
+                    "area": target_role,
+                    "period": "2021 – 2024",
+                }
+            ],
+        },
+    }
+
+
+def detect_action_widget(
+    query: str,
+    active_mode: str,
+    omni_data: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Emit structured inline form, Kosha note, or Patra ATS resume widget when user intent matches."""
+    low = query.lower()
+    parsed = omni_data.get("parsed", {})
+    city = parsed.get("city") or ""
+    country = parsed.get("country") or "IN"
+
+    if any(k in low for k in ("resume", "cv", "patra", "curriculum vitae")):
+        return _build_patra_resume(query, parsed)
+
+    if any(
+        k in low
+        for k in (
+            "add business",
+            "add my business",
+            "add my shop",
+            "add a shop",
+            "add shop",
+            "list business",
+            "list my shop",
+            "register business",
+            "register my business",
+            "register shop",
+            "claim business",
+        )
+    ):
+        city_match = re.search(r"\bin\s+([A-Za-z][A-Za-z .-]{1,30})$", query.strip())
+        extracted_city = city_match.group(1).strip(" .,:;") if city_match else ""
+        before_city = query[: city_match.start()].strip() if city_match else query
+        raw_name = _extract_quoted_or_after(before_city, ("called", "named", "my shop", "a shop", "shop", "business"))
+        biz_name = "" if raw_name.lower() in {"directly", "here", "now"} else raw_name
+        return {
+            "type": "business_form",
+            "title": "Add / Claim Verified Business",
+            "data": {
+                "name": biz_name,
+                "category_id": parsed.get("category_id") or "general-services",
+                "city": city or extracted_city or "Pune",
+                "country": country,
+                "phone": "",
+                "website": "",
+            },
+        }
+
+    if any(k in low for k in ("post a job", "post job", "create job", "hire ", "hiring ")):
+        return {
+            "type": "job_form",
+            "title": "Post Fee-Free Role (Kārya)",
+            "data": {
+                "title": _extract_quoted_or_after(query, ("for", "role", "job", "hire", "hiring")) or "",
+                "employer_name": "",
+                "city": city or "Bengaluru",
+                "country": country,
+                "job_type": "internship" if "intern" in low else "full_time",
+                "apply_value": "",
+            },
+        }
+
+    if any(k in low for k in ("showcase", "portfolio", "enroll me", "enrol me", "create profile")) or "@" in query:
+        handle_m = re.search(r"@([a-zA-Z0-9_-]{3,24})", query)
+        return {
+            "type": "showcase_form",
+            "title": "Enroll Proof-of-Work Showcase",
+            "data": {
+                "handle": handle_m.group(1).lower() if handle_m else "",
+                "display_name": "",
+                "profile_type": "freelancer" if "freelanc" in low else "contractor",
+                "headline": "",
+                "city": city or "Bengaluru",
+                "country": country,
+                "skills": "",
+            },
+        }
+
+    study = omni_data.get("study") or {}
+    if active_mode == "gurukul" and (
+        any(k in low for k in ("note", "kosha", "summarize", "summarise", "study guide")) or study.get("items")
+    ) and any(k in low for k in ("save note", "make note", "kosha", "study note", "flashcard")):
+        top_title = study["items"][0]["title"] if study.get("items") else query.strip()
+        top_summary = (study["items"][0].get("summary") or "")[:360] if study.get("items") else ""
+        return {
+            "type": "kosha_note",
+            "title": "Save Note to Kosha Vault",
+            "data": {
+                "title": top_title[:100],
+                "body": f"# {top_title}\n\n{top_summary}\n\nSource query: {query}",
+            },
+        }
+
+    return None
+
+
+def _theme_followups(active_mode: str, query: str, parsed: dict[str, Any], cards: list[Any], study: dict[str, Any] | None) -> list[str]:
+    if active_mode == "artha":
+        base = ["Which ones have direct WhatsApp?", "Add my business directly"]
+        if parsed.get("category_name"):
+            base.append(f"Compare verified contacts for {parsed['category_name']}")
+        return base[:3]
+    if active_mode == "gurukul":
+        return [
+            f"Find beginner open textbooks for {query[:40]}",
+            f"Save study note to Kosha for {query[:36]}",
+            "Build my Patra student resume",
+        ]
+    if active_mode == "karya":
+        return [
+            "Build my Patra ATS Resume",
+            "Post a fee-free job role",
+            "Show skilled trades vs student internships",
+        ]
+    if active_mode == "showcase":
+        return [
+            "Enroll my @handle Showcase portfolio",
+            "How does domain proof verification work?",
+        ]
+    if active_mode == "kavacha":
+        return [
+            "Which categories does Kavacha block?",
+            "Why are PAN, Aadhaar & SSN refused?",
+        ]
+    followups: list[str] = []
+    if cards:
+        followups.append("Which ones have direct WhatsApp?")
+        followups.append(f"Show internships or jobs related to {parsed.get('category_name') or query[:30]}")
+    if study and study.get("items"):
+        followups.append(f"Save study note to Kosha for {query[:30]}")
+    if not followups:
+        followups.extend(["Build my Patra ATS Resume", "Find verified businesses in Bengaluru"])
+    return followups[:3]
+
+
 def build_grounded_brief(
     query: str,
     omni_data: dict[str, Any],
     *,
     history: list[dict[str, str]] | None = None,
     active_host: str | None = None,
+    active_mode: str = "dhyana",
+    theme: str | None = None,
 ) -> dict[str, Any]:
-    """Synthesize a crisp, conversational, visual + speakable brief from verified backend records."""
+    """Synthesize a theme-scoped, conversational, visual + speakable brief from verified backend records."""
+    mode_key = active_mode if active_mode in THEME_PERSONAS else "buddhi"
+    persona = THEME_PERSONAS[mode_key]
+
+    if FORBIDDEN_ID_RE.search(query):
+        refusal = (
+            "Kavacha Privacy Guard refused this request: Chanikya never collects, stores, or processes government IDs "
+            "(PAN, Aadhaar, SSN, Tax File Number, Emirates ID, passport) or bank/card details. "
+            "Use public business registration IDs (GLEIF, GSTIN, Companies House, EIN) or domain proof instead."
+        )
+        return {
+            "summary": refusal,
+            "speech_text": refusal,
+            "highlights": ["Refusal Guard Active", persona["label"]],
+            "followups": ["Add my business without sensitive IDs", "Inspect koramangala.example"],
+            "model": "buddhi-kavacha-guard",
+            "active_mode": mode_key,
+            "persona_label": persona["label"],
+            "action_widget": None,
+            "turns": len(history or []) + 1,
+        }
+
     parsed = omni_data.get("parsed", {})
     cards = omni_data.get("businesses", {}).get("cards", [])
     biz_total = omni_data.get("businesses", {}).get("total", 0)
@@ -60,7 +309,11 @@ def build_grounded_brief(
     study = omni_data.get("study")
     lower = query.lower()
 
-    highlights: list[str] = []
+    action_widget = detect_action_widget(query, mode_key, omni_data)
+
+    highlights: list[str] = [f"Theme Persona: {persona['label']}"]
+    if theme:
+        highlights.append(f"Visual Theme: {theme}")
     if parsed.get("city") or parsed.get("country"):
         loc = ", ".join(filter(None, [parsed.get("city"), parsed.get("country")]))
         highlights.append(f"Location: {loc}")
@@ -71,7 +324,21 @@ def build_grounded_brief(
 
     parts: list[str] = []
 
-    # 1. Domain X-Ray
+    if action_widget:
+        wtype = action_widget["type"]
+        if wtype == "patra_resume":
+            parts.append(
+                f"Under {persona['label']}, I generated your editable Patra ATS Resume card below — review your summary, skills, or experience and click Print / Save PDF or Export JSON Resume."
+            )
+        elif wtype == "business_form":
+            parts.append("I opened the inline Add / Claim Business form below pre-filled with your details so you can submit straight into Chanikya.")
+        elif wtype == "job_form":
+            parts.append("I opened the inline Fee-Free Job form below — all Kārya roles require direct employer apply channels with zero candidate fees.")
+        elif wtype == "showcase_form":
+            parts.append("I opened the @handle Showcase Builder below so freelancers and contractors can publish verifiable proof-of-work in minutes.")
+        elif wtype == "kosha_note":
+            parts.append("I drafted a clean Kosha Markdown study note below — review and save it offline in one click.")
+
     if xray and xray.get("found"):
         biz = xray.get("business") or xray.get("showcase")
         name = (biz or {}).get("name") or (biz or {}).get("display_name") or parsed.get("host")
@@ -79,8 +346,7 @@ def build_grounded_brief(
         reg_note = f" Verified registry: {regs[0]['authority'].upper()} ({regs[0]['status']})." if regs else ""
         parts.append(f"X-Ray matched {name} on {xray['host']}.{reg_note}")
 
-    # 2. Study / Gurukul deep answer
-    if study and study.get("items"):
+    if study and study.get("items") and mode_key in {"gurukul", "dhyana", "buddhi", "karya"}:
         items = study["items"]
         oa_count = sum(1 for item in items if item.get("open_access"))
         top = items[0]
@@ -91,12 +357,11 @@ def build_grounded_brief(
             + "."
         )
         if top.get("summary"):
-            clean_sum = re.sub(r"\s+", " ", top["summary"]).strip()[:210]
-            parts.append(f"Key abstract note: {clean_sum}.")
-        highlights.append(f"Top open study source: {top['source_label']} · {top['licence']}")
+            clean_sum = re.sub(r"\s+", " ", top["summary"]).strip()[:200]
+            parts.append(f"Key note: {clean_sum}.")
+        highlights.append(f"Open Study: {top['source_label']} · {top['licence']}")
 
-    # 3. Business / Artha answer (aware of WhatsApp/verification follow-ups)
-    if cards:
+    if cards and mode_key in {"artha", "dhyana", "buddhi"}:
         if "whatsapp" in lower or "phone" in lower or "call" in lower or "contact" in lower:
             reachable = [c for c in cards if c.get("primary_contact")]
             direct = [c for c in reachable if c.get("primary_contact_trust") == "direct_verified"]
@@ -113,16 +378,16 @@ def build_grounded_brief(
             top = cards[0]
             parts.append(
                 f"I found {biz_total} businesses ({verified_count} owner/registry verified). "
-                f"Top match is {top['name']} in {top.get('city') or top.get('country')}"
+                f"Top factual match is {top['name']} in {top.get('city') or top.get('country')}"
                 + (f" — contact {top['primary_contact']}." if top.get("primary_contact") else ".")
             )
             if top.get("registry_status"):
                 highlights.append(f"Registry fact: {top.get('registry_authority') or 'Registry'} {top['registry_status']}")
 
-    # 4. Showcase & 3-Lane Jobs
-    if showcase:
+    if showcase and mode_key in {"showcase", "artha", "buddhi"}:
         parts.append(f"{len(showcase)} verified Showcase profile(s) match, led by @{showcase[0]['handle']}.")
-    if jobs:
+
+    if jobs and mode_key in {"karya", "dhyana", "buddhi"}:
         student_jobs = [j for j in jobs if j.get("lane") == "student"]
         trade_jobs = [j for j in jobs if j.get("lane") == "trades"]
         pro_jobs = [j for j in jobs if j.get("lane") == "pro"]
@@ -137,26 +402,20 @@ def build_grounded_brief(
 
     if not parts:
         parts.append(
-            f"I searched across Businesses, Gurukul Study, Kārya Jobs, and Showcase for '{query}', but found no indexed entries yet. "
-            "Try asking about a specific city/trade, a study subject like 'linear algebra', or trigger Live Refresh on Discovery."
+            f"Responding under {persona['label']}: no matching indexed records appeared yet for '{query}'. "
+            "Ask me to build a Patra resume, draft a Kosha study note, add a business/job/showcase, or search a verified trade or topic."
         )
 
     summary = " ".join(parts)
-    followups: list[str] = []
-    if cards:
-        followups.append("Which ones have direct WhatsApp?")
-        followups.append(f"Show student internships or jobs related to {parsed.get('category_name') or query}")
-    if study and study.get("items"):
-        followups.append(f"Find beginner textbooks for {query}")
-    if not followups:
-        followups.extend(["Search open textbooks for computer science", "Find verified businesses in Bengaluru"])
-
     return {
         "summary": summary,
         "speech_text": summary,
         "highlights": highlights,
-        "followups": followups[:3],
-        "model": "buddhi-grounded-v2",
+        "followups": _theme_followups(mode_key, query, parsed, cards, study),
+        "model": f"buddhi-{mode_key}-v3",
+        "active_mode": mode_key,
+        "persona_label": persona["label"],
+        "action_widget": action_widget,
         "turns": len(history or []) + 1,
     }
 
@@ -166,18 +425,21 @@ async def enrich_with_local_llm(
     brief: dict[str, Any],
     omni_data: dict[str, Any],
     history: list[dict[str, str]] | None = None,
+    active_mode: str = "dhyana",
 ) -> dict[str, Any]:
-    """Pass multi-turn grounded facts to a local llama.cpp MIT server (Phi-4-mini / Qwen) when running."""
+    """Pass theme-scoped multi-turn grounded facts to local llama.cpp MIT server (Phi-4-mini / Qwen) when running."""
     llm_url = os.environ.get("BUDDHI_LLM_URL")
-    if not llm_url:
+    if not llm_url or brief.get("model") == "buddhi-kavacha-guard":
         return brief
 
+    mode_key = active_mode if active_mode in THEME_PERSONAS else "buddhi"
+    persona = THEME_PERSONAS[mode_key]
     cards = omni_data.get("businesses", {}).get("cards", [])[:5]
     papers = (omni_data.get("study") or {}).get("items", [])[:4]
     jobs = omni_data.get("jobs", {}).get("items", [])[:4]
 
     system_prompt = (
-        "You are Buddhi, Chanikya's helpful, honest voice and research assistant. "
+        f"Persona: {persona['label']}. {persona['system']} "
         "Answer clearly in plain conversational language suitable for speaking aloud (under 4 sentences). "
         "ONLY cite businesses, contacts, papers, and jobs present in the Verified Context below. Never invent phone numbers or URLs."
     )
@@ -213,8 +475,8 @@ async def enrich_with_local_llm(
                         **brief,
                         "summary": text.strip(),
                         "speech_text": text.strip(),
-                        "model": os.environ.get("BUDDHI_MODEL", "local-llama.cpp"),
+                        "model": f"{os.environ.get('BUDDHI_MODEL', 'local-llama.cpp')} ({mode_key})",
                     }
     except Exception as exc:  # noqa: BLE001
-        logger.info("local llm skipped, serving grounded brief: %s", exc)
+        logger.info("local llm skipped, serving theme-grounded brief: %s", exc)
     return brief

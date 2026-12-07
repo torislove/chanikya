@@ -3,6 +3,8 @@ import type {
   BuddhiResponse,
   BusinessDetail,
   CategoryItem,
+  ExploreDomain,
+  ExploreGraphResponse,
   GurukulItem,
   GurukulSource,
   JobItem,
@@ -77,11 +79,15 @@ function post<T>(path: string, body: unknown): Promise<T> {
 export const api = {
   omni: (params: { q: string; country?: string; scope?: string }) =>
     request<OmniResponse>("/api/v1/omni", { params }),
+  exploreGraph: (params: { domain?: ExploreDomain; country?: string; limit?: number }) =>
+    request<ExploreGraphResponse>("/api/v1/explore/graph", { params }),
   buddhiStatus: () => request<Record<string, string | boolean>>("/api/v1/buddhi/status"),
   buddhiAsk: (payload: {
     q: string;
     country?: string;
     scope?: string;
+    active_mode?: string;
+    theme?: string;
     history?: Array<{ role: "user" | "assistant"; content: string }>;
     active_host?: string;
   }) => post<BuddhiResponse>("/api/v1/buddhi/ask", payload),

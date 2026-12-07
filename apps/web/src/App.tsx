@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { AppStateProvider, useAppState } from "./context/AppStateContext";
 import { BrowserChrome } from "./components/BrowserChrome";
 import { CommandPalette } from "./components/CommandPalette";
+import { HeritageBackdrop } from "./components/HeritageBackdrop";
 import { OnboardingModal } from "./components/OnboardingModal";
 import { XRaySidebar } from "./components/XRaySidebar";
 import { BuddhiDrawer } from "./components/BuddhiDrawer";
@@ -11,6 +12,7 @@ import { HomePage } from "./pages/HomePage";
 // Route-level code splitting keeps initial JS under ~65KB gzipped on any device
 const OmniResultsPage = lazy(() => import("./pages/OmniResultsPage").then((m) => ({ default: m.OmniResultsPage })));
 const SearchPage = lazy(() => import("./pages/SearchPage").then((m) => ({ default: m.SearchPage })));
+const ExplorePage = lazy(() => import("./pages/ExplorePage").then((m) => ({ default: m.ExplorePage })));
 const StudyPage = lazy(() => import("./pages/StudyPage").then((m) => ({ default: m.StudyPage })));
 const JobsPage = lazy(() => import("./pages/JobsPage").then((m) => ({ default: m.JobsPage })));
 const ShowcasePage = lazy(() => import("./pages/ShowcasePage").then((m) => ({ default: m.ShowcasePage })));
@@ -26,6 +28,7 @@ function renderRoute(route: string) {
   if (path === "/") return <HomePage />;
   if (path === "/omni") return <OmniResultsPage />;
   if (path === "/search") return <SearchPage />;
+  if (path === "/explore") return <ExplorePage />;
   if (path === "/study") return <StudyPage />;
   if (path === "/jobs") return <JobsPage />;
   if (path === "/showcase") return <ShowcasePage />;
@@ -42,8 +45,9 @@ function WorkspaceBody() {
   const { activeTab, splitRoute, setSplitRoute, mode } = useAppState();
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className={`flex-1 min-w-0 overflow-y-auto ${splitRoute && mode !== "dhyana" ? "border-r border-[var(--border-subtle)]" : ""}`}>
+    <div className="relative flex h-full min-h-0">
+      <HeritageBackdrop />
+      <div className={`relative z-10 flex-1 min-w-0 overflow-y-auto ${splitRoute && mode !== "dhyana" ? "border-r border-[var(--border-subtle)]" : ""}`}>
         <Suspense fallback={<div className="p-8 text-center text-xs text-[var(--ink-muted)]">Loading workspace…</div>}>
           {renderRoute(activeTab.route)}
         </Suspense>

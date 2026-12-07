@@ -1,6 +1,6 @@
 export type BrowserMode = "dhyana" | "work" | "study" | "private";
 export type SearchScope = "dhyana" | "artha" | "gurukul" | "karya" | "showcase" | "kavacha" | "buddhi";
-export type ThemeId = "obsidian" | "alabaster" | "surya" | "aranya" | "firefox" | "oled";
+export type ThemeId = "parchment" | "ink";
 export type ThemePreference = "system" | ThemeId;
 export type JobLane = "student" | "trades" | "pro";
 export type ShieldPreset = "off" | "family" | "strict";
@@ -268,12 +268,34 @@ export interface OmniResponse {
   } | null;
 }
 
+export interface PatraResumeDraft {
+  name: string;
+  label: string;
+  email: string;
+  phone: string;
+  city: string;
+  country: string;
+  summary: string;
+  skills: string[];
+  experience: Array<{ company: string; role: string; period: string; summary: string }>;
+  education: Array<{ institution: string; studyType: string; area: string; period: string }>;
+}
+
+export interface BuddhiActionWidget {
+  type: "patra_resume" | "business_form" | "job_form" | "showcase_form" | "kosha_note";
+  title: string;
+  data: Record<string, unknown>;
+}
+
 export interface BuddhiResponse {
   summary: string;
   speech_text: string;
   highlights: string[];
   followups: string[];
   model: string;
+  active_mode?: SearchScope | string;
+  persona_label?: string;
+  action_widget?: BuddhiActionWidget | null;
   turns?: number;
   intelligence: OmniResponse;
 }
@@ -286,6 +308,9 @@ export interface BuddhiMessage {
   followups?: string[];
   intelligence?: OmniResponse;
   model?: string;
+  active_mode?: string;
+  persona_label?: string;
+  action_widget?: BuddhiActionWidget | null;
 }
 
 export interface KoshaNote {
@@ -302,4 +327,45 @@ export interface GlanceItem {
   url?: string;
   actionLabel?: string;
   onAction?: () => void;
+}
+
+export type ExploreDomain = "unified" | "artha" | "gurukul" | "karya";
+
+export interface ExploreNode {
+  id: string;
+  label: string;
+  kind: string;
+  subtitle: string;
+  group: number;
+  rank: number;
+  citation: string;
+  x: number;
+  y: number;
+  z: number;
+  meta: Record<string, unknown>;
+}
+
+export interface ExploreEdge {
+  id: string;
+  source: string;
+  target: string;
+  kind: string;
+  label: string;
+  citation: string;
+  review: boolean;
+}
+
+export interface ExploreGraphResponse {
+  domain: ExploreDomain;
+  nodes: ExploreNode[];
+  edges: ExploreEdge[];
+  kind_counts: Record<string, number>;
+  edge_kind_counts: Record<string, number>;
+  metrics: {
+    total_nodes: number;
+    total_edges: number;
+    verified_proofs: number;
+    cities: number;
+    kinds: number;
+  };
 }

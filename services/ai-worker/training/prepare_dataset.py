@@ -3,7 +3,8 @@
 Teaches Phi-4-mini (MIT) / Qwen (Apache-2.0):
   1. Multi-country business query parsing (city, suburb, Hinglish/Arabic alias -> canonical category)
   2. Ethical JSON-LD / Schema.org factual business attribute extraction (zero copyrighted text)
-  3. Refusal-list & job-fee-scam detection
+  3. Theme-scoped Buddhi persona & inline `action_widget` synthesis (patra_resume, business_form, job_form, showcase_form, kosha_note)
+  4. Refusal-list & job-fee-scam detection
 """
 
 from __future__ import annotations
@@ -37,6 +38,40 @@ def build_examples() -> list[dict[str, object]]:
             {"role": "assistant", "content": json.dumps({"name": "Deccan Lathe Works", "phone_e164": "+912026123456", "city": "Pune", "country": "IN"})},
         ]
     })
+
+    examples.append({
+        "messages": [
+            {"role": "system", "content": "Active Theme Persona: Kārya · Karmakshetra Career & Patra Mentor. Output an editable Patra ATS Resume action_widget."},
+            {"role": "user", "content": "Build my Patra resume as a CNC Machinist in Pune"},
+            {"role": "assistant", "content": json.dumps({
+                "persona": "karya",
+                "action_widget": {
+                    "type": "patra_resume",
+                    "data": {
+                        "label": "CNC Machinist",
+                        "city": "Pune",
+                        "country": "IN",
+                        "skills": ["CNC Operation", "Blueprint Reading", "Micrometer QA"],
+                    },
+                },
+            }, ensure_ascii=False)},
+        ]
+    })
+
+    examples.append({
+        "messages": [
+            {"role": "system", "content": "Active Theme Persona: Artha · Pāṭaliputra Trade Advisor. Emit pre-filled business_form when asked to register a shop."},
+            {"role": "user", "content": "Add my shop Narmada Ceramics in Indore"},
+            {"role": "assistant", "content": json.dumps({
+                "persona": "artha",
+                "action_widget": {
+                    "type": "business_form",
+                    "data": {"name": "Narmada Ceramics", "city": "Indore", "country": "IN"},
+                },
+            }, ensure_ascii=False)},
+        ]
+    })
+
     examples.append({
         "messages": [
             {"role": "system", "content": "Screen job postings for candidate fee scams and forbidden identity numbers."},
