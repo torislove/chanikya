@@ -136,7 +136,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (raw === "dark" || raw === "obsidian" || raw === "tapoloka") return "ink";
     if (raw === "light" || raw === "nalanda" || raw === "alabaster") return "parchment";
     if (raw && (raw === "system" || VALID_THEMES.includes(raw as ThemeId))) return raw as ThemePreference;
-    return "parchment";
+    return "ink";
   });
   const [systemDark, setSystemDark] = useState(() =>
     window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)").matches : true,
@@ -181,6 +181,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", resolvedTheme);
   }, [resolvedTheme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-mode", searchScope);
+  }, [searchScope]);
 
   useEffect(() => {
     const meta = getLangMeta(lang);
@@ -289,13 +293,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const selectSacredScope = useCallback(
     (scope: SearchScope) => {
       setSearchScope(scope);
-      if (scope === "dhyana") setMode("dhyana");
-      else if (scope === "gurukul") setMode("study");
-      else if (scope === "artha" || scope === "karya" || scope === "showcase") setMode("work");
-      else if (scope === "buddhi") setBuddhiOpen(true);
-      else if (scope === "kavacha") navigate("/blocking");
+      if (scope === "buddhi") setBuddhiOpen(true);
     },
-    [navigate, setMode],
+    [],
   );
 
   const openNewTab = useCallback(

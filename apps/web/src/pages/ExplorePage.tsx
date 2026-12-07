@@ -196,12 +196,12 @@ export function ExplorePage() {
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
                 placeholder={`Filter ${graph?.metrics.total_nodes || 0} entities…`}
-                className="w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)]/90 py-1.5 pl-8 pr-2.5 text-[11px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] backdrop-blur focus:border-[var(--border-gold)] focus:outline-none"
+                className="liquid-glass w-full rounded border border-[var(--border-subtle)] py-1.5 pl-8 pr-2.5 text-[11px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-gold)] focus:outline-none"
               />
             </div>
 
             {graph && (
-              <div className="pointer-events-auto flex flex-col gap-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)]/88 p-2 backdrop-blur max-h-[340px] overflow-y-auto">
+              <div className="liquid-glass pointer-events-auto flex flex-col gap-1 rounded border border-[var(--border-subtle)] p-2 max-h-[340px] overflow-y-auto">
                 <div className="text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--ink-muted)] px-1">
                   Kinds (Shift-click: solo)
                 </div>
@@ -232,7 +232,7 @@ export function ExplorePage() {
           {graph && (
             <div
               aria-live="polite"
-              className="pointer-events-none absolute bottom-4 left-3 z-10 rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)]/88 px-3 py-1 text-[11px] text-[var(--ink-secondary)] backdrop-blur"
+              className="liquid-glass pointer-events-none absolute bottom-4 left-3 z-10 rounded border border-[var(--border-subtle)] px-3 py-1 text-[11px] text-[var(--ink-secondary)]"
             >
               {graph.metrics.total_nodes} entities · {graph.metrics.total_edges} cited edges · Press + / − / 0
             </div>

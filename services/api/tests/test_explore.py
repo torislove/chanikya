@@ -56,3 +56,8 @@ def test_mcp_manifest_and_read_only_tools() -> None:
     assert call.status_code == 200
     graph = call.json()["result"]["content"][0]["json"]
     assert graph["domain"] == "artha"
+
+    llms = c.get("/llms.txt")
+    assert llms.status_code == 200
+    assert "chanikya-mcp" in llms.text
+    assert "/api/v1/explore/graph" in llms.text

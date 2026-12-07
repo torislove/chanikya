@@ -24,13 +24,13 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
     sub: string;
     desc: string;
   }> = [
-    { id: "dhyana", label: t.modes.dhyana, sanskrit: "ध्यान", sub: "Focus", desc: "Undivided attention · Search only" },
-    { id: "artha", label: t.modes.artha, sanskrit: "अर्थ", sub: "Commerce", desc: "Businesses, suppliers & registries" },
-    { id: "gurukul", label: t.modes.gurukul, sanskrit: "गुरुकुल", sub: "Study", desc: "Open papers, books & Kosha vault" },
-    { id: "karya", label: t.modes.karya, sanskrit: "कार्य", sub: "Jobs & Patra", desc: "3-lane fee-free roles & CV" },
-    { id: "showcase", label: t.modes.showcase, sanskrit: "प्रतिष्ठा", sub: "Guilds", desc: "Verified proof-of-work profiles" },
-    { id: "kavacha", label: t.modes.kavacha, sanskrit: "कवच", sub: "Shield", desc: "Family protection & tracker block" },
-    { id: "buddhi", label: t.modes.buddhi, sanskrit: "बुद्धि", sub: "Vāk AI", desc: "Conversational AI, Forms & Voice" },
+    { id: "dhyana", label: "Dhyāna", sanskrit: "ध्यान", sub: "Focus", desc: "Undivided attention · Search only" },
+    { id: "artha", label: "Artha", sanskrit: "अर्थ", sub: "Business", desc: "Businesses, suppliers & registries" },
+    { id: "gurukul", label: "Gurukul", sanskrit: "गुरुकुल", sub: "Study", desc: "Open papers, books & Kosha vault" },
+    { id: "karya", label: "Kārya", sanskrit: "कार्य", sub: "Jobs & CV", desc: "3-lane fee-free roles & Patra" },
+    { id: "showcase", label: "Showcase", sanskrit: "प्रतिष्ठा", sub: "Guilds", desc: "Verified proof-of-work profiles" },
+    { id: "kavacha", label: "Kavacha", sanskrit: "कवच", sub: "Shield", desc: "Family protection & tracker block" },
+    { id: "buddhi", label: "Buddhi", sanskrit: "बुद्धि", sub: "Vāk AI", desc: "Conversational AI, Forms & Voice" },
   ];
 
   const toggleVoice = () => {
@@ -90,10 +90,10 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
               aria-selected={active}
               title={`${pill.sanskrit} — ${pill.desc}`}
               onClick={() => selectSacredScope(pill.id)}
-              className={`group flex min-h-[56px] items-center gap-2.5 rounded border px-2.5 py-2 text-left transition cursor-pointer ${
+              className={`liquid-glass-pill group flex min-h-[56px] items-center gap-2.5 rounded border px-2.5 py-2 text-left transition cursor-pointer ${
                 active
-                  ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--accent)]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-panel)]/90 text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)]"
+                  ? "border-[var(--border-gold)] ring-1 ring-[var(--accent)]/60 text-[var(--accent)]"
+                  : "border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)]"
               }`}
             >
               <MedallionIcon scope={pill.id} size={28} active={active} />
@@ -116,7 +116,7 @@ export function ModeBarAboveSearch({ query, onQueryChange, onSubmit }: ModeBarAb
         }}
         className="w-full"
       >
-        <div className="flex items-center gap-2 rounded border border-[var(--border-gold)] bg-[var(--bg-panel)] p-1.5 shadow-[var(--shadow-soft)] focus-within:ring-1 focus-within:ring-[var(--accent)]">
+        <div className="liquid-glass flex items-center gap-2 rounded border border-[var(--border-gold)] p-1.5 focus-within:ring-1 focus-within:ring-[var(--accent)]">
           <Search className="ml-2.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]" />
           <input
             value={query}

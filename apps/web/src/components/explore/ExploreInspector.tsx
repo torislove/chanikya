@@ -21,6 +21,15 @@ export function ExploreInspector({
 }: ExploreInspectorProps) {
   const { navigate, askBuddhi } = useAppState();
   const [width, setWidth] = useState(390);
+  const [scriptTier, setScriptTier] = useState<"deva" | "iast" | "en">(() => {
+    const s = localStorage.getItem("chanikya.scriptTier");
+    return s === "deva" || s === "iast" ? s : "en";
+  });
+
+  const chooseScript = (tier: "deva" | "iast" | "en") => {
+    setScriptTier(tier);
+    localStorage.setItem("chanikya.scriptTier", tier);
+  };
 
   if (!entity) return null;
 
@@ -100,13 +109,41 @@ export function ExploreInspector({
         </div>
 
         <div>
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: kindColor(entity.kind) }}>
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: kindColor(entity.kind) }} />
-            {kindLabel(entity.kind)}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: kindColor(entity.kind) }}>
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: kindColor(entity.kind) }} />
+              {kindLabel(entity.kind)}
+            </div>
+            <div className="inline-flex rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-0.5 text-[10px]">
+              {(
+                [
+                  ["deva", "देवनागरी"],
+                  ["iast", "IAST"],
+                  ["en", "English"],
+                ] as const
+              ).map(([id, lbl]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => chooseScript(id)}
+                  className={`rounded px-1.5 py-0.5 cursor-pointer ${
+                    scriptTier === id ? "bg-[var(--accent)] text-[var(--accent-ink)] font-semibold" : "text-[var(--ink-muted)]"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
           </div>
           <h3 className="mt-1 font-display-serif text-3xl font-semibold leading-tight text-[var(--ink-primary)]">
             {entity.label}
           </h3>
+          {scriptTier === "deva" && (
+            <div className="mt-0.5 font-deva text-xs text-[var(--accent)]">सत्य-मुद्रा प्रमाणित · Verified Corpus</div>
+          )}
+          {scriptTier === "iast" && (
+            <div className="mt-0.5 font-editorial-serif italic text-xs text-[var(--accent)]">Satya-Mudrā · {entity.id}</div>
+          )}
           {entity.subtitle && (
             <p className="mt-1 font-editorial-serif italic text-xs text-[var(--ink-secondary)]">
               {entity.subtitle}

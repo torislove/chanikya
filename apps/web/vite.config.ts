@@ -27,6 +27,7 @@ const PROXY_PATHS = [
   "/system",
   "/brand",
   "/media",
+  "/llms.txt",
 ];
 
 export default defineConfig({

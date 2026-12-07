@@ -18,8 +18,52 @@ import { PillarSvg } from "../components/PillarIcons";
 import { SacredMedallion } from "../components/SacredMedallion";
 import { getStrings } from "../i18n/translations";
 import { getThemeMeta } from "../themeRegistry";
-import { MedallionIcon } from "../components/MedallionIcon";
 import type { MarketsSnapshot, NewsItem, PillarItem, PulseData, SearchScope } from "../types";
+
+const MODE_HERO_META: Record<SearchScope, { sanskrit: string; subtitle: string; ctaLabel: string; ctaRoute: string }> = {
+  dhyana: {
+    sanskrit: "चाणक्य",
+    subtitle: "The Cosmic Sanctuary of Verified Knowledge & Commerce",
+    ctaLabel: "ENTER 3D COSMOS →",
+    ctaRoute: "/explore",
+  },
+  artha: {
+    sanskrit: "अर्थशास्त्र",
+    subtitle: "Pāṭaliputra Verified Trade, Direct Contacts & Legal Registries",
+    ctaLabel: "EXPLORE ARTHA DIRECTORY →",
+    ctaRoute: "/search",
+  },
+  gurukul: {
+    sanskrit: "गुरुकुल · नालन्दा",
+    subtitle: "250M+ Open Papers, Free Textbooks & Offline Kosha Vault",
+    ctaLabel: "OPEN GURUKUL LIBRARY →",
+    ctaRoute: "/study",
+  },
+  karya: {
+    sanskrit: "कार्य & पत्र",
+    subtitle: "3-Lane Fee-Free Careers, Skilled Trades & Patra ATS Resumes",
+    ctaLabel: "BROWSE FEE-FREE ROLES →",
+    ctaRoute: "/jobs",
+  },
+  showcase: {
+    sanskrit: "प्रतिष्ठा श्रेणी",
+    subtitle: "Verifiable Proof-of-Work Guilds & Direct @handle Portfolios",
+    ctaLabel: "EXPLORE VERIFIED GUILDS →",
+    ctaRoute: "/showcase",
+  },
+  kavacha: {
+    sanskrit: "कवच वज्र",
+    subtitle: "Zero Ad Auctions, Hard-Locked Privacy & Family Protection",
+    ctaLabel: "CONFIGURE KAVACHA SHIELD →",
+    ctaRoute: "/blocking",
+  },
+  buddhi: {
+    sanskrit: "बुद्धि · वाक्",
+    subtitle: "Theme-Aware Conversational AI, Vāk Voice & Inline Builders",
+    ctaLabel: "OPEN VIŚVA-CANVAS →",
+    ctaRoute: "/explore",
+  },
+};
 
 const GUIDED_TRAILS = [
   {
@@ -56,10 +100,10 @@ export function HomePage() {
   const [showChart, setShowChart] = useState(false);
 
   useEffect(() => {
+    api.pulse().then(setPulse).catch(() => undefined);
     if (mode !== "work") return;
     Promise.allSettled([
       api.markets().then(setMarkets),
-      api.pulse().then(setPulse),
       api.news({ country: country !== "ALL" ? country : undefined, limit: 6 }).then(setNews),
       api.categories().then((d) => setPillars(d.pillars)),
     ]);
@@ -86,24 +130,33 @@ export function HomePage() {
     navigate(`/omni?q=${encodeURIComponent(q)}&scope=${scope}${scope === "buddhi" ? "&ai=1" : ""}`);
   };
 
-  /* ---------------- DHYĀNA / PRIVATE: SERENE FOCUS CANVAS + SVG MODES ABOVE SEARCH ---------------- */
+  /* ---------------- DHYĀNA / PRIVATE: MONUMENTAL VIŚVARŪPA SANCTUARY ---------------- */
   if (mode === "dhyana" || mode === "private") {
+    const heroMeta = MODE_HERO_META[searchScope] || MODE_HERO_META.dhyana;
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-140px)] max-w-5xl flex-col items-center justify-center px-4 py-8 text-center space-y-6">
-        <div className="space-y-2">
-          <div className="flex items-center justify-center gap-3">
-            <MedallionIcon scope={searchScope} size={64} active />
-          </div>
-          <div className="flex items-center justify-center gap-2.5 flex-wrap pt-1">
-            <h1 className="font-display-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--ink-primary)]">
-              Chanikya
-            </h1>
-            <span className="font-deva text-base text-[var(--accent)]">चाणक्य</span>
-            <span className="rounded border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent)]">
-              {themeMeta.name}
+      <div className="mx-auto flex min-h-[calc(100vh-80px)] max-w-4xl flex-col items-center justify-center px-6 py-10 text-center space-y-6">
+        <div className="space-y-2.5 max-w-2xl mx-auto">
+          <h1
+            className={`font-display-serif text-6xl sm:text-7xl font-semibold tracking-tight text-[var(--ink-primary)] leading-none transition-all duration-300 ${
+              searchScope === "showcase" ? "italic" : ""
+            }`}
+          >
+            Chanikya
+          </h1>
+          <div className="flex items-center justify-center gap-2 text-xs text-[var(--accent)]">
+            <span className="font-deva text-base">{heroMeta.sanskrit}</span>
+            <span className="opacity-50">—</span>
+            <span className="font-editorial-serif italic text-[var(--ink-secondary)]">
+              {heroMeta.subtitle}
             </span>
           </div>
-          <p className="mx-auto max-w-xl font-editorial-serif italic text-xs text-[var(--ink-secondary)]">
+          {/* Viśvarūpa Diamond Hairline Rule */}
+          <svg viewBox="0 0 600 12" className="mx-auto h-3 w-64 text-[var(--accent)] opacity-75" aria-hidden="true">
+            <line x1="0" y1="6" x2="290" y2="6" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1" />
+            <polygon points="293,6 300,1 307,6 300,11" fill="currentColor" />
+            <line x1="310" y1="6" x2="600" y2="6" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1" />
+          </svg>
+          <p className="mx-auto max-w-lg font-editorial-serif italic text-xs text-[var(--ink-secondary)]">
             {mode === "private"
               ? "Private ephemeral session — zero history or saved vault state."
               : t.tagline}
@@ -112,23 +165,57 @@ export function HomePage() {
 
         <ModeBarAboveSearch query={query} onQueryChange={setQuery} onSubmit={handleOmniSubmit} />
 
-        {/* Viśvarūpa-style Guided Discovery Trails */}
-        <div className="w-full space-y-2 pt-1 text-left">
-          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
-            <span>Guided Discovery Trails</span>
-            <button type="button" onClick={() => navigate("/explore")} className="hover:underline cursor-pointer">
-              Explore Unified Cosmos →
-            </button>
+        {/* Viśvarūpa Archival 4-Column Metrics Row inside Hero */}
+        {pulse && (
+          <div className="grid w-full max-w-2xl grid-cols-2 sm:grid-cols-4 divide-x divide-[var(--border-subtle)] border-y border-[var(--border-subtle)] py-3">
+            <div className="px-3">
+              <div className="font-display-serif text-3xl font-semibold text-[var(--ink-primary)] tabular">{pulse.businesses}</div>
+              <div className="text-[9px] font-medium uppercase tracking-[0.18em] text-[var(--ink-muted)]">Indexed Businesses</div>
+            </div>
+            <div className="px-3">
+              <div className="font-display-serif text-3xl font-semibold text-[var(--ink-primary)] tabular">{pulse.countries}</div>
+              <div className="text-[9px] font-medium uppercase tracking-[0.18em] text-[var(--ink-muted)]">Countries Active</div>
+            </div>
+            <div className="px-3">
+              <div className="font-display-serif text-3xl font-semibold text-[var(--accent)] tabular">{pulse.reachable_pct}%</div>
+              <div className="text-[9px] font-medium uppercase tracking-[0.18em] text-[var(--ink-muted)]">Direct Verified</div>
+            </div>
+            <div className="px-3">
+              <div className="font-display-serif text-3xl font-semibold text-[var(--ink-primary)] tabular">86</div>
+              <div className="text-[9px] font-medium uppercase tracking-[0.18em] text-[var(--ink-muted)]">Taxonomic Trades</div>
+            </div>
           </div>
+        )}
+
+        {/* Viśvarūpa Primary Editorial CTAs */}
+        <div className="flex items-center justify-center gap-4 flex-wrap pt-1">
+          <button
+            type="button"
+            onClick={() => navigate(heroMeta.ctaRoute)}
+            className="liquid-glass rounded-[2px] border border-[var(--border-gold)] px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] transition cursor-pointer"
+          >
+            {heroMeta.ctaLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/explore")}
+            className="text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--ink-secondary)] hover:text-[var(--accent)] transition cursor-pointer"
+          >
+            VIŚVA-CANVAS MAP →
+          </button>
+        </div>
+
+        {/* Guided Discovery Trails in 3D Liquid Glass */}
+        <div className="w-full space-y-2 pt-2 text-left">
           <div className="grid gap-2.5 sm:grid-cols-3">
             {GUIDED_TRAILS.map((trail) => (
               <button
                 key={trail.route}
                 type="button"
                 onClick={() => navigate(trail.route)}
-                className="rounded border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3.5 text-left hover:border-[var(--border-gold)] transition cursor-pointer"
+                className="liquid-glass rounded-[2px] border border-[var(--border-subtle)] p-3.5 text-left hover:border-[var(--border-gold)] transition cursor-pointer"
               >
-                <div className="font-mono-tabular text-[11px] font-semibold text-[var(--accent)]">{trail.numeral}</div>
+                <div className="font-mono-tabular text-[10px] font-semibold text-[var(--accent)]">{trail.numeral}</div>
                 <div className="mt-1 font-display-serif text-base font-semibold text-[var(--ink-primary)] leading-snug">
                   {trail.title.split("·")[1]?.trim() || trail.title}
                 </div>

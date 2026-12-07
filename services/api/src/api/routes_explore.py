@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
 from .explore import build_explore_graph
@@ -111,6 +112,21 @@ async def mcp_manifest() -> dict[str, Any]:
         "access": "keyless_read_only",
         "tools": MCP_TOOLS,
     }
+
+
+@router.get("/llms.txt", response_class=PlainTextResponse)
+async def llms_txt() -> str:
+    return """# Chanikya — Global Knowledge, Commerce & Career Browser
+
+> Free-to-use proprietary Zen-first browser & federated index across 195+ countries. Zero ad auctions, zero paid business rankings, strict Refusal Guard against sensitive identity numbers.
+
+## Read-Only Discovery Endpoints
+- `GET /api/v1/omni?q=...`: Parallel intelligence parser across Artha businesses, Gurukul study, Kārya 3-lane jobs, Showcase guilds, and domain X-Ray.
+- `GET /api/v1/explore/graph?domain=unified|artha|gurukul|karya`: Pre-laid-out relational graph nodes & cited edges for 2D Canvas and 3D Cosmos views.
+- `GET /api/v1/explore/entity?id=...`: Direct source-first entity dossier with directional connections.
+- `GET /api/mcp` & `POST /api/mcp`: Keyless read-only JSON-RPC MCP (`chanikya-mcp`) exposing `search_businesses`, `xray_domain`, `search_gurukul`, `explore_graph`.
+- `POST /api/v1/buddhi/ask`: Theme-scoped multi-turn grounded AI with Patra ATS resume & inline form generation.
+"""
 
 
 @router.post("/api/mcp")

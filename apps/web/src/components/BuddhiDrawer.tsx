@@ -116,7 +116,7 @@ export function BuddhiDrawer() {
   return (
     <aside
       aria-label="Buddhi Conversational AI"
-      className="relative z-20 flex h-full w-full sm:w-[420px] shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-chrome)]/95 backdrop-blur-xl shadow-[var(--shadow-soft)]"
+      className="liquid-glass relative z-20 flex h-full w-full sm:w-[420px] shrink-0 flex-col border-l border-[var(--border-subtle)]"
     >
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
