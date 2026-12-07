@@ -24,6 +24,7 @@ from . import (
     routes_business_site,
     routes_catalog,
     routes_dashboard,
+    routes_domains,
     routes_geo,
     routes_groups,
     routes_jobs,
@@ -160,6 +161,7 @@ def create_app(**overrides: Any) -> FastAPI:
     app.include_router(routes_business_media.router)
     app.include_router(routes_verify.router)
     app.include_router(routes_geo.router)
+    app.include_router(routes_domains.router)
     app.include_router(routes_sabha_social.router)
     app.include_router(routes_social.router)
     app.include_router(routes_groups.router)

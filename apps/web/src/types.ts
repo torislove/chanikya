@@ -249,6 +249,10 @@ export interface BusinessSiteProfile {
   primary_cta_label?: string | null;
   studio_config?: Record<string, unknown>;
   follower_count?: number;
+  custom_domain?: string | null;
+  custom_domain_status?: "none" | "pending_dns" | "ssl_provisioning" | "active";
+  custom_domain_verification_token?: string | null;
+  custom_domain_connected_at?: string | null;
   genuineness_accepted: boolean;
   genuineness_accepted_at?: string;
   genuineness_statement?: string;
@@ -544,6 +548,24 @@ export interface BuddhiMessage {
   active_mode?: string;
   persona_label?: string;
   action_widget?: BuddhiActionWidget | null;
+}
+
+export interface DomainCheckCandidate {
+  domain: string;
+  likely_available: boolean;
+  status_label: string;
+  hosting_cost: string;
+  register_url: string;
+  email_url: string;
+}
+
+export interface DomainCheckResponse {
+  query: string;
+  country: string;
+  chanikya_cname_target: string;
+  partner_disclosure: string;
+  microsoft_365_url: string;
+  results: DomainCheckCandidate[];
 }
 
 export interface OsmAddress {

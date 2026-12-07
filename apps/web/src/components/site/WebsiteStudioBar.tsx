@@ -3,6 +3,7 @@ import { Check, LayoutTemplate, Palette, Save, Sparkles, X } from "lucide-react"
 import { api } from "../../api/client";
 import type { BusinessSiteProfile, WebsiteTemplateKey } from "../../types";
 import { ACCENT_THEMES, WEBSITE_TEMPLATES } from "./templateConfigs";
+import { CustomDomainCard } from "./CustomDomainCard";
 
 interface WebsiteStudioBarProps {
   profile: BusinessSiteProfile;
@@ -192,6 +193,13 @@ export function WebsiteStudioBar({ profile, canManage, onUpdated, onClose }: Web
           ))}
         </div>
       </div>
+
+      {/* 4. Custom Domain Search, Pro Email & Cloudflare for SaaS Connect */}
+      <CustomDomainCard
+        profile={profile}
+        canManage={canManage}
+        onUpdated={(patch) => onUpdated({ ...profile, ...patch })}
+      />
 
       {msg && <div className="text-xs font-medium text-emerald-600 dark:text-emerald-400">{msg}</div>}
       {err && <div className="text-xs font-medium text-red-500">{err}</div>}

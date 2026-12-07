@@ -112,6 +112,21 @@ class FakeSabhaStudioPool:
             if site and site.get("publishing_owner_digest") == args[1]:
                 return site
             return None
+        if "SET custom_domain = $2" in sql:
+            site = self.sites.get(args[0])
+            if site:
+                site["custom_domain"] = args[1]
+                site["custom_domain_status"] = args[2]
+                site["custom_domain_verification_token"] = args[3]
+                return site
+            return None
+        if "SET custom_domain_status = 'active'" in sql:
+            site = next((s for s in self.sites.values() if s["id"] == args[0]), None)
+            if site:
+                site["custom_domain_status"] = "active"
+                site["verification_level"] = "domain_verified"
+                return site
+            return None
         if "FROM business_profiles WHERE slug = $1" in sql:
             return self.sites.get(args[0])
         if "FROM sabha_follows WHERE subscriber_id = $1" in sql:
@@ -183,6 +198,11 @@ class FakeSabhaStudioPool:
         elif "DELETE FROM sabha_post_likes" in sql:
             sub, pid = str(args[0]).split(":", 1)
             self.likes.discard((sub, pid))
+        elif "SET custom_domain = NULL" in sql:
+            site = self.sites.get(args[0])
+            if site:
+                site["custom_domain"] = None
+                site["custom_domain_status"] = "none"
         return "OK"
 
 
@@ -281,3 +301,44 @@ def test_website_studio_follows_category_subs_likes_and_product_share() -> None:
     assert body["linked_item"]["title"] == "Digital Dental Checkup & X-Ray"
     assert body["linked_item"]["price_amount"] == 499.0
     assert body["shared_by_label"] == "Amaravati Dental Team"
+
+
+def test_custom_domain_check_connect_verify_and_disconnect() -> None:
+    c, pool = _client()
+    owner_token = "D" * 43
+    pool.sites["guntur-dental-demo"]["publishing_owner_digest"] = owner_digest(owner_token)
+
+    # 1. Domain availability + GoDaddy/M365 partner lookup
+    chk = c.get("/api/v1/domains/check", params={"name": "amaravati-dental-demo", "country": "IN"})
+    assert chk.status_code == 200
+    data = chk.json()
+    assert data["chanikya_cname_target"] == "sites.chanikya.in"
+    assert any(r["domain"] == "amaravati-dental-demo.in" for r in data["results"])
+    assert "godaddy.com" in data["microsoft_365_url"]
+
+    # 2. Unauthenticated domain connect -> 401; blocked internal domain -> 422
+    assert c.post("/api/v1/sites/guntur-dental-demo/custom-domain", json={"domain": "clinic.in"}).status_code == 401
+    c.cookies.set(OWNER_COOKIE, owner_token)
+    assert c.post("/api/v1/sites/guntur-dental-demo/custom-domain", json={"domain": "chanikya.in"}).status_code == 422
+
+    # 3. Connect custom domain + inspect DNS records
+    conn = c.post(
+        "/api/v1/sites/guntur-dental-demo/custom-domain",
+        json={"domain": "www.amaravatidental-demo.in"},
+    )
+    assert conn.status_code == 200
+    cbody = conn.json()
+    assert cbody["custom_domain"] == "www.amaravatidental-demo.in"
+    assert cbody["dns_records"][0]["type"] == "CNAME"
+    assert cbody["dns_records"][0]["value"] == "sites.chanikya.in"
+
+    # 4. Verify DNS endpoint runs cleanly
+    ver = c.post("/api/v1/sites/guntur-dental-demo/custom-domain/verify")
+    assert ver.status_code == 200
+    assert ver.json()["custom_domain"] == "www.amaravatidental-demo.in"
+
+    # 5. Disconnect custom domain
+    dis = c.delete("/api/v1/sites/guntur-dental-demo/custom-domain")
+    assert dis.status_code == 200
+    assert dis.json()["disconnected"] is True
+

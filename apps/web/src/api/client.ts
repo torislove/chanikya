@@ -9,6 +9,7 @@ import type {
   BusinessProof,
   BusinessSiteProfile,
   CategoryItem,
+  DomainCheckResponse,
   GroupMember,
   GroupThread,
   JobItem,
@@ -328,6 +329,31 @@ export const api = {
     shared_by_label?: string;
     genuineness_confirmed: boolean;
   }) => post<{ post: BusinessPost; detail: string }>("/api/v1/sabha/share-product", payload),
+  // Custom Domain Search, Cloudflare for SaaS Connect & Verification
+  checkDomains: (name: string, country: string = "IN") =>
+    request<DomainCheckResponse>("/api/v1/domains/check", { params: { name, country } }),
+  connectCustomDomain: (slug: string, domain: string) =>
+    post<{
+      custom_domain: string;
+      custom_domain_status: "none" | "pending_dns" | "ssl_provisioning" | "active";
+      verification_token: string;
+      dns_records: Array<{ type: string; host: string; value: string }>;
+      detail: string;
+    }>(`/api/v1/sites/${encodeURIComponent(slug)}/custom-domain`, { domain }),
+  verifyCustomDomain: (slug: string) =>
+    post<{
+      verified: boolean;
+      custom_domain: string;
+      custom_domain_status: "none" | "pending_dns" | "ssl_provisioning" | "active";
+      verification_level: string;
+      detail: string;
+    }>(`/api/v1/sites/${encodeURIComponent(slug)}/custom-domain/verify`, {}),
+  disconnectCustomDomain: async (slug: string) => {
+    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/custom-domain`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Disconnect failed (${res.status})`, res.status);
+    return data as { disconnected: boolean; detail: string };
+  },
   // City & Industry Business Community Groups
   listGroups: (params?: { q?: string; country?: string; city?: string; industry?: string }) =>
     request<{ total: number; groups: BusinessGroup[] }>("/api/v1/groups", { params }),

@@ -433,6 +433,12 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
             {profile.payment_methods && profile.payment_methods.length > 0 && (
               <span>Payments: {profile.payment_methods.join(" · ")}</span>
             )}
+            {profile.custom_domain && (
+              <span className="inline-flex items-center gap-1 font-mono-tabular text-[var(--brand-gold)] font-semibold">
+                <Globe className="h-3.5 w-3.5" /> {profile.custom_domain}
+                {profile.custom_domain_status === "active" && " (SSL Verified)"}
+              </span>
+            )}
             <span className="ml-auto font-mono-tabular">{inquiriesCount} direct inquiries</span>
           </div>
         </div>
