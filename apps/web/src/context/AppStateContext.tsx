@@ -9,6 +9,7 @@ import type {
   ThemeId,
   UserLocation,
   VaultData,
+  VaultFolder,
 } from "../types";
 import { api } from "../api/client";
 import { hostBridge } from "../bridge/hostBridge";
@@ -59,7 +60,9 @@ interface AppState {
   setCommandOpen: (open: boolean) => void;
   vault: VaultData;
   toggleSaveBusiness: (card: BusinessCard) => void;
-  addBookmark: (title: string, route: string) => void;
+  saveManyBusinesses: (cards: BusinessCard[]) => void;
+  setSavedBusinessMeta: (id: string, meta: { folder?: Exclude<VaultFolder, "All">; note?: string }) => void;
+  addBookmark: (title: string, route: string, folder?: string) => void;
   removeBookmark: (id: string) => void;
 }
 
@@ -397,13 +400,35 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [persistVault],
   );
 
+  const saveManyBusinesses = useCallback(
+    (cards: BusinessCard[]) => {
+      persistVault((prev) => {
+        const seen = new Set(prev.businesses.map((b) => b.id));
+        const added = cards.filter((c) => !seen.has(c.id));
+        return { ...prev, businesses: [...added, ...prev.businesses] };
+      });
+    },
+    [persistVault],
+  );
+
+  const setSavedBusinessMeta = useCallback(
+    (id: string, meta: { folder?: Exclude<VaultFolder, "All">; note?: string }) => {
+      persistVault((prev) => ({
+        ...prev,
+        folders: meta.folder !== undefined ? { ...(prev.folders || {}), [id]: meta.folder } : prev.folders,
+        notes: meta.note !== undefined ? { ...(prev.notes || {}), [id]: meta.note } : prev.notes,
+      }));
+    },
+    [persistVault],
+  );
+
   const addBookmark = useCallback(
-    (title: string, route: string) => {
+    (title: string, route: string, folder?: string) => {
       persistVault((prev) => {
         if (prev.bookmarks.some((b) => b.route === route)) return prev;
         return {
           ...prev,
-          bookmarks: [{ id: `bm-${Date.now()}`, title, route, savedAt: new Date().toISOString() }, ...prev.bookmarks],
+          bookmarks: [{ id: `bm-${Date.now()}`, title, route, folder, savedAt: new Date().toISOString() }, ...prev.bookmarks],
         };
       });
     },
@@ -448,7 +473,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     xrayOpen, setXrayOpen, xrayHost, setXrayHost, openXrayFor,
     buddhiOpen, setBuddhiOpen, buddhiMessages, buddhiBusy, autoSpeak, setAutoSpeak, askBuddhi, clearBuddhi,
     glanceItem, setGlanceItem, commandOpen, setCommandOpen,
-    vault, toggleSaveBusiness, addBookmark, removeBookmark,
+    vault, toggleSaveBusiness, saveManyBusinesses, setSavedBusinessMeta, addBookmark, removeBookmark,
   };
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

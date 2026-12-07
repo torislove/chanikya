@@ -544,9 +544,13 @@ export interface BlockingStatus {
   fail_open: boolean;
 }
 
+export type VaultFolder = "All" | "Suppliers" | "Quotes" | "Indie Makers" | "Hiring";
+
 export interface VaultData {
   businesses: BusinessCard[];
-  bookmarks: Array<{ id: string; title: string; route: string; savedAt: string }>;
+  bookmarks: Array<{ id: string; title: string; route: string; folder?: string; savedAt: string }>;
+  folders?: Record<string, Exclude<VaultFolder, "All">>;
+  notes?: Record<string, string>;
 }
 
 export interface OmniParsedQuery {

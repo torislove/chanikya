@@ -191,7 +191,7 @@ export function OmniResultsPage() {
           onClick={() => navigate(`/search?q=${encodeURIComponent(parsed?.effective_query || qParam)}`)}
           className="ml-auto pb-2.5 text-xs font-medium text-[var(--brand-gold)] whitespace-nowrap hover:underline cursor-pointer"
         >
-          Advanced Filters &amp; CSV Export →
+          Map &amp; Saved Filters →
         </button>
       </div>
 

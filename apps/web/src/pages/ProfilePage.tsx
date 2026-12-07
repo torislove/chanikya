@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowUp, ExternalLink, Mail, MessageCircle, Phone, Video } from "lucide-react";
+import { ArrowLeft, ArrowUp, Bookmark, ExternalLink, Mail, MessageCircle, Phone, Video } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { VerificationBadge, formatCountry } from "../components/Badges";
@@ -7,10 +7,11 @@ import { VideoCallModal } from "../components/sabha/VideoCallModal";
 import type { ShowcaseProfile } from "../types";
 
 export function ProfilePage({ handle }: { handle: string }) {
-  const { navigate } = useAppState();
+  const { navigate, addBookmark, vault } = useAppState();
   const [profile, setProfile] = useState<ShowcaseProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeCall, setActiveCall] = useState<{ roomId: string; title: string } | null>(null);
+  const isSaved = vault.bookmarks.some((b) => b.route === `/u/${handle}`);
 
   useEffect(() => {
     api.getShowcase(handle).then(setProfile).catch((err) => setError(err instanceof Error ? err.message : "Not found"));
@@ -49,6 +50,13 @@ export function ProfilePage({ handle }: { handle: string }) {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => addBookmark(profile.display_name, `/u/${profile.handle}`, "Indie Makers")}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold hover:border-[var(--border-gold)] cursor-pointer"
+            >
+              <Bookmark className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> {isSaved ? "Saved in Browser" : "Save"}
+            </button>
             <button
               type="button"
               onClick={() => {

@@ -14,9 +14,9 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
-  Store,
   Sun,
   UserCheck,
+  Users,
   X,
 } from "lucide-react";
 import { api } from "../api/client";
@@ -344,9 +344,9 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
       >
         {[
           { route: "/search", label: "Search", icon: Building2 },
-          { route: "/sites", label: "Stores", icon: Store },
           { route: "/feed", label: "Sabha", icon: Megaphone },
-          { route: "/feed?compose=1", label: "Post", icon: Plus, accent: true },
+          { route: "/groups", label: "Pods", icon: Users },
+          { route: "/showcase", label: "Launchpad", icon: Rocket, accent: true },
           { route: "/vault", label: "Saved", icon: Bookmark },
         ].map((item) => {
           const Icon = item.icon;

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
   Columns3,
-  Download,
   ExternalLink,
   LayoutGrid,
   Map as MapIcon,
@@ -28,7 +27,7 @@ import { BusinessDrawer } from "../components/BusinessDrawer";
 import type { BusinessCard, CategoryItem, PillarItem, SearchMode } from "../types";
 
 export function SearchPage() {
-  const { activeTab, country, openXrayFor, vault, toggleSaveBusiness, userLocation, locateMe, clearLocation } = useAppState();
+  const { activeTab, country, openXrayFor, vault, toggleSaveBusiness, saveManyBusinesses, navigate, userLocation, locateMe, clearLocation } = useAppState();
   const params = useMemo(() => new URLSearchParams(activeTab.route.split("?")[1] || ""), [activeTab.route]);
 
   const [q, setQ] = useState(params.get("q") || "");
@@ -312,18 +311,20 @@ export function SearchPage() {
                 <Table2 className="h-3 w-3" /> Spec Table
               </button>
             </div>
-            <a
-              href={`/export/csv?q=${encodeURIComponent(q)}&country=${encodeURIComponent(filterCountry)}`}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 hover:border-[var(--border-gold)]"
+            <button
+              type="button"
+              onClick={() => saveManyBusinesses(cards)}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--gold-ink)] cursor-pointer hover:opacity-90"
             >
-              <Download className="h-3.5 w-3.5" /> CSV
-            </a>
-            <a
-              href={`/export/vcf?q=${encodeURIComponent(q)}&country=${encodeURIComponent(filterCountry)}`}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 hover:border-[var(--border-gold)]"
+              <Bookmark className="h-3.5 w-3.5" /> Save Visible to Browser
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/vault")}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1 text-[11px] font-semibold hover:border-[var(--border-gold)] cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5" /> vCard (.vcf)
-            </a>
+              Saved ({vault.businesses.length}) →
+            </button>
           </div>
         )}
       </div>
