@@ -1,51 +1,63 @@
-# CHANIKYA — Best-of-the-Best UI, UX & Automatic Intelligence Master Plan
+# CHANIKYA — Global Master Plan: All Countries, SVG Modes Above Search, Automatic Intelligence & Local Open-Source AI (*Buddhi* + *Vāk*)
 
-> **Core UX Philosophy:** *"Don't give people 10 dropdowns and make them work. Put clean SVG Modes right above one fearless Search Bar, understand their intent automatically, and deliver every piece of verified intelligence with zero noise, zero ads, and total clarity."*
+> **Founding Promise:** Built for **all 195+ countries** and **every person on Earth** — students, local shopkeepers, freelancers, job seekers, researchers, and global founders. Zero ads, zero trackers, zero pay-to-rank, permissive licences only (`MIT / Apache-2.0 / BSD / ISC`).
 
-See also: `ANTIGRAVITY_MASTER_PLAN.md` (technical milestones, licensing rules, and truth audit).
+See also: `ANTIGRAVITY_MASTER_PLAN.md` (truth audit, licence gates & database milestones).
 
 ---
 
-## 1. Browser Chrome & Above-the-Search-Bar SVG Mode Architecture
+## 1. Visual UX: Custom Sanskrit SVG Mode Bar Above the Search Bar
 
-1. **Firefox / Arc-Caliber Browser Frame:** Compact tab strip (Horizontal or Vertical Rail), clean unified address/search bar with Shield & Language (`Bhāṣā`) indicators, zero popups, zero promotional tiles, Obsidian Dusk (Dark) + Alabaster Daylight (Light) themes.
-2. **Custom Sanskrit SVG Mode Bar Directly Above the Search Bar:**
-   - **Dhyāna (`ध्यान` · Focus)** — Lotus SVG. Default calm mode: clean web & search only, zero feeds/tickers.
-   - **Artha (`अर्थ` · All Business)** — Compass SVG. Local shops, B2B suppliers, practitioners, map, registry facts, markets.
-   - **Gurukul (`गुरुकुल` · Study)** — Open Book & Flame SVG. 250M+ open papers, free textbooks, Kosha offline notes.
-   - **Kārya (`कार्य` · Jobs & Patra CV)** — Bow & Scroll SVG. Scam-free jobs + JSON/Typst ATS resume studio.
-   - **Showcase (`प्रतिष्ठा` · Profiles & Enroll)** — Meridian Crest SVG. Verified portfolios for pros, contractors, students & companies.
-   - **Kavacha (`कवच` · Shield)** — Vajra Shield SVG. Family-safe network blocking, PIN lock, per-site rules.
+- **Zero 10-Dropdown Paralysis:** Users never configure 10 filters before getting answers.
+- **Custom SVG Mode Pills Directly Above the Search Bar:**
+  - **Dhyāna (`ध्यान`)** — Lotus SVG: calm search-only focus mode (default).
+  - **Artha (`अर्थ`)** — Compass SVG: global/local businesses, B2B suppliers, practitioners, maps, markets.
+  - **Gurukul (`गुरुकुल`)** — Open Book & Flame SVG: 250M+ open papers, free textbooks, Kosha offline notes.
+  - **Kārya (`कार्य`)** — Bow & Scroll SVG: scam-free jobs + Patra JSON/Typst ATS resume studio.
+  - **Showcase (`प्रतिष्ठा`)** — Meridian Crest SVG: verified proof-of-work profiles & 3-minute self-enrollment.
+  - **Kavacha (`कवच`)** — Vajra Shield SVG: family-safe network blocker & PIN lock.
+  - **Buddhi AI (`बुद्धि`)** — Constellation/Mic SVG: grounded local AI + voice conversation.
 
 ---
 
 ## 2. Automatic Zero-Dropdown Intelligence Engine (`GET /api/v1/omni`)
 
-Instead of forcing users to fill 10 dropdowns before searching:
-- **Automatic Query & Intent Parsing:** Extracts location (`Pune`, `Koramangala`, `Dubai`), category/alias (`cnc job work`, `kirana`, `dentist`, `vakil`), domain (`company.com` -> auto X-Ray), study intent (`textbook`, `arxiv`, `paper`), and hiring intent automatically.
-- **Parallel Multi-Pillar Fanout:** Returns Business/Practitioner Cards + Map Pins + Verified Showcase Profiles + Matching Kārya Jobs + Gurukul Open Resources + X-Ray Domain Facts in one fast response.
-- **Quiet Optional Refinements:** Advanced filters sit collapsed inside a subtle `Refine` drawer so first-time users feel completely free.
+One search query automatically parses:
+1. Country / City / Suburb / Landmark (worldwide ISO 3166-1 + Hinglish/Arabic aliases)
+2. Canonical or freeform Category
+3. Entity Type (`Business` vs `Practitioner` vs `Branch`)
+4. Website Domain -> triggers **X-Ray Intelligence Dossier** automatically
+5. Study / Job / Market signals -> fans out across Artha, Gurukul, Karma, and Showcase in parallel (`<150ms`), keeping advanced filters tucked inside a quiet `Refine` drawer.
 
 ---
 
-## 3. Clear Differentiation & Effortless Guided Paths
+## 3. *Buddhi* & *Vāk*: Small Permissive Open-Source Local LLM + Voice + Ethical Scraping Brain
 
-1. **Entity & Evidence Transparency:**
-   - Every result clearly distinguishes `Business` vs `Practitioner (Freelancer)` vs `Branch`.
-   - 5-step **Satya-Mudrā** ladder (`Indexed` -> `Self-listed` -> `Contact-verified` -> `Document-checked` -> `Registry-matched`) with source + check date, plus `Direct Verified` vs `Proxy` phone tags.
-2. **Student Path (`Gurukul -> Kosha -> Patra -> Kārya`):**
-   - Free textbooks/papers -> Local Markdown notes -> Auto-synced ATS resume PDF -> Direct apply to scam-checked jobs + automatic skill-gap study links.
-3. **Professional / Contractor Enrollment (`Showcase`):**
-   - Pick `@handle` -> Add service area (never home address), links & skills -> Upload EXIF-stripped work proof -> Instantly discoverable in Omni-Search & X-Ray.
-4. **Business Claim & Verification (`Artha`):**
-   - 3-minute self-serve Add/Claim -> OTP/Domain/Registry check (never PAN/Aadhaar/SSN/bank details) -> Verified facts outrank stale seed rows.
-5. **Bhāṣā Global Language & RTL Support:**
-   - 1-click language switcher (`EN`, `HI`, `TA`, `TE`, `KN`, `MR`, `BN`, `AR` RTL, `ES`, `FR`, `DE`, `JA` + 100+ `i18next` locales) + Hinglish/Arabic alias matching.
+- **Runtime & Models (Strict Zero-GPL/AGPL Client Rule):**
+  - Inference: **`llama.cpp` (`MIT`)** (plus optional WebGPU client offload via `Transformers.js` `Apache-2.0`).
+  - Small Quantized LLM (`1.2–2.5 GB` RAM): **Qwen 2.5 / Qwen 3 (1.5B–3B, `Apache-2.0`)** or **Phi-4 Mini (`MIT`)**.
+  - Voice Input (*Vāk* STT): **`whisper.cpp` / `faster-whisper` (`MIT`)** — 99+ languages locally.
+  - Voice Output (*Vāk* TTS): **`Kokoro-82M` (`Apache-2.0`)** or **`Piper` (`MIT`)** — natural multilingual speech.
+- **Tool-Grounded Backend Reading (Zero Hallucination):**
+  - Calls our live `/search`, `/xray`, `/gurukul/search`, `/jobs`, `/showcase`, `/news`, and `/markets` APIs and renders **rich interactive visual cards** alongside clear spoken/written explanations.
+- **QLoRA Training on Business Data & Ethical Scraping Knowledge:**
+  - Trained on global business address/category normalization across 195+ countries, E.164 phone parsing, registry format recognition (`GSTIN`, `Companies House`, `ABN`, `EIN`, `GLEIF`, `UAE Trade Licence`), and `robots.txt`-compliant factual attribute extraction (`JSON-LD` / `Schema.org` / DOM metadata — never copyrighted articles or reviews).
+  - Fine-tuned adapter weights and scraping logic stay private inside `services/ai-worker`.
 
 ---
 
-## 4. Implementation Sprints
+## 4. All Countries, *Bhāṣā* Languages & Effortless Paths
 
-1. **Sprint 1 (Immediate UI/UX Revamp):** Custom SVG Mode Bar above Search Bar, `GET /api/v1/omni` automatic query/intent parser + unified results, quiet collapsible filters, Student/Pro/Business 1-click guided paths, and `Bhāṣā` multi-language + RTL switcher.
-2. **Sprint 2 (Student & Focus Suite):** Patra ATS Resume Studio, Sattva Clean Reader + Kosha Markdown Vault, Ekāgratā PIN Focus Timer, live delayed Markets + scheduled RSS daemon.
-3. **Sprint 3 (Global Data & Native Shell):** Overture/OSM importer + Splink dedupe, live registry adapters (`Companies House`, `ABN`, `GLEIF`), Tauri v2 (`apps/shell`) native multi-tab browser + Rust Kavacha DNS sinkhole (with Electron MIT fallback seam).
+- **Worldwide by Default:** All 195+ ISO 3166-1 countries + **`Bhāṣā`** `i18next` language switcher (`EN`, `HI`, `TA`, `TE`, `KN`, `MR`, `BN`, `AR` with automatic `dir="rtl"`, `ES`, `FR`, `DE`, `JA`, expanding to 100+ languages).
+- **Clear Human Paths:**
+  - **Students:** `Gurukul` (free books/papers) -> `Kosha` (offline Markdown notes) -> `Patra` (Typst ATS PDF resume) -> `Kārya` (scam-free jobs + skill-gap links).
+  - **Professionals & Contractors:** 3-minute `@handle` Showcase enrollment -> service area (no home address) + EXIF-stripped proof uploads -> 0% commission direct inquiries.
+  - **Businesses & Companies:** 3-minute Add/Claim -> transparent 5-step **Satya-Mudrā** ladder (`Indexed` -> `Self-listed` -> `Contact verified` -> `Document checked` -> `Registry matched`) -> never collects PAN/Aadhaar/SSN/bank details.
+
+---
+
+## 5. Sequenced Execution Sprints
+
+1. **Sprint 1 (Immediate UI/UX & Automatic Omni-Search):** Custom SVG Mode Bar directly above the Search Bar + `GET /api/v1/omni` automatic parser & unified visual cards + 1-click Guided Paths + `Bhāṣā` multilingual/RTL switcher.
+2. **Sprint 2 (*Buddhi* Local LLM + *Vāk* Voice + Student/Focus Suite):** `services/ai-worker` (`llama.cpp` + Qwen/Phi + tool calling + ethical scraper extractor + QLoRA training pipeline), `whisper.cpp` + `Kokoro`/`Piper` voice UI, **Patra** ATS Resume Studio, **Sattva Reader + Kosha** notes, and **Ekāgratā** Focus Timer.
+3. **Sprint 3 (Global Data Scale & Native Multi-Tab Shell):** Overture/OSM worldwide importer + Splink dedupe + live registry adapters (`Companies House`, `ABN`, `GLEIF`), real delayed Markets worker + scheduled RSS daemon, and **Tauri v2 (`apps/shell`)** multi-tab browser + Rust **Kavacha** DNS sinkhole (with Electron MIT fallback seam).
