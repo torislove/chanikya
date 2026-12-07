@@ -32,6 +32,7 @@ from . import (
     routes_jobs,
     routes_moderation,
     routes_omni,
+    routes_pods_bounties,
     routes_rtc,
     routes_sabha_social,
     routes_search,
@@ -176,6 +177,7 @@ def create_app(**overrides: Any) -> FastAPI:
     app.include_router(routes_submit.router)
     app.include_router(routes_dashboard.router)
     app.include_router(routes_showcase.router)
+    app.include_router(routes_pods_bounties.router)
     app.include_router(routes_blocking.router)
     app.include_router(routes_moderation.router)
     app.include_router(routes_catalog.router)

@@ -100,6 +100,7 @@ async def list_showcase(
     q: str | None = Query(default=None, max_length=120),
     profile_type: str | None = Query(default=None, pattern="^(business|professional|student_researcher)$"),
     category_tag: str | None = Query(default=None, max_length=40),
+    help_signal: str | None = Query(default=None, pattern="^(none|need_backup|can_help|available_sprint)$"),
     country: str | None = Query(default=None, min_length=2, max_length=2),
     limit: int = Query(default=24, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
@@ -113,27 +114,32 @@ async def list_showcase(
         AND ($1::text IS NULL OR display_name ILIKE '%' || $1 || '%'
              OR COALESCE(headline, '') ILIKE '%' || $1 || '%'
              OR COALESCE(pitch_summary, '') ILIKE '%' || $1 || '%'
+             OR COALESCE(help_topic, '') ILIKE '%' || $1 || '%'
              OR COALESCE(city, '') ILIKE '%' || $1 || '%'
              OR array_to_string(skills, ' ') ILIKE '%' || $1 || '%')
         AND ($2::text IS NULL OR profile_type::text = $2)
         AND ($3::text IS NULL OR country = $3)
         AND ($4::text IS NULL OR category_tag = $4)
+        AND ($5::text IS NULL OR help_signal = $5)
     """
-    total = await pool.fetchval(f"SELECT count(*) FROM showcase_profiles WHERE {where}", q, profile_type, country_code, category_tag)
+    total = await pool.fetchval(f"SELECT count(*) FROM showcase_profiles WHERE {where}", q, profile_type, country_code, category_tag, help_signal)
     rows = await pool.fetch(
         f"""
         SELECT handle, profile_type::text, display_name, headline, country, city,
                verification_level::text, skills, availability, whatsapp_enabled, placement,
-               category_tag, live_url, pitch_summary, upvotes
+               category_tag, live_url, pitch_summary, upvotes,
+               COALESCE(help_signal, 'none') AS help_signal, help_topic
         FROM showcase_profiles
         WHERE {where}
-        ORDER BY upvotes DESC, (verification_level <> 'self_listed') DESC, created_at DESC
-        LIMIT $5 OFFSET $6
+        ORDER BY upvotes DESC, (verification_level <> 'self_listed') DESC,
+                 md5(handle || ':' || floor(extract(epoch from now()) / 3600)::text) ASC
+        LIMIT $6 OFFSET $7
         """,
         q,
         profile_type,
         country_code,
         category_tag,
+        help_signal,
         limit,
         offset,
     )
@@ -203,12 +209,35 @@ async def create_profile(payload: ProfileIn, request: Request) -> dict[str, Any]
     except asyncpg.UniqueViolationError:
         raise HTTPException(status_code=409, detail="that handle is already taken") from None
 
+    # Auto-assign to a matching Sabha Peer Pod (< max_members) so no builder starts alone
+    pod_row = await request.app.state.pool.fetchrow(
+        """
+        SELECT sp.id, sp.slug, sp.name
+        FROM sabha_pods sp
+        WHERE (SELECT count(*) FROM sabha_pod_members m WHERE m.pod_id = sp.id) < sp.max_members
+        ORDER BY (
+            EXISTS (
+                SELECT 1 FROM unnest($1::text[]) sk WHERE sp.craft_focus ILIKE '%' || sk || '%'
+            )
+        ) DESC, sp.created_at ASC
+        LIMIT 1
+        """,
+        [s.strip() for s in payload.skills if s.strip()][:5],
+    )
+    if pod_row is not None:
+        await request.app.state.pool.execute(
+            "INSERT INTO sabha_pod_members (pod_id, handle, role) VALUES ($1, $2, 'peer') ON CONFLICT DO NOTHING",
+            pod_row["id"],
+            handle,
+        )
+
     return {
         "id": str(row["id"]),
         "handle": row["handle"],
         "verification_level": row["verification_level"],
         "placement": "organic",
-        "detail": "Published with self-listed status. Add proof to raise the badge.",
+        "pod": {"slug": pod_row["slug"], "name": pod_row["name"]} if pod_row else None,
+        "detail": "Published with self-listed status and matched to a Sabha Peer Pod.",
     }
 
 
@@ -263,6 +292,21 @@ async def get_profile(handle: str, request: Request) -> dict[str, Any]:
         "live_url": dict(row).get("live_url"),
         "pitch_summary": dict(row).get("pitch_summary"),
         "upvotes": int(dict(row).get("upvotes") or 0),
+        "help_signal": dict(row).get("help_signal") or "none",
+        "help_topic": dict(row).get("help_topic"),
+        "pods": [
+            dict(p)
+            for p in await pool.fetch(
+                """
+                SELECT sp.slug, sp.name, sp.craft_focus, sp.timezone_band,
+                       (SELECT count(*) FROM sabha_pod_members m2 WHERE m2.pod_id = sp.id) AS member_count
+                FROM sabha_pod_members m
+                JOIN sabha_pods sp ON sp.id = m.pod_id
+                WHERE m.handle = $1
+                """,
+                row["handle"],
+            )
+        ],
         "links": [dict(link) for link in links],
         "media": [
             {**dict(item), "url": f"/media/{item['storage_key']}", "storage_key": None}

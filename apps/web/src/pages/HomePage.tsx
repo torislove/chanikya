@@ -1,27 +1,26 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ArrowRight,
   ArrowUp,
   Briefcase,
-  Building2,
   Code2,
-  Download,
-  MapPin,
+  Globe2,
   Megaphone,
   Phone,
   Plus,
   Rocket,
   Search,
   ShieldCheck,
-  Store,
   Sparkles,
+  Store,
   Users,
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
 import { SearchModes, type WebSearchMode } from "../components/SearchModes";
+import { LiquidGlassFeatureModal, type GlassSheetId } from "../components/LiquidGlassFeatureModal";
+import { VideoCallModal } from "../components/sabha/VideoCallModal";
 import type { ShowcaseSummary, SuggestItem } from "../types";
 
 const QUICK_CATEGORIES = [
@@ -31,7 +30,7 @@ const QUICK_CATEGORIES = [
   { label: "Guntur Spices & Exports", q: "spices guntur" },
   { label: "Chartered Accountants", q: "chartered accountant" },
   { label: "Chanikya Sabha", route: "/feed" },
-  { label: "Community Groups", route: "/groups" },
+  { label: "Peer Pods & Guilds", route: "/groups" },
 ];
 
 const BROWSE_ROUTES: Partial<Record<WebSearchMode, string>> = {
@@ -48,17 +47,37 @@ const SUGGESTION_KIND: Partial<Record<WebSearchMode, SuggestItem["kind"]>> = {
   products: "product",
 };
 
+const BUYER_PILLS: Array<{ id: GlassSheetId; label: string; badge: string; icon: typeof Phone }> = [
+  { id: "buyers_contacts", label: "Map & Contacts", badge: "CSV / vCard", icon: Phone },
+  { id: "buyers_stores", label: "Stores & Quotes", badge: "0% Fee", icon: Store },
+  { id: "buyers_trust", label: "Trust & GSTIN", badge: "X-Ray", icon: ShieldCheck },
+  { id: "buyers_jobs", label: "Jobs & Bounties", badge: "Direct", icon: Briefcase },
+];
+
+const CREATOR_PILLS: Array<{ id: GlassSheetId; label: string; badge: string; icon: typeof Store }> = [
+  { id: "pro_website", label: "Free Store 60s", badge: "Build", icon: Rocket },
+  { id: "pro_sabha", label: "Chanikya Sabha", badge: "Social", icon: Megaphone },
+  { id: "pro_pods_groups", label: "Peer Pods (5-15)", badge: "No One Alone", icon: Users },
+  { id: "pro_embed", label: "1-Line Embed", badge: "Widget", icon: Code2 },
+];
+
 export function HomePage() {
-  const { t } = useTranslation();
-  const { navigate, setXrayOpen, openXrayFor, setBuddhiOpen, askBuddhi, addRecentSearch, userLocation } = useAppState();
+  const { t, i18n } = useTranslation();
+  const { navigate, openXrayFor, setBuddhiOpen, askBuddhi, addRecentSearch, userLocation } = useAppState();
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<WebSearchMode>("all");
-  const [graderInput, setGraderInput] = useState("");
   const [launches, setLaunches] = useState<ShowcaseSummary[]>([]);
+  const [activeSheet, setActiveSheet] = useState<GlassSheetId | null>(null);
+  const [activeCall, setActiveCall] = useState<{ roomId: string; title: string } | null>(null);
 
   useEffect(() => {
     api.listShowcase().then((res) => setLaunches(res.profiles.slice(0, 3))).catch(() => undefined);
   }, []);
+
+  const handleUpvote = async (handle: string) => {
+    const res = await api.upvoteShowcase(handle);
+    setLaunches((prev) => prev.map((p) => (p.handle === handle ? { ...p, upvotes: res.upvotes } : p)));
+  };
 
   const handleSearchSubmit = (text: string, scope: WebSearchMode) => {
     const q = text.trim();
@@ -81,15 +100,15 @@ export function HomePage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-12 pt-8 text-center sm:pt-14">
-      <div className="w-full space-y-7">
-        <header className="space-y-4">
+    <div className="mx-auto max-w-5xl px-4 pb-12 pt-8 text-center sm:pt-12">
+      <div className="w-full space-y-6">
+        <header className="space-y-3">
           <img
             src="/brand/chanikya-emblem.svg"
-            alt=""
-            className="mx-auto h-16 w-16 object-contain sm:h-20 sm:w-20"
+            alt="Chanikya"
+            className="animate-float-subtle mx-auto h-16 w-16 object-contain sm:h-20 sm:w-20"
           />
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <h1 className="font-heading text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
               {t("home_headline", "Your world of business.")}
             </h1>
@@ -98,7 +117,8 @@ export function HomePage() {
             </p>
           </div>
         </header>
-        <div className="space-y-4">
+
+        <div className="space-y-3.5">
           <ModeBarAboveSearch
             key={mode}
             query={query}
@@ -109,7 +129,7 @@ export function HomePage() {
           />
           <SearchModes mode={mode} onChange={setMode} />
 
-          {/* Two Clean Google-Style Action Buttons */}
+          {/* Clean Primary Action Capsules */}
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
@@ -117,7 +137,7 @@ export function HomePage() {
                 if (query.trim()) addRecentSearch(query.trim());
                 handleSearchSubmit(query, mode);
               }}
-              className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-6 py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-xs hover:opacity-90 transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-6 py-2.5 text-xs font-bold text-[var(--accent-ink)] shadow-sm hover:opacity-95 hover:scale-[1.02] transition cursor-pointer"
             >
               <Search className="h-3.5 w-3.5" />
               <span>{mode === "ai" ? "Ask Buddhi" : "Search Chanikya"}</span>
@@ -125,28 +145,29 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => navigate("/add")}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-gold)] bg-[var(--bg-panel)] px-6 py-2.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--accent-soft)] transition cursor-pointer"
+              className="liquid-glass-pill inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5 text-[var(--brand-gold)]" />
               <span>Create a free listing</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setBuddhiOpen(true)}
+              className="liquid-glass-pill inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
+            >
+              <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-[var(--brand-gold)] animate-gold-pulse" />
+              <span>Ask Buddhi AI</span>
+            </button>
           </div>
 
-          <button type="button" onClick={() => setBuddhiOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--accent-soft)]">
-            <Sparkles aria-hidden="true" className="h-4 w-4 text-[var(--brand-gold)]" />
-            Ask Buddhi AI
-            <span className="hidden text-xs font-normal text-[var(--ink-muted)] sm:inline">Research businesses and suppliers</span>
-          </button>
-
-          {/* Instant Category & Hub Pills */}
-          <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+          {/* Quick Category & Hub Pills */}
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
             {QUICK_CATEGORIES.map((cat) => (
               <button
                 key={cat.label}
                 type="button"
                 onClick={() => (cat.route ? navigate(cat.route) : handleSearchSubmit(cat.q!, "all"))}
-                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1 text-xs text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)] transition cursor-pointer"
+                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)]/85 px-3 py-1 text-xs text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)] transition cursor-pointer"
               >
                 {cat.label}
               </button>
@@ -154,229 +175,122 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Balanced 2-Column Showcase — Crisp Spacing, Zero Stretching, Direct Access to Every Tool */}
-        <div className="mx-auto grid w-full max-w-4xl items-start gap-4 pt-4 sm:grid-cols-2 text-left">
-          {/* Column 1: For Buyers, Clients & Job Seekers */}
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-gold)]">
-                  For Buyers &amp; Clients
-                </div>
-                <h2 className="font-heading text-base font-bold text-[var(--ink-primary)]">
-                  Find Verified Businesses, Stores &amp; Jobs
-                </h2>
-              </div>
-              <MapPin className="h-5 w-5 text-[var(--brand-gold)] shrink-0" />
+        {/* Small Liquid Glass Capsules — Click Any Capsule to Open Big */}
+        <section aria-label="Chanikya Liquid Glass Quick Access" className="mx-auto max-w-4xl space-y-3 pt-2">
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--gold-ink)]">
+              For Buyers &amp; Clients · Tap any Liquid Glass capsule to open
             </div>
-
-            <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => navigate("/search")}
-                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--bg-hover)] transition cursor-pointer"
-              >
-                <Phone className="h-4 w-4 text-[var(--ok)] shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">Location Search, Map &amp; Direct Contacts</div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate">Call or WhatsApp directly · Export CSV &amp; vCard</div>
-                </div>
-                <Download className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate("/sites")}
-                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--bg-hover)] transition cursor-pointer"
-              >
-                <Store className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">Online Storefronts &amp; B2B Quotes</div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate">Browse catalogs &amp; order directly with zero middlemen</div>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setXrayOpen(true)}
-                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--bg-hover)] transition cursor-pointer"
-              >
-                <ShieldCheck className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">Website Check &amp; Registry Facts</div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate">Verify GSTIN, GLEIF, Companies House &amp; domain ownership</div>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate("/jobs")}
-                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--bg-hover)] transition cursor-pointer"
-              >
-                <Briefcase className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">Fee-Free Business Jobs</div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate">Direct hiring across local trades, pro roles &amp; apprenticeships</div>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
-              </button>
-            </div>
-          </section>
-
-          {/* Column 2: For Every Business & Professional on Earth */}
-          <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-5 space-y-3">
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-gold)]">
-                  For Every Business &amp; Professional
-                </div>
-                <h2 className="font-heading text-base font-bold text-[var(--ink-primary)]">
-                  Promote, Sell &amp; Connect Free
-                </h2>
-              </div>
-              <Building2 className="h-5 w-5 text-[var(--brand-gold)] shrink-0" />
-            </div>
-
-            <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => navigate("/add")}
-                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--bg-hover)] transition cursor-pointer"
-              >
-                <Store className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">Free Website &amp; Online Storefront</div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate">Instant catalog, Genuine Pledge badge &amp; WhatsApp orders</div>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate("/feed")}
-                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--bg-hover)] transition cursor-pointer"
-              >
-                <Megaphone className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">Chanikya Sabha (Verified Business Social)</div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate">Post company news, wholesale offers &amp; local promotions</div>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate("/groups")}
-                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--bg-hover)] transition cursor-pointer"
-              >
-                <Users className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">City &amp; Industry Community Groups</div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate">Join trade guilds, post RFQs &amp; earn trusted referrals</div>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate("/sites")}
-                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-[var(--bg-hover)] transition cursor-pointer"
-              >
-                <Code2 className="h-4 w-4 text-[var(--ok)] shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">Embed Directly on Your External Website</div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate">1-line widget linking your Store, Feed &amp; Verified badge</div>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
-              </button>
-            </div>
-          </section>
-        </div>
-
-        <div className="grid gap-4 text-start md:grid-cols-2">
-          {/* Free Customer Acquisition Hook: Business Health & Domain Grader */}
-          <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--gold-ink)]">Free Customer Acquisition Tool</div>
-                <h2 className="font-heading text-base font-bold text-[var(--ink-primary)]">Instant Business Trust &amp; Store Grader</h2>
-              </div>
-              <ShieldCheck className="h-5 w-5 text-[var(--brand-gold)] shrink-0" />
-            </div>
-            <p className="text-xs text-[var(--ink-secondary)]">
-              Enter your existing website (`example.com`) to inspect SSL &amp; Registry trust, or enter your business name to launch your free store in 60 seconds.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <input
-                value={graderInput}
-                onChange={(e) => setGraderInput(e.target.value)}
-                placeholder="Enter shop name or domain (e.g. myshop.com)"
-                className="flex-1 min-w-[180px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 py-2 text-xs"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  const val = graderInput.trim();
-                  if (val.includes(".") && !val.includes(" ")) {
-                    openXrayFor(val);
-                  } else {
-                    navigate(`/add${val ? `?name=${encodeURIComponent(val)}` : ""}`);
-                  }
-                }}
-                className="rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] cursor-pointer shrink-0"
-              >
-                {graderInput.includes(".") && !graderInput.includes(" ") ? "Inspect Domain →" : "Launch Free Store →"}
-              </button>
-            </div>
-          </section>
-
-          {/* Trending Indie Apps, Startups & Pro Showcases */}
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--gold-ink)]">Chanikya Launchpad</div>
-                <h2 className="font-heading text-base font-bold text-[var(--ink-primary)]">Trending Indie Apps &amp; Startups</h2>
-              </div>
-              <button type="button" onClick={() => navigate("/showcase")} className="inline-flex items-center gap-1 text-xs font-bold text-[var(--gold-ink)] hover:underline cursor-pointer">
-                <Rocket className="h-3.5 w-3.5" /> Pitch Yours Free
-              </button>
-            </div>
-            {launches.length > 0 ? (
-              <div className="space-y-1.5">
-                {launches.map((l) => (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {BUYER_PILLS.map((pill) => {
+                const Icon = pill.icon;
+                return (
                   <button
-                    key={l.handle}
+                    key={pill.id}
                     type="button"
-                    onClick={() => navigate(`/u/${l.handle}`)}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-start hover:border-[var(--border-gold)] cursor-pointer"
+                    onClick={() => setActiveSheet(pill.id)}
+                    className="liquid-glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
                   >
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[var(--ink-primary)] truncate">{l.display_name}</div>
-                      <div className="text-[11px] text-[var(--ink-muted)] truncate">{l.headline}</div>
-                    </div>
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-mono-tabular text-[11px] font-bold text-[var(--gold-ink)] shrink-0">
-                      <ArrowUp className="h-3 w-3" /> {l.upvotes ?? 0}
+                    <Icon className="h-3.5 w-3.5 text-[var(--brand-gold)] shrink-0" />
+                    <span>{pill.label}</span>
+                    <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--gold-ink)]">
+                      {pill.badge}
                     </span>
                   </button>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-[var(--ink-muted)]">Showcase SaaS apps, AI tools &amp; creative studios free on Chanikya Launchpad.</p>
-            )}
-          </section>
-        </div>
-
-        <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--accent-soft)] p-4 text-center">
-          <div className="text-xs font-bold text-[var(--gold-ink)]">
-            {t("benefits_zero_fee", "0% Commissions · Direct Buyer Contact · Free Websites, Circles & HD Video Calls")}
+                );
+              })}
+            </div>
           </div>
-          <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
-            6 Multi-Container Storefronts · 10 Regional &amp; Global Languages · 5 Brand Font Studios · Side-by-Side Product Comparison &amp; Multi-Item RFQ Cart
-          </p>
+
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--gold-ink)]">
+              For Businesses, Builders &amp; Pros · 0% Commissions
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {CREATOR_PILLS.map((pill) => {
+                const Icon = pill.icon;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setActiveSheet(pill.id)}
+                    className="liquid-glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
+                  >
+                    <Icon className="h-3.5 w-3.5 text-[var(--brand-gold)] shrink-0" />
+                    <span>{pill.label}</span>
+                    <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--gold-ink)]">
+                      {pill.badge}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Compact Liquid Glass Tool Dock: Trust Grader + Launchpad + Studio/Language Explorer */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => setActiveSheet("tool_grader")}
+              className="liquid-glass-pill inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-[var(--ink-primary)] cursor-pointer"
+            >
+              <ShieldCheck className="h-4 w-4 text-[var(--brand-gold)] animate-gold-pulse" />
+              <span>Instant Trust &amp; Store Grader</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSheet("tool_launchpad")}
+              className="liquid-glass-pill inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-[var(--ink-primary)] cursor-pointer"
+            >
+              <Rocket className="h-4 w-4 text-[var(--brand-gold)]" />
+              <span>Indie Launchpad</span>
+              {launches[0] && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--accent)] px-2 py-0.5 font-mono-tabular text-[10px] font-bold text-[var(--accent-ink)]">
+                  <ArrowUp className="h-2.5 w-2.5" /> {launches.length} Live
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSheet("tool_capabilities")}
+              className="liquid-glass-pill inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-[var(--ink-primary)] cursor-pointer"
+            >
+              <Globe2 className="h-4 w-4 text-[var(--brand-gold)]" />
+              <span>6 Containers · 10 Languages · 5 Fonts</span>
+            </button>
+          </div>
         </section>
       </div>
+
+      <LiquidGlassFeatureModal
+        sheetId={activeSheet}
+        onClose={() => setActiveSheet(null)}
+        navigate={navigate}
+        openXrayFor={openXrayFor}
+        launches={launches}
+        onUpvote={handleUpvote}
+        onStartVideo={(targetName, roomSlug) => {
+          api.createRtcRoom({
+            title: `${targetName} · Live Pitch Call`,
+            host_name: "Chanikya Visitor",
+            profile_slug: roomSlug,
+            call_mode: "video",
+          }).then((room) => setActiveCall({ roomId: room.room_id, title: room.title })).catch(() => undefined);
+        }}
+        activeLanguage={i18n.language}
+        onChangeLanguage={(code) => void i18n.changeLanguage(code)}
+      />
+
+      {activeCall && (
+        <VideoCallModal
+          roomId={activeCall.roomId}
+          title={activeCall.title}
+          displayName="Chanikya Visitor"
+          onClose={() => setActiveCall(null)}
+        />
+      )}
     </div>
   );
 }

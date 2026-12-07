@@ -29,6 +29,9 @@ import type {
   StoreInquiry,
   SuggestResponse,
   XRayResult,
+  HelpSignal,
+  OpenBounty,
+  SabhaPod,
 } from "../types";
 
 export class ApiError extends Error {
@@ -457,14 +460,51 @@ export const api = {
     post<{ state: string; detail: string }>(`/api/v1/groups/${encodeURIComponent(slug)}/join`, { profile_slug }),
   createGroupThread: (slug: string, payload: Record<string, unknown>) =>
     post<{ thread: GroupThread; detail: string }>(`/api/v1/groups/${encodeURIComponent(slug)}/threads`, payload),
-  // Verified Showcase Profiles
-  listShowcase: (params?: { q?: string; profile_type?: string; category_tag?: string; country?: string }) =>
-    request<{ total: number; count: number; profiles: ShowcaseSummary[] }>("/showcase", { params }),
+  // Verified Showcase Profiles, Sabha Pods, Live Help Signal & Open Bounties
+  listShowcase: (params?: {
+    q?: string;
+    profile_type?: string;
+    category_tag?: string;
+    help_signal?: string;
+    country?: string;
+  }) => request<{ total: number; count: number; profiles: ShowcaseSummary[] }>("/showcase", { params }),
   getShowcase: (handle: string) => request<ShowcaseProfile>(`/showcase/${encodeURIComponent(handle)}`),
   createShowcase: (payload: Record<string, unknown>) =>
-    post<{ id: string; handle: string; verification_level: string; detail: string }>("/showcase", payload),
+    post<{ id: string; handle: string; verification_level: string; detail: string; pod?: { slug: string; name: string } | null }>(
+      "/showcase",
+      payload,
+    ),
   upvoteShowcase: (handle: string) =>
     post<{ handle: string; upvotes: number }>(`/showcase/${encodeURIComponent(handle)}/upvote`, {}),
+  updateHelpSignal: async (handle: string, help_signal: HelpSignal, help_topic?: string) => {
+    const res = await fetch(`/showcase/${encodeURIComponent(handle)}/signal`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ help_signal, help_topic }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Signal update failed (${res.status})`, res.status);
+    return data as { handle: string; help_signal: HelpSignal; help_topic?: string | null };
+  },
+  listPods: (handle?: string) =>
+    request<{ pods: SabhaPod[] }>("/api/v1/pods", { params: handle ? { handle } : undefined }),
+  joinPod: (slug: string, handle: string) =>
+    post<{ slug: string; name: string; handle: string; state: string }>(
+      `/api/v1/pods/${encodeURIComponent(slug)}/join`,
+      { handle },
+    ),
+  listBounties: (params?: { skill?: string; country?: string }) =>
+    request<{ bounties: OpenBounty[] }>("/api/v1/bounties", { params }),
+  createBounty: (payload: Record<string, unknown>) =>
+    post<{ id: string; title: string; placement: string; status: string; created_at: string }>(
+      "/api/v1/bounties",
+      payload,
+    ),
+  applyBounty: (bountyId: string, payload: { applicant_handle: string; pitch: string }) =>
+    post<{ id: string; state: string; detail: string }>(
+      `/api/v1/bounties/${encodeURIComponent(bountyId)}/apply`,
+      payload,
+    ),
   addShowcaseLink: (handle: string, payload: { kind: string; url: string; label?: string }) =>
     post<{ state: string; url: string }>(`/showcase/${encodeURIComponent(handle)}/links`, payload),
   claimDomain: (handle: string, payload: { domain: string; method: "dns_txt" | "file" }) =>

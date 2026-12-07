@@ -49,8 +49,44 @@ class FakeSocialV5Pool:
         self.rtc_rooms: dict[str, dict[str, Any]] = {}
         self.cat_subs: set[tuple[str, str, str]] = set()
         self.showcases: dict[str, dict[str, Any]] = {
-            "indie-demo": {"id": str(uuid.uuid4()), "handle": "indie-demo", "upvotes": 5}
+            "indie-demo": {
+                "id": str(uuid.uuid4()),
+                "handle": "indie-demo",
+                "display_name": "Indie Demo Studio",
+                "skills": ["React", "GST Billing"],
+                "verification_level": "contact_verified",
+                "upvotes": 5,
+                "help_signal": "none",
+                "help_topic": None,
+            }
         }
+        self.pods: list[dict[str, Any]] = [
+            {
+                "id": "00000000-0000-4000-9000-000000000101",
+                "slug": "indie-saas-builders",
+                "name": "Indie SaaS Pod",
+                "craft_focus": "React · GST Billing",
+                "timezone_band": "IST",
+                "max_members": 12,
+                "member_count": 1,
+                "joined": True,
+            }
+        ]
+        self.pod_members: dict[str, list[dict[str, Any]]] = {
+            "00000000-0000-4000-9000-000000000101": [
+                {
+                    "handle": "indie-demo",
+                    "role": "peer",
+                    "display_name": "Indie Demo Studio",
+                    "help_signal": "none",
+                    "help_topic": None,
+                    "city": "Guntur",
+                    "country": "IN",
+                }
+            ]
+        }
+        self.bounties: list[dict[str, Any]] = []
+        self.bounty_apps: dict[str, list[dict[str, Any]]] = {}
         self.inquiries: dict[str, dict[str, Any]] = {
             "99999999-9999-9999-9999-999999999999": {
                 "id": "99999999-9999-9999-9999-999999999999",
@@ -70,6 +106,26 @@ class FakeSocialV5Pool:
             return self.circle_members.get(cid, [])
         if "FROM business_stories s" in sql:
             return self.stories
+        if "FROM sabha_pods sp" in sql:
+            return self.pods
+        if "FROM sabha_pod_members m" in sql:
+            return self.pod_members.get(str(args[0]), [])
+        if "FROM open_bounties ob" in sql:
+            return [
+                {**b, "application_count": len(self.bounty_apps.get(b["id"], []))}
+                for b in self.bounties
+            ]
+        if "FROM showcase_profiles" in sql and "skills &&" in sql:
+            return [
+                {
+                    "handle": sc["handle"],
+                    "display_name": sc["display_name"],
+                    "verification_level": sc["verification_level"],
+                    "help_signal": sc["help_signal"],
+                }
+                for sc in self.showcases.values()
+                if set(sc.get("skills", [])) & set(args[0] or [])
+            ]
         return []
 
     async def fetchrow(self, sql: str, *args: Any) -> dict[str, Any] | None:
@@ -189,7 +245,47 @@ class FakeSocialV5Pool:
                 inq["status"] = args[2]
                 return inq
             return None
+        if "UPDATE showcase_profiles" in sql and "help_signal =" in sql:
+            sc = self.showcases.get(str(args[0]))
+            if not sc:
+                return None
+            sc["help_signal"] = args[1]
+            sc["help_topic"] = None if args[1] == "none" else args[2]
+            return {"handle": sc["handle"], "help_signal": sc["help_signal"], "help_topic": sc["help_topic"]}
+        if "FROM sabha_pods WHERE slug =" in sql:
+            return next((p for p in self.pods if p["slug"] == args[0]), None)
+        if "INSERT INTO open_bounties" in sql:
+            bid = str(uuid.uuid4())
+            b = {
+                "id": bid,
+                "title": args[0],
+                "org_name": args[1],
+                "country": args[2],
+                "city": args[3],
+                "bounty_type": args[4],
+                "required_skills": args[5],
+                "budget_band": args[6],
+                "summary": args[7],
+                "contact_handle": args[8],
+                "status": "open",
+                "placement": "organic",
+                "created_at": now,
+            }
+            self.bounties.insert(0, b)
+            return b
+        if "SELECT id FROM open_bounties WHERE id =" in sql:
+            return next((b for b in self.bounties if b["id"] == str(args[0])), None)
         return None
+
+    async def fetchval(self, sql: str, *args: Any) -> Any:
+        if "SELECT count(*) FROM sabha_pod_members" in sql:
+            return len(self.pod_members.get(str(args[0]), []))
+        if "INSERT INTO bounty_applications" in sql:
+            bid = str(args[0])
+            aid = str(uuid.uuid4())
+            self.bounty_apps.setdefault(bid, []).append({"id": aid, "applicant_handle": args[1], "pitch": args[2]})
+            return aid
+        return 0
 
     async def execute(self, sql: str, *args: Any) -> str:
         if "UPDATE chanikya_accounts SET interests" in sql:
@@ -198,6 +294,19 @@ class FakeSocialV5Pool:
                 self.accounts[aid]["interests"] = json.loads(interests_json)
         elif "INSERT INTO sabha_category_subscriptions" in sql:
             self.cat_subs.add((args[0], args[1], args[2]))
+        elif "INSERT INTO sabha_pod_members" in sql:
+            pid = str(args[0])
+            members = self.pod_members.setdefault(pid, [])
+            if not any(m["handle"] == args[1] for m in members):
+                members.append({
+                    "handle": args[1],
+                    "role": "peer",
+                    "display_name": args[1],
+                    "help_signal": "none",
+                    "help_topic": None,
+                    "city": None,
+                    "country": None,
+                })
         elif "INSERT INTO circle_members" in sql:
             cid, pid, note = str(args[0]), args[1], args[2]
             site = next(s for s in self.sites.values() if s["id"] == pid)
@@ -428,3 +537,59 @@ def test_indie_showcase_upvote_and_inquiry_crm() -> None:
     upd = c.patch(f"/api/v1/sites/guntur-cnc-works/inquiries/{inq_id}", json={"status": "won"})
     assert upd.status_code == 200
     assert upd.json()["status"] == "won"
+
+
+def test_pods_live_signal_and_open_bounties() -> None:
+    c, _ = _client()
+
+    # Live Peer Signal toggle (with refusal screening)
+    bad_sig = c.patch(
+        "/showcase/indie-demo/signal",
+        json={"help_signal": "need_backup", "help_topic": "Send Aadhaar 1234 5678 9012"},
+    )
+    assert bad_sig.status_code == 422
+
+    ok_sig = c.patch(
+        "/showcase/indie-demo/signal",
+        json={"help_signal": "need_backup", "help_topic": "Debugging NGINX WebSocket upgrade"},
+    )
+    assert ok_sig.status_code == 200
+    assert ok_sig.json()["help_signal"] == "need_backup"
+
+    # Pods list & join
+    pods_res = c.get("/api/v1/pods", params={"handle": "indie-demo"})
+    assert pods_res.status_code == 200
+    assert pods_res.json()["pods"][0]["slug"] == "indie-saas-builders"
+
+    joined = c.post("/api/v1/pods/indie-saas-builders/join", json={"handle": "new-builder"})
+    assert joined.status_code == 201
+    assert joined.json()["state"] == "joined"
+
+    # Open Bounties (strictly organic, skill-matched)
+    created = c.post(
+        "/api/v1/bounties",
+        json={
+            "title": "48-Hour Storefront UI Audit",
+            "org_name": "Kaveri Millers",
+            "country": "IN",
+            "bounty_type": "sprint",
+            "required_skills": ["React", "Design Systems"],
+            "budget_band": "INR 20,000 fixed",
+            "summary": "Review mobile catalog Drawer UX and speed up compare table.",
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["placement"] == "organic"
+    bounty_id = created.json()["id"]
+
+    listed = c.get("/api/v1/bounties")
+    assert listed.status_code == 200
+    first = listed.json()["bounties"][0]
+    assert any(pro["handle"] == "indie-demo" for pro in first["matched_pros"])
+
+    applied = c.post(
+        f"/api/v1/bounties/{bounty_id}/apply",
+        json={"applicant_handle": "indie-demo", "pitch": "Built 4 B2B catalog UIs cleanly in React."},
+    )
+    assert applied.status_code == 201
+    assert applied.json()["state"] == "received"

@@ -112,6 +112,63 @@ export interface XRayResult {
     availability: string;
     domain: string;
   } | null;
+  affiliated_profiles?: Array<{
+    handle: string;
+    display_name: string;
+    headline?: string | null;
+    profile_type: string;
+    verification_level: string;
+    help_signal?: HelpSignal;
+    help_topic?: string | null;
+    city?: string | null;
+    country?: string;
+  }>;
+  nearby_suppliers?: BusinessCard[];
+}
+
+export type HelpSignal = "none" | "need_backup" | "can_help" | "available_sprint";
+
+export interface SabhaPod {
+  id: string;
+  slug: string;
+  name: string;
+  craft_focus: string;
+  timezone_band: string;
+  max_members: number;
+  member_count: number;
+  joined: boolean;
+  peers: Array<{
+    handle: string;
+    role: string;
+    display_name: string;
+    help_signal: HelpSignal;
+    help_topic?: string | null;
+    city?: string | null;
+    country?: string | null;
+  }>;
+}
+
+export interface OpenBounty {
+  id: string;
+  title: string;
+  org_name: string;
+  country: string;
+  city?: string | null;
+  bounty_type: "sprint" | "vendor_rfp" | "audit" | "prototype";
+  required_skills: string[];
+  budget_band?: string | null;
+  summary: string;
+  contact_handle?: string | null;
+  status: string;
+  placement: string;
+  application_count?: number;
+  matched_pros?: Array<{
+    handle: string;
+    display_name: string;
+    verification_level: string;
+    help_signal: HelpSignal;
+  }>;
+  created_at?: string | null;
 }
 
 export interface PillarItem {
@@ -178,6 +235,8 @@ export interface ShowcaseSummary {
   live_url?: string | null;
   pitch_summary?: string | null;
   upvotes?: number;
+  help_signal?: HelpSignal;
+  help_topic?: string | null;
 }
 
 export interface ShowcaseProfile {
@@ -201,6 +260,9 @@ export interface ShowcaseProfile {
   live_url?: string | null;
   pitch_summary?: string | null;
   upvotes?: number;
+  help_signal?: HelpSignal;
+  help_topic?: string | null;
+  pods?: Array<{ slug: string; name: string; craft_focus: string; timezone_band: string; member_count: number }>;
   links: Array<{ kind: string; url: string; label?: string | null }>;
   media: Array<{ kind: string; url: string; width?: number; height?: number; bytes: number }>;
   pending_media: number;

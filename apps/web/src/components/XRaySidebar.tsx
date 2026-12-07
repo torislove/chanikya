@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Building2, ExternalLink, Globe, Phone, ShieldCheck, X } from "lucide-react";
+import { Building2, ExternalLink, Globe, Phone, ShieldCheck, Sparkles, Users, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import type { XRayResult } from "../types";
@@ -42,7 +42,7 @@ export function XRaySidebar() {
   return (
     <aside
       aria-label="Website Check Sidebar"
-      className="flex h-full w-full sm:w-[340px] shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+      className="relative z-20 flex h-full w-full sm:w-[340px] shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
     >
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
         <div className="flex items-center gap-2">
@@ -169,6 +169,52 @@ export function XRaySidebar() {
                     <span className="text-[10px] uppercase text-[var(--ok)]">{r.status}</span>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {data.affiliated_profiles && data.affiliated_profiles.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-3.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--gold-ink)]">
+                  <Users className="h-3.5 w-3.5" /> Verified Team &amp; Affiliated Makers
+                </div>
+                <div className="space-y-1.5">
+                  {data.affiliated_profiles.map((pro) => (
+                    <button
+                      key={pro.handle}
+                      type="button"
+                      onClick={() => navigate(`/u/${pro.handle}`)}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-2 text-left text-xs hover:border-[var(--border-gold)] cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[var(--ink-primary)] truncate">{pro.display_name}</div>
+                        <div className="text-[10px] text-[var(--ink-muted)] truncate">@{pro.handle} · {pro.city || pro.country}</div>
+                      </div>
+                      <VerificationBadge level={pro.verification_level} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {data.nearby_suppliers && data.nearby_suppliers.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3.5">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Nearby Complementary Suppliers
+                </div>
+                <div className="space-y-1.5">
+                  {data.nearby_suppliers.map((sup) => (
+                    <div
+                      key={sup.id}
+                      onClick={() => navigate(`/search?q=${encodeURIComponent(sup.name)}`)}
+                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-2 text-xs hover:border-[var(--border-gold)] cursor-pointer"
+                    >
+                      <div className="font-semibold text-[var(--ink-primary)] truncate">{sup.name}</div>
+                      <div className="text-[10px] text-[var(--ink-muted)] truncate">
+                        {[sup.category_id, sup.city, sup.country].filter(Boolean).join(" · ")}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

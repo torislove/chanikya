@@ -7,7 +7,6 @@ import {
   MapPin,
   Mic,
   MicOff,
-  Search,
   ShoppingBag,
   Sparkles,
   Store,
@@ -195,13 +194,19 @@ export function ModeBarAboveSearch({
           }
           executeSearch(query);
         }}
-        className={`flex min-h-[var(--search-height)] items-center gap-1 sm:gap-2 border bg-[var(--bg-input)] px-3 sm:px-5 transition ${
+        className={`search-gold-shell flex min-h-[var(--search-height)] items-center gap-2 sm:gap-2.5 px-3 sm:px-4 transition ${
           showDropdown
-            ? "rounded-t-[var(--search-radius)] rounded-b-none border-[var(--border-gold)] border-b-[var(--border-subtle)] shadow-[var(--shadow-soft)]"
-            : "rounded-full border-[var(--border-strong)] shadow-[var(--shadow-soft)] hover:border-[var(--border-gold)] focus-within:border-[var(--border-gold)]"
+            ? "rounded-t-[var(--search-radius)] rounded-b-none border-[var(--border-gold)] border-b-[var(--border-subtle)]"
+            : "rounded-full"
         }`}
       >
-        <Search className="h-5 w-5 shrink-0 text-[var(--brand-gold)]" />
+        <span className="search-crest-badge" title="Chanikya Golden Crest">
+          <img
+            src="/brand/chanikya-emblem.svg"
+            alt="Chanikya"
+            className="h-7 w-7 object-contain"
+          />
+        </span>
         <input
           ref={inputRef}
           name="q"

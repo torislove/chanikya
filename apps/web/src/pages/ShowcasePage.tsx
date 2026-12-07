@@ -278,6 +278,14 @@ export function ShowcasePage() {
 
                 {p.headline && <p className="text-xs font-semibold text-[var(--ink-primary)]">{p.headline}</p>}
                 {p.pitch_summary && <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{p.pitch_summary}</p>}
+                {p.help_signal && p.help_signal !== "none" && (
+                  <div className="rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2.5 py-1.5 text-[11px]">
+                    <span className="font-bold text-[var(--gold-ink)]">
+                      {p.help_signal === "need_backup" ? "Need Backup" : p.help_signal === "can_help" ? "Can Help Peers" : "Available for Sprint"}
+                    </span>
+                    {p.help_topic && <span className="text-[var(--ink-secondary)]"> · {p.help_topic}</span>}
+                  </div>
+                )}
 
                 {p.skills.length > 0 && (
                   <div className="flex flex-wrap gap-1">

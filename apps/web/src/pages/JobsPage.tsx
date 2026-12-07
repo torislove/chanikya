@@ -5,6 +5,7 @@ import { useAppState } from "../context/AppStateContext";
 import type { JobItem, JobLane } from "../types";
 import { formatCountry } from "../components/Badges";
 import { JobLaneSvg } from "../components/PillarIcons";
+import { OpenBountiesPanel } from "../components/jobs/OpenBountiesPanel";
 
 const LANE_META: Array<{ id: "" | JobLane; title: string; subtitle: string }> = [
   { id: "", title: "All Business Jobs", subtitle: "Every open role" },
@@ -29,8 +30,9 @@ function salaryLabel(job: JobItem) {
 }
 
 export function JobsPage() {
-  const { activeTab, country } = useAppState();
+  const { activeTab, country, navigate } = useAppState();
   const initialQ = new URLSearchParams(activeTab.route.split("?")[1] || "").get("q") || "";
+  const [boardTab, setBoardTab] = useState<"jobs" | "bounties">("jobs");
   const [lane, setLane] = useState<"" | JobLane>("");
   const [q, setQ] = useState(initialQ);
   const [filterCountry, setFilterCountry] = useState(country !== "ALL" ? country : "");
@@ -132,14 +134,39 @@ export function JobsPage() {
             Local Trades, Pro Roles &amp; Apprenticeships — 100% Fee-Free Direct Hiring
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowPostModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
-        >
-          <Plus className="h-4 w-4" /> Post a Role (Free)
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-full border border-[var(--border-gold)] bg-[var(--bg-panel)] p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setBoardTab("jobs")}
+              className={`rounded-full px-3.5 py-1.5 font-semibold cursor-pointer ${boardTab === "jobs" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-secondary)]"}`}
+            >
+              Direct Jobs
+            </button>
+            <button
+              type="button"
+              onClick={() => setBoardTab("bounties")}
+              className={`rounded-full px-3.5 py-1.5 font-semibold cursor-pointer ${boardTab === "bounties" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-secondary)]"}`}
+            >
+              Open Bounties &amp; Vendor RFPs
+            </button>
+          </div>
+          {boardTab === "jobs" && (
+            <button
+              type="button"
+              onClick={() => setShowPostModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" /> Post a Role (Free)
+            </button>
+          )}
+        </div>
       </div>
+
+      {boardTab === "bounties" ? (
+        <OpenBountiesPanel onNavigate={navigate} />
+      ) : (
+        <>
 
       {/* 3 Unmistakable Career Lane Cards */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -353,6 +380,8 @@ export function JobsPage() {
             </form>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

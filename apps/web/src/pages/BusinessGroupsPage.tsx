@@ -6,6 +6,7 @@ import { VerificationBadge, formatCountry } from "../components/Badges";
 import { getSubscriberId } from "../components/site/templateConfigs";
 import { AddToCircleModal } from "../components/sabha/CirclesPanel";
 import { VideoCallModal } from "../components/sabha/VideoCallModal";
+import { PodsPanel } from "../components/sabha/PodsPanel";
 import type { BusinessGroup, BusinessSiteProfile, ChanikyaCircle, GroupMember, GroupThread } from "../types";
 
 export function BusinessGroupsPage({ initialSlug }: { initialSlug?: string }) {
@@ -26,6 +27,7 @@ export function BusinessGroupsPage({ initialSlug }: { initialSlug?: string }) {
   const [circles, setCircles] = useState<ChanikyaCircle[]>([]);
   const [circleTarget, setCircleTarget] = useState<{ slug: string; name: string } | null>(null);
   const [activeCall, setActiveCall] = useState<{ roomId: string; title: string } | null>(null);
+  const [tabMode, setTabMode] = useState<"groups" | "pods">("pods");
 
   useEffect(() => {
     api.listCircles(subscriberId).then((res) => setCircles(res.circles)).catch(() => undefined);
@@ -300,15 +302,57 @@ export function BusinessGroupsPage({ initialSlug }: { initialSlug?: string }) {
             Connect with genuine businesses and professionals in your city or industry for B2B sourcing, referrals, and collaboration.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCreate(!showCreate)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
-        >
-          {showCreate ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-          {showCreate ? "Close" : "Start a Community Group"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-full border border-[var(--border-gold)] bg-[var(--bg-panel)] p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setTabMode("pods")}
+              className={`rounded-full px-3.5 py-1.5 font-semibold cursor-pointer ${tabMode === "pods" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-secondary)]"}`}
+            >
+              Peer Micro-Pods (5-15)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTabMode("groups")}
+              className={`rounded-full px-3.5 py-1.5 font-semibold cursor-pointer ${tabMode === "groups" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-secondary)]"}`}
+            >
+              Trade Guilds ({groups.length})
+            </button>
+          </div>
+          {tabMode === "groups" && (
+            <button
+              type="button"
+              onClick={() => setShowCreate(!showCreate)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
+            >
+              {showCreate ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              {showCreate ? "Close" : "Start a Community Group"}
+            </button>
+          )}
+        </div>
       </div>
+
+      {tabMode === "pods" ? (
+        <>
+          <PodsPanel
+            onNavigate={navigate}
+            onStartVideo={(title) => {
+              api.createRtcRoom({ title, host_name: "Pod Peer", call_mode: "video" })
+                .then((room) => setActiveCall({ roomId: room.room_id, title: room.title }))
+                .catch(() => undefined);
+            }}
+          />
+          {activeCall && (
+            <VideoCallModal
+              roomId={activeCall.roomId}
+              title={activeCall.title}
+              displayName="Pod Peer"
+              onClose={() => setActiveCall(null)}
+            />
+          )}
+        </>
+      ) : (
+        <>
 
       {showCreate && (
         <form onSubmit={handleCreateGroup} className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-5 space-y-3">
@@ -354,6 +398,8 @@ export function BusinessGroupsPage({ initialSlug }: { initialSlug?: string }) {
           </article>
         ))}
       </div>
+        </>
+      )}
     </div>
   );
 }

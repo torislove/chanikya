@@ -181,6 +181,8 @@ async def xray(
         contacts=data.get("contacts", []),
         registries=data.get("registries", []),
         showcase=data.get("showcase"),
+        affiliated_profiles=data.get("affiliated_profiles", []),
+        nearby_suppliers=[_card(r) for r in data.get("nearby_suppliers", [])],
     )
 
 

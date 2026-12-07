@@ -66,6 +66,21 @@ export function ProfilePage({ handle }: { handle: string }) {
             {profile.pitch_summary}
           </p>
         )}
+        {profile.help_signal && profile.help_signal !== "none" && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-gold)] bg-[var(--bg-canvas)] px-4 py-2.5 text-xs">
+            <div>
+              <span className="font-bold text-[var(--gold-ink)]">
+                Live Signal · {profile.help_signal === "need_backup" ? "Need Backup" : profile.help_signal === "can_help" ? "Can Help Peers" : "Available for Sprint"}
+              </span>
+              {profile.help_topic && <span className="ml-1.5 text-[var(--ink-secondary)]">— {profile.help_topic}</span>}
+            </div>
+            {profile.pods && profile.pods[0] && (
+              <button type="button" onClick={() => navigate("/groups")} className="font-semibold text-[var(--gold-ink)] hover:underline cursor-pointer">
+                Pod: {profile.pods[0].name} ({profile.pods[0].member_count} peers) →
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2 text-[11px]">
           <span className="rounded-md border border-[var(--border-subtle)] px-2 py-0.5 uppercase">{profile.profile_type.replaceAll("_", " ")}</span>

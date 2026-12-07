@@ -1,29 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="26 26 460 460" width="100%" height="100%" shape-rendering="geometricPrecision" role="img" aria-label="Chanikya">
   <defs>
-    <linearGradient id="goldMain" x1="12%" y1="8%" x2="88%" y2="92%">
-      <stop offset="0%" stop-color="#FCE49C" />
-      <stop offset="30%" stop-color="#E4B844" />
-      <stop offset="70%" stop-color="#BC8A1C" />
-      <stop offset="100%" stop-color="#8A600D" />
+    <radialGradient id="goldHalo" cx="50%" cy="48%" r="46%">
+      <stop offset="0%" stop-color="#FCE49C" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#D4A333" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#8A600D" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="goldMain" x1="8%" y1="6%" x2="92%" y2="94%">
+      <stop offset="0%" stop-color="#FFF5C8" />
+      <stop offset="22%" stop-color="#F2C85B" />
+      <stop offset="50%" stop-color="#D49E2A" />
+      <stop offset="78%" stop-color="#A67414" />
+      <stop offset="100%" stop-color="#764F09" />
     </linearGradient>
     <linearGradient id="goldBright" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFF4C2" />
-      <stop offset="45%" stop-color="#F0C758" />
-      <stop offset="100%" stop-color="#C29020" />
+      <stop offset="0%" stop-color="#FFFBE4" />
+      <stop offset="30%" stop-color="#FCE49C" />
+      <stop offset="68%" stop-color="#E4B844" />
+      <stop offset="100%" stop-color="#B88318" />
     </linearGradient>
-    <linearGradient id="goldDeep" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#A87816" />
-      <stop offset="100%" stop-color="#754F08" />
+    <linearGradient id="goldDeep" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B8861A" />
+      <stop offset="52%" stop-color="#8D610D" />
+      <stop offset="100%" stop-color="#5C3D05" />
     </linearGradient>
     <linearGradient id="goldEngrave" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#8E630F" />
-      <stop offset="100%" stop-color="#6B4606" />
+      <stop offset="0%" stop-color="#7A5309" />
+      <stop offset="100%" stop-color="#4A3003" />
+    </linearGradient>
+    <linearGradient id="goldSweep" x1="-100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFBE8" stop-opacity="0" />
+      <stop offset="45%" stop-color="#FFF8D2" stop-opacity="0.45" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.72" />
+      <stop offset="55%" stop-color="#FCE49C" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#E4B844" stop-opacity="0" />
+      <animate attributeName="x1" values="-120%;140%" dur="6.2s" repeatCount="indefinite" />
+      <animate attributeName="x2" values="-20%;240%" dur="6.2s" repeatCount="indefinite" />
     </linearGradient>
     <linearGradient id="searchBeam" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#E4B844" stop-opacity="0" />
-      <stop offset="78%" stop-color="#E4B844" stop-opacity="0.1" />
-      <stop offset="100%" stop-color="#FCE49C" stop-opacity="0.28" />
+      <stop offset="72%" stop-color="#F0C758" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#FFF4C2" stop-opacity="0.34" />
     </linearGradient>
+    <filter id="metalRelief" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="2.5" stdDeviation="2.4" flood-color="#3E2804" flood-opacity="0.42" />
+    </filter>
+    <filter id="orbGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="2.8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
     <path id="fullOrbitA" d="M -152,0 A 152,64 0 1,0 152,0 A 152,64 0 1,0 -152,0" />
     <path id="fullOrbitB" d="M 152,0 A 152,64 0 1,0 -152,0 A 152,64 0 1,0 152,0" />
   </defs>
@@ -33,12 +60,18 @@
     .lattice-rotate { transform-origin: 256px 256px; animation: ccwSpin 60s linear infinite; }
     .beam-rotate { transform-origin: 256px 256px; animation: cwSpin 5s linear infinite; }
     .compass-breathe { transform-origin: 256px 256px; animation: needleSeek 4.5s ease-in-out infinite; }
-    .star-pulse { transform-origin: 378px 200px; animation: starTwinkle 2.6s ease-in-out infinite; }
+    .star-pulse { transform-origin: 378px 200px; animation: starTwinkle 2.4s ease-in-out infinite; }
+    .orbit-flow-a { stroke-dasharray: 22 14; animation: orbitDash 4s linear infinite; }
+    .orbit-flow-b { stroke-dasharray: 18 12; animation: orbitDashRev 5s linear infinite; }
     @keyframes cwSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     @keyframes ccwSpin { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
-    @keyframes needleSeek { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
-    @keyframes starTwinkle { 0%, 100% { opacity: 0.85; transform: scale(0.95); } 50% { opacity: 1; transform: scale(1.1); } }
+    @keyframes needleSeek { 0%, 100% { transform: rotate(-2.2deg); } 50% { transform: rotate(2.2deg); } }
+    @keyframes starTwinkle { 0%, 100% { opacity: 0.85; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.18); } }
+    @keyframes orbitDash { to { stroke-dashoffset: -72; } }
+    @keyframes orbitDashRev { to { stroke-dashoffset: 60; } }
   </style>
+
+  <circle cx="256" cy="256" r="222" fill="url(#goldHalo)" />
 
   <g class="beam-rotate">
     <path d="M 256 256 L 256 34 A 222 222 0 0 1 413 99 Z" fill="url(#searchBeam)" />
@@ -56,7 +89,7 @@
     <circle cx="256" cy="256" r="186" fill="none" stroke="url(#goldMain)" stroke-width="2.2" />
   </g>
 
-  <g class="compass-breathe">
+  <g class="compass-breathe" filter="url(#metalRelief)">
     <polygon points="256,64 239,236 256,226" fill="url(#goldBright)" />
     <polygon points="256,64 273,236 256,226" fill="url(#goldDeep)" />
     <polygon points="256,448 239,276 256,286" fill="url(#goldDeep)" />
@@ -76,7 +109,7 @@
   </g>
 
   <!-- Pure Gold Sovereign Ledger / Open Scroll -->
-  <g id="open-book">
+  <g id="open-book" filter="url(#metalRelief)">
     <path d="M 114 166 L 114 334 Q 186 338 256 376 L 256 364 Q 192 328 125 323 L 125 158 Z" fill="url(#goldDeep)" stroke="url(#goldEngrave)" stroke-width="1.2" />
     <path d="M 125 158 L 125 323 Q 192 328 256 364 L 256 352 Q 198 318 136 312 L 136 150 Z" fill="url(#goldMain)" stroke="url(#goldEngrave)" stroke-width="1.2" />
     <path d="M 136 150 L 136 312 Q 198 318 256 352 L 256 196 Q 198 164 136 150 Z" fill="url(#goldBright)" stroke="url(#goldEngrave)" stroke-width="1.6" stroke-linejoin="round" />
@@ -86,7 +119,7 @@
   </g>
 
   <!-- Pure Gold Engraved Chanakya Crest (Zero Black Outlines) -->
-  <g id="chanakya-noble-portrait">
+  <g id="chanakya-noble-portrait" filter="url(#metalRelief)">
     <path d="M 225 184
              C 194 196, 184 236, 170 284
              C 182 280, 191 267, 196 251
@@ -138,12 +171,15 @@
     <path d="M 192 332 C 214 310, 248 304, 286 315 L 292 342 C 254 354, 218 352, 192 332 Z" fill="url(#goldMain)" stroke="url(#goldEngrave)" stroke-width="2" stroke-linejoin="round" />
     <path d="M 206 338 Q 244 318 288 327" fill="none" stroke="url(#goldEngrave)" stroke-width="2" stroke-linecap="round" />
     <path d="M 222 345 Q 254 330 290 337" fill="none" stroke="url(#goldEngrave)" stroke-width="1.8" stroke-linecap="round" />
+    <!-- Dynamic Specular Light Glint Across Engraved Gold Crest -->
+    <path d="M 136 150 L 372 288 L 372 312 Q 314 318 256 352 Q 198 318 136 312 Z" fill="url(#goldSweep)" pointer-events="none" />
   </g>
 
   <!-- Pure Gold Front Orbital Arcs (Zero Black Borders, Sharp Metallic Spark) -->
   <g transform="translate(260, 248) rotate(-38)">
     <path d="M 152,0 A 152,64 0 0,1 -152,0" fill="none" stroke="url(#goldBright)" stroke-width="4.6" stroke-linecap="round" />
-    <circle r="5" fill="#F0C758" stroke="#9A6E1A" stroke-width="1">
+    <path d="M 152,0 A 152,64 0 0,1 -152,0" fill="none" stroke="#FFFBE8" stroke-width="1.4" stroke-linecap="round" opacity="0.65" class="orbit-flow-a" />
+    <circle r="5.5" fill="#FFF2B8" stroke="#9A6E1A" stroke-width="1" filter="url(#orbGlow)">
       <animateMotion dur="2.8s" repeatCount="indefinite">
         <mpath href="#fullOrbitA" />
       </animateMotion>
@@ -152,12 +188,13 @@
 
   <g transform="translate(260, 248) rotate(36)">
     <path d="M -152,0 A 152,64 0 0,1 152,0" fill="none" stroke="url(#goldBright)" stroke-width="4.6" stroke-linecap="round" />
-    <circle r="4.5" fill="#FCE49C" stroke="#9A6E1A" stroke-width="1">
+    <path d="M -152,0 A 152,64 0 0,1 152,0" fill="none" stroke="#FFFBE8" stroke-width="1.4" stroke-linecap="round" opacity="0.65" class="orbit-flow-b" />
+    <circle r="5" fill="#FCE49C" stroke="#9A6E1A" stroke-width="1" filter="url(#orbGlow)">
       <animateMotion dur="3.6s" repeatCount="indefinite">
         <mpath href="#fullOrbitB" />
       </animateMotion>
     </circle>
   </g>
 
-  <polygon class="star-pulse" points="378,191 381,198 388,200 381,202 378,209 375,202 368,200 375,198" fill="url(#goldBright)" />
+  <polygon class="star-pulse" filter="url(#orbGlow)" points="378,191 381,198 388,200 381,202 378,209 375,202 368,200 375,198" fill="url(#goldBright)" />
 </svg>

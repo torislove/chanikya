@@ -50,6 +50,7 @@ FROM business_cards c
 JOIN businesses b ON b.id = c.id
 {SEARCH_WHERE}
 ORDER BY distance_m NULLS LAST,
+         CASE WHEN COALESCE(c.freshness_days, 999) <= 90 THEN 1 ELSE 0 END DESC,
          CASE c.verification_level
              WHEN 'registry_matched' THEN 4
              WHEN 'document_checked' THEN 3
@@ -58,7 +59,7 @@ ORDER BY distance_m NULLS LAST,
              ELSE 0
          END DESC,
          c.freshness_days ASC NULLS LAST,
-         c.name ASC
+         md5(c.id::text || ':' || floor(extract(epoch from now()) / 3600)::text) ASC
 LIMIT $8 OFFSET $9
 """
 
@@ -321,6 +322,44 @@ class PostgresRepository:
                 """,
                 term,
             )
+            affiliated_rows = await connection.fetch(
+                """
+                SELECT handle, display_name, headline, profile_type::text, verification_level::text,
+                       help_signal, help_topic, city, country
+                FROM showcase_profiles
+                WHERE is_published
+                  AND (
+                    COALESCE(live_url, '') ILIKE '%' || $1 || '%'
+                    OR display_name ILIKE '%' || $2 || '%'
+                    OR COALESCE(city, '') = COALESCE($3, '')
+                  )
+                ORDER BY (verification_level <> 'self_listed') DESC, upvotes DESC
+                LIMIT 4
+                """,
+                root,
+                term,
+                business_card["city"] if business_card else None,
+            )
+            nearby_rows: list[Any] = []
+            if business_card is not None:
+                nearby_rows = await connection.fetch(
+                    f"""
+                    SELECT {CARD_COLUMNS}, NULL::float8 AS distance_m
+                    FROM business_cards c
+                    JOIN businesses b ON b.id = c.id
+                    WHERE c.id <> $1::uuid
+                      AND c.country = $2
+                      AND ($3::text IS NULL OR c.city ILIKE '%' || $3 || '%')
+                    ORDER BY (COALESCE(c.category_id, '') <> COALESCE($4, '')) DESC,
+                             (c.verification_level <> 'self_listed') DESC,
+                             md5(c.id::text || ':' || floor(extract(epoch from now()) / 3600)::text) ASC
+                    LIMIT 4
+                    """,
+                    biz["id"],
+                    business_card["country"],
+                    business_card.get("city"),
+                    business_card.get("category_id"),
+                )
         news = [
             {
                 **dict(row),
@@ -336,6 +375,8 @@ class PostgresRepository:
             "contacts": contacts,
             "registries": registries,
             "showcase": showcase,
+            "affiliated_profiles": [dict(r) for r in affiliated_rows],
+            "nearby_suppliers": [_normalize_card(r) for r in nearby_rows],
             "news": news,
         }
 

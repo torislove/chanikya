@@ -47,8 +47,15 @@ function WorkspaceBody() {
   const { activeTab } = useAppState();
 
   return (
-    <div className="relative flex h-full min-h-0">
-      <div className="relative flex-1 min-w-0 overflow-y-auto">
+    <div className="relative flex h-full min-h-0 overflow-hidden bg-[var(--bg-canvas)]">
+      <div aria-hidden="true" className="chanikya-left-backdrop">
+        <img
+          src="/brand/chanikya-emblem.svg"
+          alt=""
+          className="chanikya-left-backdrop-svg"
+        />
+      </div>
+      <div className="relative z-10 flex-1 min-w-0 overflow-y-auto">
         <Suspense fallback={<div className="p-8 text-center text-xs text-[var(--ink-muted)]">Loading…</div>}>
           {renderRoute(activeTab.route)}
         </Suspense>

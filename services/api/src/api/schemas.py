@@ -62,6 +62,8 @@ class XRayResponse(BaseModel):
     contacts: list[dict[str, Any]] = Field(default_factory=list)
     registries: list[dict[str, Any]] = Field(default_factory=list)
     showcase: dict[str, Any] | None = None
+    affiliated_profiles: list[dict[str, Any]] = Field(default_factory=list)
+    nearby_suppliers: list[Card] = Field(default_factory=list)
 
 
 class SubmissionAccepted(BaseModel):
