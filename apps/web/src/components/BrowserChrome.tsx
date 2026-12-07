@@ -1,5 +1,21 @@
 import React, { useEffect, useState } from "react";
-import { Globe, LogIn, Moon, Plus, Search, Settings, Sparkles, Sun, UserCheck, X } from "lucide-react";
+import {
+  Bookmark,
+  Building2,
+  Globe,
+  LogIn,
+  Megaphone,
+  Moon,
+  Plus,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Store,
+  Sun,
+  UserCheck,
+  X,
+} from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import type { ChanikyaAccount } from "../types";
@@ -37,6 +53,8 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
     switchTab,
     buddhiOpen,
     setBuddhiOpen,
+    xrayOpen,
+    setXrayOpen,
     setCommandOpen,
   } = useAppState();
 
@@ -47,12 +65,40 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
     api.authMe().then((res) => setAccount(res.account)).catch(() => undefined);
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      const target = ev.target as HTMLElement | null;
+      const inEditable =
+        !target ||
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable;
+      if (inEditable) return;
+      if (ev.key === "/") {
+        ev.preventDefault();
+        setCommandOpen(true);
+      } else if (ev.key.toLowerCase() === "c" && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        ev.preventDefault();
+        navigate("/feed?compose=1");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [navigate, setCommandOpen]);
+
   const currentPath = activeTab.route.split("?")[0] || "/";
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-[60] focus:rounded-full focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-[var(--accent-ink)]"
+      >
+        Skip to main content
+      </a>
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-chrome)]">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-[92rem] items-center justify-between gap-3 px-4 sm:px-6">
           {/* Left: Pure Sharp Gold Chanikya Emblem + Gold Brand Lockup */}
           <button
             type="button"
@@ -105,10 +151,11 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => navigate("/add")}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:opacity-90 transition cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:opacity-90 transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Create Free Site</span>
+              <span className="sm:hidden">Free Site</span>
+              <span className="hidden sm:inline">Create Free Site</span>
             </button>
 
             <button
@@ -141,9 +188,24 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
+              onClick={() => setXrayOpen(!xrayOpen)}
+              title="Business Trust X-Ray Inspector"
+              aria-label="Business Trust X-Ray Inspector"
+              className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                xrayOpen
+                  ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)]"
+                  : "border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--brand-gold)]" />
+              <span className="hidden xl:inline">X-Ray</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setCommandOpen(true)}
-              title="Quick Jump (Ctrl+K)"
-              aria-label="Quick Jump"
+              title="Quick Jump & Search (⌘K or /)"
+              aria-label="Quick Jump & Search"
               className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] cursor-pointer transition"
             >
               <Search className="h-3.5 w-3.5" />
@@ -223,7 +285,42 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main className="relative flex-1 min-h-0 overflow-hidden">{children}</main>
+      <main id="main-content" className="relative flex-1 min-h-0 overflow-hidden pb-14 lg:pb-0">{children}</main>
+
+      {/* Mobile & Tablet Bottom Dock (>= 44px touch targets) */}
+      <nav
+        aria-label="Mobile quick dock"
+        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-chrome)]/95 backdrop-blur-md px-2 py-1 lg:hidden"
+      >
+        {[
+          { route: "/search", label: "Search", icon: Building2 },
+          { route: "/sites", label: "Stores", icon: Store },
+          { route: "/feed", label: "Sabha", icon: Megaphone },
+          { route: "/feed?compose=1", label: "Post", icon: Plus, accent: true },
+          { route: "/vault", label: "Saved", icon: Bookmark },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = item.route === "/feed" ? currentPath === "/feed" : currentPath.startsWith(item.route.split("?")[0]);
+          return (
+            <button
+              key={item.route}
+              type="button"
+              onClick={() => navigate(item.route)}
+              className={`flex min-h-11 min-w-12 flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-semibold transition cursor-pointer ${
+                item.accent
+                  ? "bg-[var(--accent)] text-[var(--accent-ink)]"
+                  : active
+                    ? "text-[var(--gold-ink)]"
+                    : "text-[var(--ink-muted)]"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       {authOpen && (
         <AuthModal
           onSuccess={(acc) => setAccount(acc)}

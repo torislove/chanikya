@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import useEmblaCarousel from "embla-carousel-react";
+import Lightbox from "yet-another-react-lightbox";
+import "yet-another-react-lightbox/styles.css";
 import {
   Building2,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Expand,
   Heart,
   MessageCircle,
   Share2,
@@ -44,39 +48,59 @@ export function SabhaPostCard({
   onStartVideoCall,
   onNavigate,
 }: SabhaPostCardProps) {
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [slideIdx, setSlideIdx] = useState(0);
-  const waDigits = (post.whatsapp || post.phone || "").replace(/[^0-9]/g, "");
-  const waHref = waDigits
-    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Hi ${post.trade_name}, saw your Chanikya Sabha post: ${post.title}`)}`
-    : null;
-  const linked = post.linked_item;
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
   const photos = (post.media_urls && post.media_urls.length > 0)
     ? post.media_urls
     : post.photo_url
       ? [post.photo_url]
       : [];
-  const activePhoto = photos[Math.min(slideIdx, Math.max(0, photos.length - 1))];
+
+  const onSelect = useCallback(() => {
+    if (!emblaApi) return;
+    setSlideIdx(emblaApi.selectedScrollSnap());
+  }, [emblaApi]);
+
+  useEffect(() => {
+    if (!emblaApi) return;
+    emblaApi.on("select", onSelect);
+    return () => {
+      emblaApi.off("select", onSelect);
+    };
+  }, [emblaApi, onSelect]);
+
+  const waDigits = (post.whatsapp || post.phone || "").replace(/[^0-9]/g, "");
+  const waHref = waDigits
+    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Hi ${post.trade_name}, saw your Chanikya Sabha post: ${post.title}`)}`
+    : null;
+  const linked = post.linked_item;
 
   return (
-    <article className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3.5 hover:border-[var(--border-gold)] transition">
+    <article className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 sm:p-5 space-y-3.5 hover:border-[var(--border-gold)] transition">
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--brand-gold)] shrink-0">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)] shrink-0">
             <Building2 className="h-4 w-4" />
           </span>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <button type="button" onClick={() => onNavigate(`/b/${post.profile_slug}`)} className="text-sm font-bold hover:underline cursor-pointer text-[var(--ink-primary)]">
+              <button
+                type="button"
+                onClick={() => onNavigate(`/b/${post.profile_slug}`)}
+                className="font-heading text-sm sm:text-[15px] font-bold hover:underline cursor-pointer text-[var(--ink-primary)]"
+              >
                 {post.trade_name}
               </button>
               <button
                 type="button"
                 aria-pressed={isFollowing}
                 onClick={() => onToggleFollow(post.profile_slug)}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border transition cursor-pointer ${
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border transition cursor-pointer ${
                   isFollowing
-                    ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--brand-gold)]"
+                    ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)]"
                     : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
                 }`}
               >
@@ -86,14 +110,14 @@ export function SabhaPostCard({
               <button
                 type="button"
                 onClick={() => onAddToCircle(post)}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--brand-gold)] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--gold-ink)] cursor-pointer"
               >
                 <UserPlus className="h-2.5 w-2.5" /> + Circle
               </button>
             </div>
             <div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
               {[post.city, formatCountry(post.country), post.category_name || post.category].filter(Boolean).join(" · ")} ·{" "}
-              <span className="uppercase font-semibold text-[var(--brand-gold)]">{post.post_type.replaceAll("_", " ")}</span>
+              <span className="uppercase font-semibold text-[var(--gold-ink)]">{post.post_type.replaceAll("_", " ")}</span>
               {post.shared_by_label && <span> · Shared by {post.shared_by_label}</span>}
             </div>
           </div>
@@ -116,10 +140,14 @@ export function SabhaPostCard({
         </div>
       </div>
 
-      {/* Body + Rich Video / Photo Carousel */}
+      {/* Editorial Body + Video Reel / Embla Photo Carousel + Lightbox */}
       <div className="space-y-2.5">
-        <h2 className="font-heading break-words text-lg font-bold text-[var(--ink-primary)]">{post.title}</h2>
-        <p className="text-sm leading-relaxed text-[var(--ink-secondary)] whitespace-pre-line">{post.body}</p>
+        <h2 className="font-heading break-words text-[17px] sm:text-lg font-bold leading-snug text-[var(--ink-primary)]">
+          {post.title}
+        </h2>
+        <p className="prose-measure text-[14.5px] leading-relaxed text-[var(--ink-secondary)] whitespace-pre-line">
+          {post.body}
+        </p>
 
         {post.video_url && (
           <div className="overflow-hidden rounded-xl border border-[var(--border-gold)] bg-black">
@@ -127,15 +155,42 @@ export function SabhaPostCard({
           </div>
         )}
 
-        {activePhoto && !linked && (
-          <div className="relative overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-            <img src={activePhoto} alt={post.title} className="w-full max-h-96 object-cover" loading="lazy" />
+        {photos.length > 0 && !linked && (
+          <div className="relative group overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+            <div ref={emblaRef} className="overflow-hidden">
+              <div className="flex">
+                {photos.map((src, idx) => (
+                  <button
+                    key={`${src}-${idx}`}
+                    type="button"
+                    aria-label={`Open full screen view of ${post.title} (${idx + 1} of ${photos.length})`}
+                    onClick={() => {
+                      setSlideIdx(idx);
+                      setLightboxOpen(true);
+                    }}
+                    className="relative min-w-full shrink-0 cursor-zoom-in block"
+                  >
+                    <img src={src} alt={`${post.title} ${idx + 1}`} className="w-full max-h-96 object-cover" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              aria-label="Expand gallery"
+              onClick={() => setLightboxOpen(true)}
+              className="absolute right-2.5 top-2.5 rounded-full bg-black/65 p-1.5 text-white opacity-85 hover:opacity-100 cursor-pointer"
+            >
+              <Expand className="h-3.5 w-3.5" />
+            </button>
+
             {photos.length > 1 && (
               <>
                 <button
                   type="button"
                   aria-label="Previous photo"
-                  onClick={() => setSlideIdx((idx) => (idx - 1 + photos.length) % photos.length)}
+                  onClick={() => emblaApi?.scrollPrev()}
                   className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-full bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -143,12 +198,12 @@ export function SabhaPostCard({
                 <button
                   type="button"
                   aria-label="Next photo"
-                  onClick={() => setSlideIdx((idx) => (idx + 1) % photos.length)}
+                  onClick={() => emblaApi?.scrollNext()}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
-                <span className="absolute bottom-2.5 right-3 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                <span className="absolute bottom-2.5 right-3 rounded-full bg-black/70 px-2.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-white">
                   {slideIdx + 1} / {photos.length}
                 </span>
               </>
@@ -161,17 +216,23 @@ export function SabhaPostCard({
       {linked && (
         <div className="rounded-xl border border-[var(--border-gold)] bg-[var(--bg-canvas)] p-3.5 flex flex-wrap sm:flex-nowrap items-center gap-3.5">
           {linked.image_url && (
-            <img src={linked.image_url} alt={linked.title} className="w-20 h-20 rounded-xl object-cover border border-[var(--border-subtle)] shrink-0" />
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              className="shrink-0 cursor-zoom-in rounded-xl overflow-hidden border border-[var(--border-subtle)]"
+            >
+              <img src={linked.image_url} alt={linked.title} className="w-20 h-20 object-cover" />
+            </button>
           )}
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-center gap-1.5">
-              <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--brand-gold)]">
+              <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--gold-ink)]">
                 Store Product · {linked.trade_mode}
               </span>
               {linked.delivery_time && <span className="text-[11px] text-[var(--ink-muted)]">{linked.delivery_time}</span>}
             </div>
-            <div className="text-sm font-bold text-[var(--ink-primary)] truncate">{linked.title}</div>
-            <div className="text-xs font-mono-tabular font-bold text-[var(--brand-gold)]">
+            <div className="font-heading text-sm font-bold text-[var(--ink-primary)] truncate">{linked.title}</div>
+            <div className="text-xs font-mono-tabular font-bold text-[var(--gold-ink)]">
               {linked.price_amount != null
                 ? `${linked.currency} ${linked.price_amount.toLocaleString()} / ${linked.unit}`
                 : "Request Direct Quote"}
@@ -181,7 +242,7 @@ export function SabhaPostCard({
           <button
             type="button"
             onClick={() => onNavigate(`/b/${post.profile_slug}?item=${encodeURIComponent(linked.id)}`)}
-            className="rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] shrink-0 cursor-pointer"
+            className="min-h-10 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] shrink-0 cursor-pointer"
           >
             Open Product →
           </button>
@@ -209,19 +270,19 @@ export function SabhaPostCard({
           type="button"
           aria-pressed={isLiked}
           onClick={() => onToggleLike(post.id)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-semibold transition cursor-pointer ${
+          className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-semibold transition cursor-pointer ${
             isLiked
-              ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--brand-gold)]"
+              ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)]"
               : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
           }`}
         >
           <ThumbsUp className={`h-3.5 w-3.5 ${isLiked ? "fill-current" : ""}`} />
-          {isLiked ? "Liked" : "Like"} · {likeTotal}
+          <span className="font-mono-tabular">{isLiked ? "Liked" : "Like"} · {likeTotal}</span>
         </button>
         <button
           type="button"
           onClick={() => onShare(post.id, post.title)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
         >
           <Share2 aria-hidden="true" className="h-3.5 w-3.5" /> Share
         </button>
@@ -229,7 +290,7 @@ export function SabhaPostCard({
           <button
             type="button"
             onClick={() => onNavigate("/feed?post=" + encodeURIComponent(post.id))}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             <MessageCircle aria-hidden="true" className="h-3.5 w-3.5" /> Comments
           </button>
@@ -237,23 +298,32 @@ export function SabhaPostCard({
         <button
           type="button"
           onClick={() => onStartVideoCall(post)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-1.5 font-semibold text-[var(--brand-gold)] cursor-pointer"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-1.5 font-semibold text-[var(--gold-ink)] cursor-pointer"
         >
           <Video className="h-3.5 w-3.5" /> Video Call
         </button>
         {waHref && (
-          <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ok)] px-3.5 py-1.5 font-semibold text-white">
+          <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--ok)] px-3.5 py-1.5 font-semibold text-white">
             <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
           </a>
         )}
         <button
           type="button"
           onClick={() => onNavigate(`/b/${post.profile_slug}`)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 font-semibold text-[var(--ink-primary)] hover:border-[var(--border-gold)] cursor-pointer ml-auto"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3.5 py-1.5 font-semibold text-[var(--ink-primary)] hover:border-[var(--border-gold)] cursor-pointer ml-auto"
         >
           <Store className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Store
         </button>
       </div>
+
+      {lightboxOpen && (photos.length > 0 || linked?.image_url) && (
+        <Lightbox
+          open={lightboxOpen}
+          close={() => setLightboxOpen(false)}
+          index={slideIdx}
+          slides={(photos.length > 0 ? photos : [linked?.image_url || ""]).filter(Boolean).map((src) => ({ src }))}
+        />
+      )}
     </article>
   );
 }

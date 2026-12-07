@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowUpRight,
+  Camera,
+  CheckCircle2,
   Clapperboard,
   LogIn,
   LogOut,
@@ -25,7 +28,7 @@ import { AuthModal } from "../components/sabha/AuthModal";
 import { AddToCircleModal, CirclesPanel } from "../components/sabha/CirclesPanel";
 import { INTEREST_OPTIONS, InterestPickerModal } from "../components/sabha/InterestPickerModal";
 import { SabhaPostCard } from "../components/sabha/SabhaPostCard";
-import { SabhaPostComposer } from "../components/sabha/SabhaPostComposer";
+import { type ComposerMode, SabhaPostComposer } from "../components/sabha/SabhaPostComposer";
 import { StoriesStrip } from "../components/sabha/StoriesStrip";
 import { VideoCallModal } from "../components/sabha/VideoCallModal";
 import type { BusinessPost, BusinessStory, ChanikyaAccount, ChanikyaCircle } from "../types";
@@ -52,12 +55,14 @@ export function BusinessFeedPage() {
   const routeQuery = useMemo(() => new URLSearchParams(activeTab.route.split("?")[1]), [activeTab.route]);
   const postId = routeQuery.get("post");
   const joinCallId = routeQuery.get("call");
+  const composeParam = routeQuery.get("compose");
 
   const subscriberId = useMemo(() => getSubscriberId(), []);
   const [account, setAccount] = useState<ChanikyaAccount | null>(null);
   const [linkedCount, setLinkedCount] = useState(0);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showInterestsModal, setShowInterestsModal] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
 
   const [mode, setMode] = useState<FeedMode>("all");
   const [activeCircleId, setActiveCircleId] = useState<string | null>(null);
@@ -73,7 +78,14 @@ export function BusinessFeedPage() {
   const [stories, setStories] = useState<BusinessStory[]>([]);
   const [circles, setCircles] = useState<ChanikyaCircle[]>([]);
 
-  const [showCompose, setShowCompose] = useState(false);
+  const [showCompose, setShowCompose] = useState(Boolean(composeParam));
+  const [composerMode, setComposerMode] = useState<ComposerMode>("default");
+  const feedListRef = useRef<HTMLDivElement>(null);
+  const [scrollEl, setScrollEl] = useState<Element | null>(null);
+
+  useEffect(() => {
+    setScrollEl(feedListRef.current?.closest(".overflow-y-auto") ?? null);
+  }, []);
   const [formMsg, setFormMsg] = useState<string | null>(null);
   const [shareMessage, setShareMessage] = useState("");
   const [manualShareUrl, setManualShareUrl] = useState("");
@@ -107,6 +119,10 @@ export function BusinessFeedPage() {
   }, [refreshAccount, refreshSocialGraph]);
 
   useEffect(() => {
+    if (composeParam) setShowCompose(true);
+  }, [composeParam]);
+
+  useEffect(() => {
     if (!joinCallId) return;
     api.getRtcRoom(joinCallId)
       .then((room) => setActiveCall({ roomId: room.id, title: room.title }))
@@ -132,6 +148,25 @@ export function BusinessFeedPage() {
     return response.posts;
   }, [postId, activeCircleId, mode, subscriberId, postType, activeCategory, country, city, query]);
   const { result, reload } = useBrowseResults(loadFeed);
+
+  const visiblePosts = useMemo(() => {
+    if (result.status !== "ready") return [];
+    return verifiedOnly
+      ? result.items.filter((p) => p.phone_verified || p.verification_level === "registry_verified")
+      : result.items;
+  }, [result, verifiedOnly]);
+
+  const rowVirtualizer = useVirtualizer({
+    count: visiblePosts.length,
+    getScrollElement: () => scrollEl,
+    estimateSize: () => 360,
+    overscan: 6,
+  });
+
+  const openQuickCompose = (preset: ComposerMode) => {
+    setComposerMode(preset);
+    setShowCompose(true);
+  };
 
   const sharePost = async (id: string, title: string) => {
     const url = new URL("/", window.location.origin);
@@ -245,6 +280,7 @@ export function BusinessFeedPage() {
       {/* Rich Post / Reel / Promo Composer */}
       {showCompose && (
         <SabhaPostComposer
+          initialMode={composerMode}
           onCreateSite={() => navigate("/add")}
           onClose={() => setShowCompose(false)}
           onPublished={(msg) => {
@@ -365,6 +401,55 @@ export function BusinessFeedPage() {
 
         {/* Center Feed Stream */}
         <section aria-label="Sabha activity" className="min-w-0 space-y-4">
+          {!postId && !showCompose && (
+            <div className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-4 space-y-3 shadow-xs">
+              <button
+                type="button"
+                onClick={() => openQuickCompose("default")}
+                className="w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-4 py-2.5 text-left text-sm text-[var(--ink-muted)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)] transition cursor-pointer"
+              >
+                Share a product, factory video reel, deal, or B2B RFQ with Chanikya Sabha…
+              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openQuickCompose("photo")}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold hover:border-[var(--border-gold)] cursor-pointer"
+                >
+                  <Camera className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Photos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openQuickCompose("video")}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold hover:border-[var(--border-gold)] cursor-pointer"
+                >
+                  <Clapperboard className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Video Reel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openQuickCompose("product")}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold hover:border-[var(--border-gold)] cursor-pointer"
+                >
+                  <Package className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Tag Product
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openQuickCompose("promo")}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold hover:border-[var(--border-gold)] cursor-pointer"
+                >
+                  <Tag className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Promo / RFQ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void startInstantCall("Chanikya Live Business Call")}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--gold-ink)] cursor-pointer ml-auto"
+                >
+                  <Video className="h-3.5 w-3.5" /> Live Video Call
+                </button>
+              </div>
+            </div>
+          )}
+
           {postId && (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3 text-sm">
               <span>Viewing single shared post discussion</span>
@@ -416,44 +501,80 @@ export function BusinessFeedPage() {
                   maxLength={80}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="City…"
-                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 py-1.5 text-xs w-32"
+                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 py-1.5 text-xs w-28"
                 />
+                <button
+                  type="button"
+                  aria-pressed={verifiedOnly}
+                  onClick={() => setVerifiedOnly((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    verifiedOnly
+                      ? "border-[var(--border-gold)] bg-[var(--ok-soft)] text-[var(--ok)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
+                  }`}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Verified Only
+                </button>
               </div>
             </div>
           )}
 
-          <div className="space-y-4">
+          <div ref={feedListRef}>
             {result.status === "loading" && <BrowseStatus message="Loading Chanikya Sabha feed…" />}
             {result.status === "error" && <BrowseStatus message="Business posts could not be loaded." retry={reload} />}
-            {result.status === "ready" && result.items.length === 0 && (
+            {result.status === "ready" && visiblePosts.length === 0 && (
               <BrowseStatus
                 message={
                   postId
                     ? "This post is unavailable."
                     : activeCircleId
                       ? "No posts yet from members of this Circle. Add businesses or professionals to this Circle."
-                      : mode === "for_you"
-                        ? "Pick visual interests on the right or follow businesses to personalize your For You feed."
-                        : "No posts match these filters."
+                      : verifiedOnly
+                        ? "No verified-only posts match these filters."
+                        : mode === "for_you"
+                          ? "Pick visual interests on the right or follow businesses to personalize your For You feed."
+                          : "No posts match these filters."
                 }
               />
             )}
-            {result.status === "ready" && result.items.map((post: BusinessPost) => (
-              <SabhaPostCard
-                key={post.id}
-                post={post}
-                isFollowing={followedSlugs.includes(post.profile_slug)}
-                isLiked={likedIds.includes(post.id)}
-                likeTotal={likeOverrides[post.id] ?? post.like_count ?? 0}
-                showDiscussionButton={!postId}
-                onToggleFollow={(slug) => void handleToggleFollow(slug)}
-                onToggleLike={(id) => void handleToggleLike(id)}
-                onShare={(id, title) => void sharePost(id, title)}
-                onAddToCircle={(p) => setCircleTarget({ slug: p.profile_slug, name: p.trade_name })}
-                onStartVideoCall={(p) => void startInstantCall(`${p.trade_name} · Live Business Call`, p.profile_slug)}
-                onNavigate={navigate}
-              />
-            ))}
+            {result.status === "ready" && visiblePosts.length > 0 && (
+              <div
+                style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: "relative" }}
+              >
+                {rowVirtualizer.getVirtualItems().map((vItem) => {
+                  const post: BusinessPost = visiblePosts[vItem.index];
+                  return (
+                    <div
+                      key={post.id}
+                      data-index={vItem.index}
+                      ref={rowVirtualizer.measureElement}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        transform: `translateY(${vItem.start}px)`,
+                        paddingBottom: "16px",
+                      }}
+                    >
+                      <SabhaPostCard
+                        post={post}
+                        isFollowing={followedSlugs.includes(post.profile_slug)}
+                        isLiked={likedIds.includes(post.id)}
+                        likeTotal={likeOverrides[post.id] ?? post.like_count ?? 0}
+                        showDiscussionButton={!postId}
+                        onToggleFollow={(slug) => void handleToggleFollow(slug)}
+                        onToggleLike={(id) => void handleToggleLike(id)}
+                        onShare={(id, title) => void sharePost(id, title)}
+                        onAddToCircle={(p) => setCircleTarget({ slug: p.profile_slug, name: p.trade_name })}
+                        onStartVideoCall={(p) => void startInstantCall(`${p.trade_name} · Live Business Call`, p.profile_slug)}
+                        onNavigate={navigate}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {postId && result.status === "ready" && result.items.some((post) => post.id === postId) && (

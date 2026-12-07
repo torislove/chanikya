@@ -35,12 +35,20 @@
   --border-gold: rgba(188, 138, 28, 0.65);
   --ink-primary: #09090b;
   --ink-secondary: #27272a;
-  --ink-muted: #63636e;
+  --ink-muted: #52525b;
   --accent: #b8861a;
   --accent-bright: #d4a333;
   --accent-ink: #09090b;
   --accent-soft: rgba(212, 163, 51, 0.13);
   --brand-gold: #b8861a;
+  --gold-ink: #8c620a;
+  --measure-body: 65ch;
+  --text-xs: clamp(0.72rem, 0.7rem + 0.12vw, 0.78rem);
+  --text-sm: clamp(0.84rem, 0.81rem + 0.18vw, 0.91rem);
+  --text-base: clamp(0.9375rem, 0.9rem + 0.2vw, 1rem);
+  --text-lg: clamp(1.0625rem, 1.02rem + 0.35vw, 1.25rem);
+  --text-xl: clamp(1.25rem, 1.15rem + 0.65vw, 1.55rem);
+  --text-display: clamp(1.85rem, 1.45rem + 1.8vw, 3.25rem);
   --ok: #059669;
   --ok-soft: rgba(5, 150, 105, 0.1);
   --warn: #b8861a;
@@ -67,12 +75,13 @@
   --border-gold: rgba(228, 184, 68, 0.62);
   --ink-primary: #fafafa;
   --ink-secondary: #d4d4d8;
-  --ink-muted: #9ca3af;
+  --ink-muted: #a1a1aa;
   --accent: #e4b844;
   --accent-bright: #fce49c;
   --accent-ink: #050506;
   --accent-soft: rgba(228, 184, 68, 0.14);
   --brand-gold: #e4b844;
+  --gold-ink: #f3cc65;
   --ok: #34d399;
   --ok-soft: rgba(52, 211, 153, 0.14);
   --warn: #f0c758;
@@ -104,8 +113,9 @@ body {
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: var(--text-base);
+  line-height: 1.58;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -114,7 +124,35 @@ h2,
 h3,
 .font-heading {
   font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.022em;
+}
+
+.prose-measure {
+  max-width: var(--measure-body);
+}
+
+/* Tiptap social composer placeholder & @mention pills */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--ink-muted);
+  pointer-events: none;
+  height: 0;
+}
+
+.tiptap-mention {
+  display: inline-block;
+  padding: 0 0.375rem;
+  border-radius: 9999px;
+  background: var(--accent-soft);
+  color: var(--gold-ink);
+  font-weight: 600;
+}
+
+/* cmdk Command Palette items */
+[cmdk-item][data-selected="true"] {
+  background: var(--accent-soft);
+  border-color: var(--border-gold);
 }
 
 .chanikya-gold-text {

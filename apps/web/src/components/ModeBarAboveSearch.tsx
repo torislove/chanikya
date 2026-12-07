@@ -246,6 +246,15 @@ export function ModeBarAboveSearch({
           className="flex-1 min-w-0 bg-transparent text-[15px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
         />
 
+        {!query && (
+          <kbd
+            aria-hidden="true"
+            className="hidden md:inline-flex items-center rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[var(--ink-muted)] shrink-0"
+          >
+            /
+          </kbd>
+        )}
+
         {query && (
           <button
             type="button"
@@ -333,11 +342,16 @@ export function ModeBarAboveSearch({
                     </div>
                   </div>
 
-                  {item.kind !== "recent" && (
-                    <span className="shrink-0 rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-medium capitalize text-[var(--ink-muted)]">
-                      {item.kind === "correction" ? "Did you mean" : item.kind === "site" ? "Website" : item.kind}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {item.kind !== "recent" && (
+                      <span className="rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-semibold capitalize text-[var(--gold-ink)] bg-[var(--accent-soft)]">
+                        {item.kind === "correction" ? "Did you mean" : item.kind === "site" ? "Website" : item.kind}
+                      </span>
+                    )}
+                    {highlighted && (
+                      <span className="font-mono-tabular text-[10px] text-[var(--ink-muted)]">↵</span>
+                    )}
+                  </div>
                 </div>
               );
             })}

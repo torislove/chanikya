@@ -1,35 +1,116 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Camera, Clapperboard, Sparkles, Tag, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { EditorContent, useEditor } from "@tiptap/react";
+import Placeholder from "@tiptap/extension-placeholder";
+import StarterKit from "@tiptap/starter-kit";
+import {
+  AtSign,
+  Bold,
+  Camera,
+  Clapperboard,
+  Hash,
+  Italic,
+  List,
+  Package,
+  Sparkles,
+  Tag,
+  Trash2,
+  X,
+} from "lucide-react";
 import { api } from "../../api/client";
 import { ListingClaimForm } from "../ListingClaimForm";
-import type { BusinessSiteProfile } from "../../types";
+import type { BusinessSiteProfile, StoreItem, SuggestItem } from "../../types";
+
+export type ComposerMode = "default" | "photo" | "video" | "promo" | "product";
 
 interface SabhaPostComposerProps {
+  initialMode?: ComposerMode;
   onPublished: (message: string) => void;
   onCreateSite: () => void;
   onClose: () => void;
 }
 
+const DRAFT_KEY = "chanikya.sabha.draft.v1";
 const PROMO_PRESETS = ["", "Flash Deal", "Wholesale Offer", "New Arrival", "Demo Live", "Limited Stock"];
 
-export function SabhaPostComposer({ onPublished, onCreateSite, onClose }: SabhaPostComposerProps) {
+export function SabhaPostComposer({ initialMode = "default", onPublished, onCreateSite, onClose }: SabhaPostComposerProps) {
   const [sites, setSites] = useState<Pick<BusinessSiteProfile, "slug" | "trade_name" | "city">[]>([]);
+  const [selectedSlug, setSelectedSlug] = useState("");
+  const [storeItems, setStoreItems] = useState<StoreItem[]>([]);
+  const [linkedItemId, setLinkedItemId] = useState("");
   const [loadingProfiles, setLoadingProfiles] = useState(true);
   const [profileRefresh, setProfileRefresh] = useState(0);
+
+  const savedDraft = useMemo(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      return raw ? (JSON.parse(raw) as { title?: string; bodyHtml?: string; tags?: string; postType?: string }) : {};
+    } catch {
+      return {};
+    }
+  }, []);
+
+  const [postType, setPostType] = useState(
+    savedDraft.postType || (initialMode === "promo" ? "b2b_trade" : initialMode === "product" ? "b2c_offer" : "b2b_trade"),
+  );
+  const [title, setTitle] = useState(savedDraft.title || "");
+  const [tagsInput, setTagsInput] = useState(savedDraft.tags || "");
+  const [priceHint, setPriceHint] = useState("");
+  const [moqHint, setMoqHint] = useState("");
+  const [cityInput, setCityInput] = useState("");
+  const [promoBadge, setPromoBadge] = useState(initialMode === "promo" ? "Wholesale Offer" : "");
+  const [alsoStory, setAlsoStory] = useState(true);
   const [photos, setPhotos] = useState<File[]>([]);
   const [videoFile, setVideoFile] = useState<File | undefined>(undefined);
-  const [promoBadge, setPromoBadge] = useState("");
-  const [alsoStory, setAlsoStory] = useState(true);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionHits, setMentionHits] = useState<SuggestItem[]>([]);
   const [publishing, setPublishing] = useState(false);
   const publishingRef = useRef(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const photoPreviews = useMemo(
+    () => photos.map((file) => ({ name: file.name, url: URL.createObjectURL(file) })),
+    [photos],
+  );
+  useEffect(() => () => photoPreviews.forEach((p) => URL.revokeObjectURL(p.url)), [photoPreviews]);
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({ heading: false, codeBlock: false }),
+      Placeholder.configure({
+        placeholder: "Write specifications, stock readiness, delivery window, or use @business / #tag…",
+      }),
+    ],
+    content: savedDraft.bodyHtml || "",
+    editorProps: {
+      attributes: {
+        class: "min-h-[92px] max-h-56 overflow-y-auto px-3 py-2.5 text-sm leading-relaxed text-[var(--ink-primary)] focus:outline-none",
+      },
+    },
+    onUpdate: ({ editor: ed }) => {
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, bodyHtml: ed.getHTML(), tags: tagsInput, postType }));
+      } catch {
+        // ignore storage quota errors
+      }
+    },
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ title, bodyHtml: editor?.getHTML() || "", tags: tagsInput, postType }));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [title, tagsInput, postType, editor]);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoadingProfiles(true);
     api.listPublishingProfiles(controller.signal)
       .then((res) => {
-        if (!controller.signal.aborted) setSites(res.sites);
+        if (controller.signal.aborted) return;
+        setSites(res.sites);
+        if (res.sites[0] && !selectedSlug) setSelectedSlug(res.sites[0].slug);
       })
       .catch(() => {
         if (!controller.signal.aborted) setFormError("Could not load your verified listings.");
@@ -38,69 +119,118 @@ export function SabhaPostComposer({ onPublished, onCreateSite, onClose }: SabhaP
         if (!controller.signal.aborted) setLoadingProfiles(false);
       });
     return () => controller.abort();
-  }, [profileRefresh]);
+  }, [profileRefresh, selectedSlug]);
+
+  useEffect(() => {
+    if (!selectedSlug) {
+      setStoreItems([]);
+      return;
+    }
+    const controller = new AbortController();
+    api.getSite(selectedSlug, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setStoreItems(res.items || []);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [selectedSlug]);
+
+  useEffect(() => {
+    if (mentionQuery === null) {
+      setMentionHits([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      api.suggest({ q: mentionQuery || "cnc", limit: 5 }, controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted) setMentionHits(res.suggestions.filter((s) => s.kind === "business" || s.kind === "site"));
+        })
+        .catch(() => undefined);
+    }, 90);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [mentionQuery]);
+
+  const insertMention = (name: string) => {
+    editor?.chain().focus().insertContent(`@${name} `).run();
+    setMentionQuery(null);
+  };
 
   const handlePublish = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (publishingRef.current) return;
+    const bodyText = (editor?.getText() || "").trim();
+    if (bodyText.length < 10) {
+      setFormError("Please write at least 10 characters in the post details.");
+      return;
+    }
+
     publishingRef.current = true;
     setPublishing(true);
     setFormError(null);
 
-    const form = e.currentTarget;
-    const fd = new FormData(form);
-    const profileSlug = String(fd.get("profile_slug") || "");
-    const title = String(fd.get("title") || "").trim();
-    const tags = String(fd.get("tags") || "")
+    const tags = tagsInput
       .split(",")
-      .map((s) => s.trim())
+      .map((s) => s.replace(/^#/, "").trim())
       .filter(Boolean);
 
     try {
       const uploadedPhotos: string[] = [];
       for (const file of photos.slice(0, 6)) {
-        const up = await api.uploadSabhaPhoto(profileSlug, file);
+        const up = await api.uploadSabhaPhoto(selectedSlug, file);
         uploadedPhotos.push(up.photo_url);
       }
 
       let uploadedVideoUrl: string | null = null;
       if (videoFile) {
-        const vidUp = await api.uploadSabhaVideo(profileSlug, videoFile);
+        const vidUp = await api.uploadSabhaVideo(selectedSlug, videoFile);
         uploadedVideoUrl = vidUp.video_url;
       }
 
+      const fd = new FormData(e.currentTarget);
       const res = await api.createPost({
-        profile_slug: profileSlug,
-        post_type: String(fd.get("post_type") || "b2b_trade"),
-        title,
-        body: String(fd.get("body") || "").trim(),
-        city: String(fd.get("city") || "").trim() || null,
-        price_hint: String(fd.get("price_hint") || "").trim() || null,
-        moq_hint: String(fd.get("moq_hint") || "").trim() || null,
+        profile_slug: selectedSlug,
+        post_type: postType,
+        title: title.trim(),
+        body: bodyText,
+        city: cityInput.trim() || null,
+        price_hint: priceHint.trim() || null,
+        moq_hint: moqHint.trim() || null,
         photo_url: uploadedPhotos[0] || null,
         media_urls: uploadedPhotos,
         video_url: uploadedVideoUrl,
         promo_badge: promoBadge.trim() || null,
+        linked_item_id: linkedItemId || null,
         tags,
         genuineness_confirmed: fd.get("genuineness_confirmed") === "on",
       });
 
       if (alsoStory) {
-        const storyKind = uploadedVideoUrl ? "video" : promoBadge ? "promo" : "product";
+        const storyKind = uploadedVideoUrl ? "video" : promoBadge ? "promo" : linkedItemId ? "product" : "update";
         await api.createStory({
-          profile_slug: profileSlug,
+          profile_slug: selectedSlug,
           story_kind: storyKind,
-          headline: title.slice(0, 120),
-          caption: promoBadge ? `${promoBadge} · ${String(fd.get("price_hint") || "").trim()}`.trim() : undefined,
+          headline: title.trim().slice(0, 120),
+          caption: promoBadge ? `${promoBadge} ${priceHint}`.trim() : undefined,
           media_url: uploadedPhotos[0],
           video_url: uploadedVideoUrl || undefined,
         }).catch(() => undefined);
       }
 
-      form.reset();
+      localStorage.removeItem(DRAFT_KEY);
+      setTitle("");
+      setTagsInput("");
+      setPriceHint("");
+      setMoqHint("");
+      setCityInput("");
+      setLinkedItemId("");
       setPhotos([]);
       setVideoFile(undefined);
       setPromoBadge("");
+      editor?.commands.clearContent();
       onPublished(res.detail);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Could not publish post.");
@@ -116,11 +246,11 @@ export function SabhaPostComposer({ onPublished, onCreateSite, onClose }: SabhaP
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[var(--brand-gold)]" />
           <h2 className="font-heading text-sm font-bold text-[var(--ink-primary)]">
-            Create Sabha Post, Video Reel, or Promotion
+            Create Sabha Post, Video Reel, or Product Spotlight
           </h2>
         </div>
         <div className="flex items-center gap-3">
-          <button type="button" onClick={onCreateSite} className="text-xs font-semibold text-[var(--brand-gold)] hover:underline cursor-pointer">
+          <button type="button" onClick={onCreateSite} className="text-xs font-semibold text-[var(--gold-ink)] hover:underline cursor-pointer">
             Need a Free Site first? Create →
           </button>
           <button type="button" onClick={onClose} aria-label="Close composer" className="rounded-lg p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] cursor-pointer">
@@ -140,34 +270,164 @@ export function SabhaPostComposer({ onPublished, onCreateSite, onClose }: SabhaP
 
       <form onSubmit={handlePublish} className={sites.length ? "space-y-3" : "hidden"}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <select name="profile_slug" aria-label="Posting as" required className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs">
+          <select
+            name="profile_slug"
+            aria-label="Posting as"
+            required
+            value={selectedSlug}
+            onChange={(e) => setSelectedSlug(e.target.value)}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+          >
             {sites.map((s) => (
               <option key={s.slug} value={s.slug}>
                 {s.trade_name} ({s.city})
               </option>
             ))}
           </select>
-          <select name="post_type" aria-label="Post type" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs">
+          <select
+            name="post_type"
+            aria-label="Post type"
+            value={postType}
+            onChange={(e) => setPostType(e.target.value)}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+          >
             <option value="b2b_trade">B2B Trade / Wholesale / RFQ</option>
             <option value="b2c_offer">B2C Storefront Deal / Launch</option>
             <option value="company_news">Company News / Milestone</option>
           </select>
-          <input name="title" required minLength={3} maxLength={180} placeholder="Headline (e.g. Ready Stock: Stainless Steel CNC Valves — Live Factory Video)" className="sm:col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-          <input name="price_hint" placeholder="Price (optional, e.g. ₹240 / unit)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-          <input name="moq_hint" placeholder="MOQ / Availability (e.g. 100 pcs or Walk-in)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-          <input name="city" maxLength={80} placeholder="Target City (optional)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-          <input name="tags" placeholder="Tags comma-separated (cnc, export, pune)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+
+          <input
+            name="title"
+            required
+            minLength={3}
+            maxLength={180}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Headline (e.g. Ready Stock: Stainless Steel CNC Valves — Live Factory Video)"
+            className="sm:col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm font-medium"
+          />
+
+          {storeItems.length > 0 && (
+            <div className="sm:col-span-2 flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
+              <Package className="h-3.5 w-3.5 text-[var(--brand-gold)] shrink-0" />
+              <select
+                aria-label="Tag live store product"
+                value={linkedItemId}
+                onChange={(e) => setLinkedItemId(e.target.value)}
+                className="flex-1 bg-transparent text-xs text-[var(--ink-primary)] focus:outline-none"
+              >
+                <option value="">Optional: Tag a live Store Product / Service SKU…</option>
+                {storeItems.map((it) => (
+                  <option key={it.id} value={it.id}>
+                    {it.title} ({it.price_amount != null ? `${it.currency} ${it.price_amount}` : "RFQ"} · MOQ {it.moq})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <input
+            name="price_hint"
+            value={priceHint}
+            onChange={(e) => setPriceHint(e.target.value)}
+            placeholder="Price (optional, e.g. ₹240 / unit)"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs font-mono-tabular"
+          />
+          <input
+            name="moq_hint"
+            value={moqHint}
+            onChange={(e) => setMoqHint(e.target.value)}
+            placeholder="MOQ / Availability (e.g. 100 pcs or Walk-in)"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs font-mono-tabular"
+          />
+          <input
+            name="city"
+            maxLength={80}
+            value={cityInput}
+            onChange={(e) => setCityInput(e.target.value)}
+            placeholder="Target City (optional)"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+          />
+          <input
+            name="tags"
+            value={tagsInput}
+            onChange={(e) => setTagsInput(e.target.value)}
+            placeholder="Tags comma-separated (cnc, export, pune)"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
+          />
         </div>
 
-        <textarea
-          name="body"
-          required
-          minLength={10}
-          maxLength={3000}
-          rows={3}
-          placeholder="Share genuine product specifications, pricing, stock readiness, or promotions…"
-          className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
-        />
+        {/* Rich Tiptap Business Post Editor */}
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] focus-within:border-[var(--border-gold)] transition">
+          <div className="flex flex-wrap items-center gap-1 border-b border-[var(--border-subtle)] px-2.5 py-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => editor?.chain().focus().toggleBold().run()}
+              aria-label="Bold text"
+              className={`rounded-lg p-1.5 cursor-pointer ${editor?.isActive("bold") ? "bg-[var(--accent-soft)] text-[var(--gold-ink)]" : "text-[var(--ink-muted)] hover:bg-[var(--bg-hover)]"}`}
+            >
+              <Bold className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => editor?.chain().focus().toggleItalic().run()}
+              aria-label="Italic text"
+              className={`rounded-lg p-1.5 cursor-pointer ${editor?.isActive("italic") ? "bg-[var(--accent-soft)] text-[var(--gold-ink)]" : "text-[var(--ink-muted)] hover:bg-[var(--bg-hover)]"}`}
+            >
+              <Italic className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => editor?.chain().focus().toggleBulletList().run()}
+              aria-label="Bullet list"
+              className={`rounded-lg p-1.5 cursor-pointer ${editor?.isActive("bulletList") ? "bg-[var(--accent-soft)] text-[var(--gold-ink)]" : "text-[var(--ink-muted)] hover:bg-[var(--bg-hover)]"}`}
+            >
+              <List className="h-3.5 w-3.5" />
+            </button>
+            <span className="mx-1 h-4 w-px bg-[var(--border-subtle)]" />
+            <button
+              type="button"
+              onClick={() => setMentionQuery((q) => (q === null ? "" : null))}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink-secondary)] hover:border-[var(--border-gold)] cursor-pointer"
+            >
+              <AtSign className="h-3 w-3 text-[var(--brand-gold)]" /> Mention Business
+            </button>
+            <button
+              type="button"
+              onClick={() => setTagsInput((t) => (t ? `${t}, verified-supplier` : "verified-supplier"))}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink-secondary)] hover:border-[var(--border-gold)] cursor-pointer"
+            >
+              <Hash className="h-3 w-3 text-[var(--brand-gold)]" /> Add Tag
+            </button>
+          </div>
+
+          {mentionQuery !== null && (
+            <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 space-y-2">
+              <input
+                value={mentionQuery}
+                onChange={(e) => setMentionQuery(e.target.value)}
+                placeholder="Type a business or professional name to mention…"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs"
+              />
+              {mentionHits.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {mentionHits.map((m) => (
+                    <button
+                      key={`${m.kind}-${m.text}`}
+                      type="button"
+                      onClick={() => insertMention(m.text)}
+                      className="rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--gold-ink)] cursor-pointer"
+                    >
+                      @{m.text}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <EditorContent editor={editor} />
+        </div>
 
         {/* Promo Badge Pills */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -179,7 +439,7 @@ export function SabhaPostComposer({ onPublished, onCreateSite, onClose }: SabhaP
               key={preset || "none"}
               type="button"
               onClick={() => setPromoBadge(preset)}
-              className={`rounded-full px-2.5 py-1 text-[10px] font-semibold border transition cursor-pointer ${
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition cursor-pointer ${
                 promoBadge === preset
                   ? "border-[var(--border-gold)] bg-[var(--accent)] text-[var(--accent-ink)]"
                   : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
@@ -190,16 +450,16 @@ export function SabhaPostComposer({ onPublished, onCreateSite, onClose }: SabhaP
           ))}
         </div>
 
-        {/* Rich Media Uploads: Multi-Photo + Product Video Reel */}
+        {/* Rich Media Uploads + Previews */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <label className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--brand-gold)] cursor-pointer">
+          <label className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--gold-ink)] cursor-pointer">
             <Camera className="h-3.5 w-3.5" />
             <span>{photos.length > 0 ? `${photos.length} Photo(s) Ready` : "Add Photos (Carousel up to 6)"}</span>
             <input
               type="file"
               multiple
               accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setPhotos(Array.from(e.target.files || []).slice(0, 6))}
+              onChange={(e) => setPhotos((prev) => [...prev, ...Array.from(e.target.files || [])].slice(0, 6))}
               className="hidden"
             />
           </label>
@@ -220,9 +480,27 @@ export function SabhaPostComposer({ onPublished, onCreateSite, onClose }: SabhaP
               onChange={(e) => setAlsoStory(e.target.checked)}
               className="accent-[var(--accent)]"
             />
-            Also highlight in 24h Gold Stories
+            Also highlight in Live Business Stories
           </label>
         </div>
+
+        {photoPreviews.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {photoPreviews.map((p, idx) => (
+              <div key={p.url} className="relative h-16 w-16 overflow-hidden rounded-xl border border-[var(--border-gold)]">
+                <img src={p.url} alt={p.name} className="h-full w-full object-cover" />
+                <button
+                  type="button"
+                  aria-label={`Remove ${p.name}`}
+                  onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                  className="absolute right-0.5 top-0.5 rounded-full bg-black/75 p-0.5 text-white cursor-pointer"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         <label className="flex items-start gap-2.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] p-3 text-xs cursor-pointer">
           <input type="checkbox" name="genuineness_confirmed" required className="mt-0.5 accent-[var(--accent)]" />
@@ -231,7 +509,7 @@ export function SabhaPostComposer({ onPublished, onCreateSite, onClose }: SabhaP
           </span>
         </label>
 
-        <button type="submit" disabled={publishing} className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer">
+        <button type="submit" disabled={publishing} className="min-h-10 rounded-full bg-[var(--accent)] px-6 py-2 text-xs font-bold text-[var(--accent-ink)] cursor-pointer">
           {publishing ? "Publishing…" : "Publish to Chanikya Sabha"}
         </button>
       </form>
