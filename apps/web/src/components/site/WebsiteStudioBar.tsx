@@ -1,8 +1,15 @@
 import { useState } from "react";
-import { Check, LayoutTemplate, Palette, Save, Sparkles, X } from "lucide-react";
+import { Check, LayoutTemplate, Palette, Save, Sparkles, Type, X } from "lucide-react";
 import { api } from "../../api/client";
 import type { BusinessSiteProfile, WebsiteTemplateKey } from "../../types";
-import { ACCENT_THEMES, WEBSITE_TEMPLATES } from "./templateConfigs";
+import {
+  ACCENT_THEMES,
+  FONT_PRESETS,
+  type FontPresetKey,
+  SHOWCASE_STYLES,
+  type ShowcaseStyleKey,
+  WEBSITE_TEMPLATES,
+} from "./templateConfigs";
 import { CustomDomainCard } from "./CustomDomainCard";
 
 interface WebsiteStudioBarProps {
@@ -25,6 +32,8 @@ export function WebsiteStudioBar({ profile, canManage, onUpdated, onClose }: Web
   const initialCfg = (profile.studio_config || {}) as Record<string, unknown>;
   const [templateKey, setTemplateKey] = useState<WebsiteTemplateKey>(profile.template_key || "modern_classic");
   const [accent, setAccent] = useState<"gold" | "emerald" | "slate" | "monochrome">(profile.brand_accent || "gold");
+  const [fontPreset, setFontPreset] = useState<FontPresetKey>((initialCfg.font_preset as FontPresetKey) || "signature");
+  const [showcaseStyle, setShowcaseStyle] = useState<ShowcaseStyleKey>((initialCfg.showcase_style as ShowcaseStyleKey) || "lookbook");
   const [ctaLabel, setCtaLabel] = useState(profile.primary_cta_label || "");
   const [tagline, setTagline] = useState(profile.tagline || "");
   const [announcement, setAnnouncement] = useState(String(initialCfg.announcement_banner || ""));
@@ -43,6 +52,8 @@ export function WebsiteStudioBar({ profile, canManage, onUpdated, onClose }: Web
     const nextStudioConfig = {
       ...initialCfg,
       ...sections,
+      font_preset: fontPreset,
+      showcase_style: showcaseStyle,
       announcement_banner: announcement.trim() || undefined,
     };
     if (!canManage) {
@@ -173,7 +184,53 @@ export function WebsiteStudioBar({ profile, canManage, onUpdated, onClose }: Web
         />
       </div>
 
-      {/* 3. Section Visibility Toggles */}
+      {/* 3. Brand Typography Studio & Default Store Container Style */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-gold uppercase tracking-wider">
+            <Type className="w-3.5 h-3.5" /> Website Font Style
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {FONT_PRESETS.map((fp) => (
+              <button
+                key={fp.key}
+                type="button"
+                onClick={() => setFontPreset(fp.key)}
+                title={fp.bestFor}
+                className={`px-3 py-1.5 rounded-xl border text-left transition cursor-pointer ${
+                  fontPreset === fp.key ? "border-gold bg-gold/15 text-ink" : "border-border bg-surface-2 text-ink-dim"
+                }`}
+              >
+                <div className="text-xs font-bold">{fp.name}</div>
+                <div className="text-[10px] opacity-80">{fp.sample}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-gold uppercase tracking-wider">
+            <LayoutTemplate className="w-3.5 h-3.5" /> Default Product Showcase Container
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {SHOWCASE_STYLES.map((st) => (
+              <button
+                key={st.key}
+                type="button"
+                onClick={() => setShowcaseStyle(st.key)}
+                title={st.summary}
+                className={`px-3 py-1.5 rounded-full border text-xs font-semibold transition cursor-pointer ${
+                  showcaseStyle === st.key ? "border-gold bg-gold text-black" : "border-border bg-surface-2 text-ink-dim"
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Section Visibility Toggles */}
       <div className="space-y-1.5">
         <div className="text-xs font-medium text-ink-dim">Visible Website Sections</div>
         <div className="flex flex-wrap gap-2">

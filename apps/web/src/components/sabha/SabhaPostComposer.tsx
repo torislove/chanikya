@@ -32,6 +32,75 @@ interface SabhaPostComposerProps {
 const DRAFT_KEY = "chanikya.sabha.draft.v1";
 const PROMO_PRESETS = ["", "Flash Deal", "Wholesale Offer", "New Arrival", "Demo Live", "Limited Stock"];
 
+const QUICK_POST_TEMPLATES = [
+  {
+    id: "stock",
+    label: "New Stock Arrival",
+    postType: "b2c_offer",
+    promo: "New Arrival",
+    title: "Fresh Stock Ready for Dispatch — Direct Storefront Price",
+    price: "₹499 / unit",
+    moq: "10 units",
+    tags: "new-stock, ready-dispatch, verified",
+    body: "Fresh batch inspected and ready for immediate local pickup or courier dispatch. Message on WhatsApp or tap Open Product to order directly with 0% commission.",
+  },
+  {
+    id: "bulk",
+    label: "B2B Container Lot",
+    postType: "b2b_trade",
+    promo: "Wholesale Offer",
+    title: "B2B Wholesale Bulk Lot Ready (FCL / Pallet Export Quality)",
+    price: "Request Quote",
+    moq: "500 units / 1 Pallet",
+    tags: "b2b, wholesale, bulk, export",
+    body: "Factory-direct pricing with lab/quality certificate attached. Tiered discounts available for 500+, 2,000+, and 20ft container quantities.",
+  },
+  {
+    id: "deal",
+    label: "Weekend Store Deal",
+    postType: "b2c_offer",
+    promo: "Flash Deal",
+    title: "Weekend Special Store Offer — Direct Walk-In & Online Savings",
+    price: "Flat 15% Off",
+    moq: "Walk-in / 1 unit",
+    tags: "weekend-deal, local-offer",
+    body: "Exclusive weekend pricing across our flagship items and appointments. Book via WhatsApp or start a live video walk-in call directly from our store.",
+  },
+  {
+    id: "video",
+    label: "Video Product Demo",
+    postType: "company_news",
+    promo: "Demo Live",
+    title: "Watch Live Factory Floor & Quality Check Reel",
+    price: "",
+    moq: "Custom Orders Open",
+    tags: "video-demo, quality-check",
+    body: "See our real machine tolerance, materials, and packaging process before ordering. Start an instant WebRTC video call from this post to inspect samples live.",
+  },
+  {
+    id: "service",
+    label: "Pro Consultation",
+    postType: "b2c_offer",
+    promo: "",
+    title: "1-on-1 Advisory & Assessment Slots Open This Week",
+    price: "₹1,500 / session",
+    moq: "1 Appointment",
+    tags: "consultation, advisory, verified-pro",
+    body: "Transparent fixed-fee consultation available in person or via built-in Chanikya HD video call with screen sharing.",
+  },
+  {
+    id: "partner",
+    label: "Distributors / Hiring",
+    postType: "company_news",
+    promo: "Limited Stock",
+    title: "Seeking Regional Dealers, Distributors & Verified Suppliers",
+    price: "Direct Margin",
+    moq: "Territory Exclusive",
+    tags: "distributors, b2b-partner, expansion",
+    body: "We are expanding city distribution partners and sourcing verified raw material OEMs. Add us to your Chanikya Circle or call us directly.",
+  },
+];
+
 export function SabhaPostComposer({ initialMode = "default", onPublished, onCreateSite, onClose }: SabhaPostComposerProps) {
   const [sites, setSites] = useState<Pick<BusinessSiteProfile, "slug" | "trade_name" | "city">[]>([]);
   const [selectedSlug, setSelectedSlug] = useState("");
@@ -269,6 +338,28 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
       <ListingClaimForm onClaimed={() => setProfileRefresh((v) => v + 1)} />
 
       <form onSubmit={handlePublish} className={sites.length ? "space-y-3" : "hidden"}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-bold text-[var(--gold-ink)] me-1">1-Click Templates:</span>
+          {QUICK_POST_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              onClick={() => {
+                setPostType(tpl.postType);
+                setPromoBadge(tpl.promo);
+                setTitle(tpl.title);
+                if (tpl.price) setPriceHint(tpl.price);
+                setMoqHint(tpl.moq);
+                setTagsInput(tpl.tags);
+                editor?.commands.setContent(`<p>${tpl.body}</p>`);
+              }}
+              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--gold-ink)] cursor-pointer transition"
+            >
+              + {tpl.label}
+            </button>
+          ))}
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2">
           <select
             name="profile_slug"

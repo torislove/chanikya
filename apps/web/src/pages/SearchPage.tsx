@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
+  Columns3,
   Download,
   ExternalLink,
+  LayoutGrid,
   Map as MapIcon,
   MessageCircle,
   Phone,
   Radio,
   Search,
   Sparkles,
+  Table2,
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
@@ -38,6 +41,7 @@ export function SearchPage() {
   const [kind, setKind] = useState(params.get("kind") || "");
   const [mode, setMode] = useState<SearchMode>((params.get("mode") as SearchMode) || "auto");
   const [showMap, setShowMap] = useState(true);
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
 
   const [pillars, setPillars] = useState<PillarItem[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -285,7 +289,29 @@ export function SearchPage() {
           </span>
         </div>
         {total > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-0.5">
+              <button
+                type="button"
+                aria-pressed={viewMode === "cards"}
+                onClick={() => setViewMode("cards")}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                  viewMode === "cards" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-muted)]"
+                }`}
+              >
+                <LayoutGrid className="h-3 w-3" /> Cards
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "table"}
+                onClick={() => setViewMode("table")}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                  viewMode === "table" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-muted)]"
+                }`}
+              >
+                <Table2 className="h-3 w-3" /> Spec Table
+              </button>
+            </div>
             <a
               href={`/export/csv?q=${encodeURIComponent(q)}&country=${encodeURIComponent(filterCountry)}`}
               className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 hover:border-[var(--border-gold)]"
@@ -337,6 +363,70 @@ export function SearchPage() {
               <p className="text-xs text-[var(--ink-muted)]">
                 Widen your city/category filter, trigger Live Refresh, or add the business yourself.
               </p>
+            </div>
+          ) : viewMode === "table" ? (
+            <div className="overflow-x-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]">
+              <table className="w-full text-start text-xs">
+                <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--gold-ink)]">
+                  <tr>
+                    <th className="px-3.5 py-2.5 font-bold">Business</th>
+                    <th className="px-3.5 py-2.5 font-bold">Location</th>
+                    <th className="px-3.5 py-2.5 font-bold">Verified Contact</th>
+                    <th className="px-3.5 py-2.5 font-bold">Trust / Proof</th>
+                    <th className="px-3.5 py-2.5 font-bold text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {[...liveCards, ...displayedCards].map((card, i) => {
+                    const saved = vault.businesses.some((b) => b.id === card.id);
+                    const waHref =
+                      card.primary_contact && (card.primary_contact_type === "phone" || card.primary_contact_type === "whatsapp")
+                        ? `https://wa.me/${card.primary_contact.replace(/[^0-9]/g, "")}`
+                        : null;
+                    return (
+                      <tr key={`${card.id}-tbl-${i}`} onMouseEnter={() => setSelectedId(card.id)} className="hover:bg-[var(--bg-hover)]">
+                        <td className="px-3.5 py-2.5">
+                          <button type="button" onClick={() => setDrawerId(card.id)} className="font-semibold text-[var(--ink-primary)] hover:underline cursor-pointer text-start">
+                            {card.name}
+                          </button>
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[var(--ink-muted)]">
+                          {[card.city, formatCountry(card.country)].filter(Boolean).join(", ")}
+                        </td>
+                        <td className="px-3.5 py-2.5 font-mono-tabular">
+                          {card.primary_contact || "—"}
+                        </td>
+                        <td className="px-3.5 py-2.5">
+                          <VerificationBadge level={card.verification_level} />
+                        </td>
+                        <td className="px-3.5 py-2.5">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {waHref && (
+                              <a href={waHref} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[var(--ok)] px-2.5 py-1 text-[10px] font-semibold text-white">
+                                WhatsApp
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => toggleSaveBusiness(card)}
+                              className="rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[10px] font-semibold cursor-pointer"
+                            >
+                              {saved ? "Saved" : "Save"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDrawerId(card.id)}
+                              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-ink)] cursor-pointer"
+                            >
+                              <Columns3 className="h-3 w-3" /> Details
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">

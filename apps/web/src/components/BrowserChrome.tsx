@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Bookmark,
   Building2,
   Globe,
+  Languages,
   LogIn,
   Megaphone,
   Moon,
@@ -18,6 +20,7 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
+import { CHANIKYA_LANGUAGES, type LangCode, applyLanguageDirection } from "../i18n";
 import type { ChanikyaAccount } from "../types";
 import { AuthModal } from "./sabha/AuthModal";
 
@@ -31,15 +34,16 @@ const COUNTRIES = [
 ];
 
 const NAV_LINKS = [
-  { route: "/search", label: "Businesses" },
-  { route: "/sites", label: "Websites & Stores" },
-  { route: "/feed", label: "Chanikya Sabha" },
-  { route: "/groups", label: "Groups" },
-  { route: "/jobs", label: "Jobs" },
-  { route: "/vault", label: "Saved" },
+  { route: "/search", key: "nav_businesses", fallback: "Businesses" },
+  { route: "/sites", key: "nav_sites", fallback: "Websites & Stores" },
+  { route: "/feed", key: "nav_sabha", fallback: "Chanikya Sabha" },
+  { route: "/groups", key: "nav_groups", fallback: "Groups" },
+  { route: "/jobs", key: "nav_jobs", fallback: "Jobs" },
+  { route: "/vault", key: "nav_vault", fallback: "Saved" },
 ];
 
 export function BrowserChrome({ children }: { children: React.ReactNode }) {
+  const { t, i18n } = useTranslation();
   const {
     theme,
     toggleTheme,
@@ -142,7 +146,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
                       : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
-                  {item.label}
+                  {t(item.key, item.fallback)}
                   {active && (
                     <span className="absolute inset-x-0 bottom-0 h-0.5 bg-[var(--brand-gold)]" />
                   )}
@@ -159,8 +163,8 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
               className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink)] hover:opacity-90 transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span className="sm:hidden">Free Site</span>
-              <span className="hidden sm:inline">Create Free Site</span>
+              <span className="sm:hidden">{t("cta_free_site_short", "Free Site")}</span>
+              <span className="hidden sm:inline">{t("cta_create_site", "Create Free Site")}</span>
             </button>
 
             <button
@@ -216,6 +220,26 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
               <Search className="h-3.5 w-3.5" />
               <kbd className="font-mono-tabular text-[10px]">⌘K</kbd>
             </button>
+
+            <div className="flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2 py-1 text-xs">
+              <Languages className="h-3.5 w-3.5 text-[var(--brand-gold)] shrink-0" />
+              <select
+                aria-label="Language"
+                value={i18n.language || "en"}
+                onChange={(e) => {
+                  const next = e.target.value as LangCode;
+                  applyLanguageDirection(next);
+                  void i18n.changeLanguage(next);
+                }}
+                className="bg-transparent text-xs text-[var(--ink-secondary)] focus:outline-none cursor-pointer max-w-[5.2rem]"
+              >
+                {CHANIKYA_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} className="bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+                    {l.native}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <div className="hidden md:flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs">
               <Globe className="h-3.5 w-3.5 text-[var(--ink-muted)]" />

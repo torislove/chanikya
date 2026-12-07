@@ -1,6 +1,10 @@
-import React, { useMemo, useState } from "react";
-import { Camera, Plus, Share2, Store } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Camera, Plus, Printer, Search, Store } from "lucide-react";
 import type { BusinessSiteProfile, StoreItem } from "../../types";
+import { BulkMatrixTable } from "./containers/BulkMatrixTable";
+import { ProductShowcaseViews } from "./containers/ProductShowcaseViews";
+import { SHOWCASE_STYLES, type ShowcaseStyleKey } from "./templateConfigs";
 
 interface SiteStorefrontSectionProps {
   profile: BusinessSiteProfile;
@@ -27,15 +31,37 @@ export function SiteStorefrontSection({
   onInquire,
   onShareItem,
 }: SiteStorefrontSectionProps) {
+  const { t } = useTranslation();
+  const studioStyle = ((profile.studio_config || {}) as Record<string, unknown>).showcase_style as ShowcaseStyleKey | undefined;
+  const [showcaseStyle, setShowcaseStyle] = useState<ShowcaseStyleKey>(studioStyle || "lookbook");
   const [tradeFilter, setTradeFilter] = useState<"all" | "b2c" | "b2b">("all");
+  const [storeQuery, setStoreQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"default" | "price_asc" | "moq_asc">("default");
   const [showAddItem, setShowAddItem] = useState(false);
   const [newItemPhoto, setNewItemPhoto] = useState<File | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (studioStyle) setShowcaseStyle(studioStyle);
+  }, [studioStyle]);
+
   const visibleItems = useMemo(() => {
-    if (tradeFilter === "all") return items;
-    return items.filter((it) => it.trade_mode === tradeFilter || it.trade_mode === "both");
-  }, [items, tradeFilter]);
+    const q = storeQuery.trim().toLowerCase();
+    const list = items.filter((it) => {
+      if (tradeFilter !== "all" && it.trade_mode !== tradeFilter && it.trade_mode !== "both") return false;
+      if (q && ![it.title, it.description, it.category, it.sku_code].filter(Boolean).join(" ").toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+    if (sortBy === "price_asc") {
+      return [...list].sort((a, b) => (a.price_amount ?? 1e12) - (b.price_amount ?? 1e12));
+    }
+    if (sortBy === "moq_asc") {
+      return [...list].sort((a, b) => a.moq - b.moq);
+    }
+    return list;
+  }, [items, tradeFilter, storeQuery, sortBy]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -52,12 +78,12 @@ export function SiteStorefrontSection({
   };
 
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-heading text-base font-bold">
           <Store className="h-4 w-4 text-[var(--brand-gold)]" /> {heading} ({visibleItems.length})
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="no-print flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-0.5 text-[11px]">
             {(
               [
@@ -82,6 +108,13 @@ export function SiteStorefrontSection({
           </div>
           <button
             type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-secondary)] hover:border-[var(--border-gold)] cursor-pointer"
+          >
+            <Printer className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> {t("print_catalog", "Print / PDF Line Sheet")}
+          </button>
+          <button
+            type="button"
             onClick={() => setShowAddItem(!showAddItem)}
             className="inline-flex items-center gap-1 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
           >
@@ -90,8 +123,53 @@ export function SiteStorefrontSection({
         </div>
       </div>
 
+      {/* Multi-Container Showcase Switcher + Search Inside Store */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {SHOWCASE_STYLES.map((st) => (
+            <button
+              key={st.key}
+              type="button"
+              aria-pressed={showcaseStyle === st.key}
+              onClick={() => setShowcaseStyle(st.key)}
+              title={st.summary}
+              className={`rounded-full px-3 py-1 text-[11px] font-semibold border transition cursor-pointer ${
+                showcaseStyle === st.key
+                  ? "border-[var(--border-gold)] bg-[var(--accent)] text-[var(--accent-ink)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
+              }`}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1 text-xs">
+            <Search className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+            <input
+              aria-label="Filter store catalog"
+              value={storeQuery}
+              onChange={(e) => setStoreQuery(e.target.value)}
+              placeholder="Search SKUs in store…"
+              className="w-36 bg-transparent text-xs focus:outline-none"
+            />
+          </div>
+          <select
+            aria-label="Sort store catalog"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "default" | "price_asc" | "moq_asc")}
+            className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1 text-xs"
+          >
+            <option value="default">Featured Order</option>
+            <option value="price_asc">Lowest Price</option>
+            <option value="moq_asc">Lowest MOQ</option>
+          </select>
+        </div>
+      </div>
+
       {showAddItem && (
-        <form onSubmit={handleSubmit} className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-4 space-y-3">
+        <form onSubmit={handleSubmit} className="no-print rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-3">
             <input name="title" required placeholder="Product or Service Title *" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
             <input name="category" placeholder="Category (e.g. Bulk Boxes, Dental)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
@@ -130,84 +208,24 @@ export function SiteStorefrontSection({
         </form>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        {visibleItems.map((item) => {
-          const isHighlighted = highlightedItemId === item.id;
-          const itemPriceText =
-            item.price_amount != null ? `${item.currency} ${item.price_amount.toLocaleString()}/${item.unit}` : "Quote";
-          const itemWaHref = waDigits
-            ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Hi ${profile.trade_name}, I saw "${item.title}" (${itemPriceText}) on your Chanikya Store.`)}`
-            : null;
-          return (
-            <div
-              key={item.id}
-              className={`flex flex-col justify-between gap-3 rounded-2xl border bg-[var(--bg-panel)] overflow-hidden transition ${
-                isHighlighted ? "border-2 border-[var(--brand-gold)] ring-2 ring-[var(--brand-gold)]/25" : "border-[var(--border-subtle)]"
-              }`}
-            >
-              {item.image_url && (
-                <img src={item.image_url} alt={item.title} className="w-full h-40 object-cover border-b border-[var(--border-subtle)]" loading="lazy" />
-              )}
-              <div className="p-4 flex flex-col justify-between gap-3 flex-1">
-                <div className="space-y-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{item.title}</h3>
-                    <span className="rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--brand-gold)] shrink-0">
-                      {item.trade_mode}
-                    </span>
-                  </div>
-                  {item.description && <p className="text-xs text-[var(--ink-secondary)]">{item.description}</p>}
-                  {(item.delivery_time || item.warranty_note) && (
-                    <div className="text-[11px] text-[var(--ink-muted)]">
-                      {[item.delivery_time, item.warranty_note].filter(Boolean).join(" · ")}
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
-                  <div>
-                    <div className="font-mono-tabular text-sm font-bold text-[var(--ink-primary)]">
-                      {item.price_amount != null ? `${item.currency} ${item.price_amount.toLocaleString()}` : "Request Quote"}
-                      <span className="text-xs font-normal text-[var(--ink-muted)]"> / {item.unit}</span>
-                    </div>
-                    <div className="text-[11px] text-[var(--ink-muted)]">MOQ: {item.moq} {item.unit}</div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onShareItem(item)}
-                      title="Share to Chanikya Sabha, WhatsApp, or Copy Link"
-                      className="inline-flex items-center gap-1 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--brand-gold)] hover:opacity-90 cursor-pointer"
-                    >
-                      <Share2 className="h-3 w-3" /> Share
-                    </button>
-                    <label title="Upload product photo (up to 5)" className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--ink-muted)] hover:border-[var(--border-gold)] hover:text-[var(--brand-gold)] cursor-pointer">
-                      <Camera className="h-3 w-3" /> Photo
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={(e) => void onUploadItemPhoto(item.id, e.target.files?.[0])}
-                        className="hidden"
-                      />
-                    </label>
-                    {itemWaHref && (
-                      <a href={itemWaHref} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[var(--ok)] px-3 py-1.5 text-xs font-semibold text-white">
-                        WhatsApp
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onInquire(item)}
-                      className="rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
-                    >
-                      {item.trade_mode === "b2b" ? "B2B Quote" : "Order"}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {visibleItems.length === 0 ? (
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-6 text-center text-xs text-[var(--ink-muted)]">
+          No products or services match your store filter yet.
+        </div>
+      ) : showcaseStyle === "bulk_matrix" ? (
+        <BulkMatrixTable profile={profile} items={visibleItems} waDigits={waDigits} onInquire={onInquire} />
+      ) : (
+        <ProductShowcaseViews
+          styleKey={showcaseStyle}
+          profile={profile}
+          items={visibleItems}
+          waDigits={waDigits}
+          highlightedItemId={highlightedItemId}
+          onUploadItemPhoto={onUploadItemPhoto}
+          onInquire={onInquire}
+          onShareItem={onShareItem}
+        />
+      )}
     </section>
   );
 }

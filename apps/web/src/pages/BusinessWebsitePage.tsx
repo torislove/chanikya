@@ -205,6 +205,7 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
   const accentTheme = ACCENT_THEMES[profile.brand_accent || "gold"] || ACCENT_THEMES.gold;
   const studioCfg = (profile.studio_config || {}) as Record<string, unknown>;
   const announcementBanner = typeof studioCfg.announcement_banner === "string" ? studioCfg.announcement_banner : "";
+  const fontPreset = typeof studioCfg.font_preset === "string" ? studioCfg.font_preset : "signature";
   const primaryCta = profile.primary_cta_label || templateMeta.defaultCta;
   const ext = (profile.extended_details || {}) as Record<string, unknown>;
   const countryVer = (profile.country_verification || {}) as Record<string, unknown>;
@@ -216,7 +217,7 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
     : [];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 space-y-6">
+    <div className={`mx-auto max-w-5xl px-4 py-6 space-y-6 font-studio-${fontPreset}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={() => navigate("/sites")} className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer">
           <ArrowLeft className="h-3.5 w-3.5" /> All Websites &amp; Stores

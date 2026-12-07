@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ArrowRight,
   Briefcase,
@@ -45,6 +46,7 @@ const SUGGESTION_KIND: Partial<Record<WebSearchMode, SuggestItem["kind"]>> = {
 };
 
 export function HomePage() {
+  const { t } = useTranslation();
   const { navigate, setXrayOpen, setBuddhiOpen, askBuddhi, addRecentSearch, userLocation } = useAppState();
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<WebSearchMode>("all");
@@ -80,10 +82,10 @@ export function HomePage() {
           />
           <div className="space-y-1.5">
             <h1 className="font-heading text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
-              Your world of business.
+              {t("home_headline", "Your world of business.")}
             </h1>
             <p className="mx-auto max-w-xl text-sm text-[var(--ink-muted)]">
-              Search, discover, connect and accomplish.
+              {t("home_sub", "Search, discover, connect and accomplish.")}
             </p>
           </div>
         </header>
@@ -94,7 +96,7 @@ export function HomePage() {
             onQueryChange={setQuery}
             onSubmit={(text) => handleSearchSubmit(text, mode)}
             allowSuggestion={(item) => mode === "all" || item.kind === "correction" || item.kind === SUGGESTION_KIND[mode]}
-            placeholder="Search anything or ask AI…"
+            placeholder={t("search_placeholder", "Search anything or ask AI…")}
           />
           <SearchModes mode={mode} onChange={setMode} />
 
@@ -283,6 +285,15 @@ export function HomePage() {
             </div>
           </section>
         </div>
+
+        <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--accent-soft)] p-4 text-center">
+          <div className="text-xs font-bold text-[var(--gold-ink)]">
+            {t("benefits_zero_fee", "0% Commissions · Direct Buyer Contact · Free Websites, Circles & HD Video Calls")}
+          </div>
+          <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+            6 Multi-Container Storefronts · 10 Regional &amp; Global Languages · 5 Brand Font Studios · Side-by-Side Product Comparison &amp; Multi-Item RFQ Cart
+          </p>
+        </section>
       </div>
     </div>
   );

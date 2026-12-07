@@ -104,6 +104,25 @@ export const ACCENT_THEMES: Record<
   },
 };
 
+export type FontPresetKey = "signature" | "industrial" | "luxury" | "enterprise" | "retail";
+export type ShowcaseStyleKey = "lookbook" | "bento" | "bulk_matrix" | "video_shelf" | "service_tiers";
+
+export const FONT_PRESETS: Array<{ key: FontPresetKey; name: string; sample: string; bestFor: string }> = [
+  { key: "signature", name: "Chanikya Signature", sample: "Plus Jakarta + Inter", bestFor: "Modern all-purpose business" },
+  { key: "industrial", name: "Industrial Precision", sample: "Space Grotesk", bestFor: "CNC, SaaS, Solar, Factories" },
+  { key: "luxury", name: "Editorial Luxury", sample: "Playfair Display", bestFor: "Jewellery, Interiors, Fashion" },
+  { key: "enterprise", name: "Enterprise Trust", sample: "IBM Plex Sans", bestFor: "CA, Legal, Logistics, Exports" },
+  { key: "retail", name: "Warm Storefront", sample: "Poppins + Inter", bestFor: "Clinics, Food, Retail Shops" },
+];
+
+export const SHOWCASE_STYLES: Array<{ key: ShowcaseStyleKey; label: string; summary: string }> = [
+  { key: "lookbook", label: "Lookbook Gallery", summary: "Swipeable photo cards with hover quick-actions" },
+  { key: "bento", label: "Bento Showcase", summary: "Large flagship hero SKU + spec grid" },
+  { key: "bulk_matrix", label: "B2B Container Matrix", summary: "Tiered MOQ, FCL/bulk breaks & quick RFQ cart" },
+  { key: "video_shelf", label: "Video Demo Shelf", summary: "Video-first factory & product showcase" },
+  { key: "service_tiers", label: "Service Packages", summary: "Clinic / Pro consultation tiers & instant booking" },
+];
+
 export function getTemplateMeta(key?: string | null): WebsiteTemplateMeta {
   return WEBSITE_TEMPLATES.find((t) => t.key === key) || WEBSITE_TEMPLATES[5];
 }

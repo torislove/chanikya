@@ -7,17 +7,20 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Columns3,
   Expand,
   Heart,
   MessageCircle,
   Share2,
   ShieldCheck,
+  ShoppingBag,
   Store,
   Tag,
   ThumbsUp,
   UserPlus,
   Video,
 } from "lucide-react";
+import { useTradeTray } from "../../context/TradeTrayContext";
 import { VerificationBadge, formatCountry } from "../Badges";
 import type { BusinessPost } from "../../types";
 
@@ -51,6 +54,7 @@ export function SabhaPostCard({
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [slideIdx, setSlideIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const { toggleCompare, isCompared, addToCart } = useTradeTray();
 
   const photos = (post.media_urls && post.media_urls.length > 0)
     ? post.media_urls
@@ -239,13 +243,67 @@ export function SabhaPostCard({
               <span className="text-[11px] font-normal text-[var(--ink-muted)] ml-2">MOQ: {linked.moq} {linked.unit}</span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate(`/b/${post.profile_slug}?item=${encodeURIComponent(linked.id)}`)}
-            className="min-h-10 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] shrink-0 cursor-pointer"
-          >
-            Open Product →
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                toggleCompare({
+                  id: linked.id,
+                  title: linked.title,
+                  profile_slug: post.profile_slug,
+                  trade_name: post.trade_name,
+                  city: post.city,
+                  country: post.country,
+                  whatsapp: post.whatsapp,
+                  price_amount: linked.price_amount,
+                  currency: linked.currency,
+                  unit: linked.unit,
+                  moq: linked.moq,
+                  trade_mode: linked.trade_mode,
+                  image_url: linked.image_url,
+                  delivery_time: linked.delivery_time,
+                })
+              }
+              className={`min-h-9 inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-bold cursor-pointer ${
+                isCompared(linked.id)
+                  ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
+              }`}
+            >
+              <Columns3 className="h-3 w-3" /> {isCompared(linked.id) ? "Comparing" : "Compare"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                addToCart({
+                  id: linked.id,
+                  title: linked.title,
+                  profile_slug: post.profile_slug,
+                  trade_name: post.trade_name,
+                  city: post.city,
+                  country: post.country,
+                  whatsapp: post.whatsapp,
+                  price_amount: linked.price_amount,
+                  currency: linked.currency,
+                  unit: linked.unit,
+                  moq: linked.moq,
+                  trade_mode: linked.trade_mode,
+                  image_url: linked.image_url,
+                  delivery_time: linked.delivery_time,
+                })
+              }
+              className="min-h-9 inline-flex items-center gap-1 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1.5 text-[11px] font-bold text-[var(--gold-ink)] cursor-pointer"
+            >
+              <ShoppingBag className="h-3 w-3" /> + Quote
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate(`/b/${post.profile_slug}?item=${encodeURIComponent(linked.id)}`)}
+              className="min-h-9 rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-[var(--accent-ink)] shrink-0 cursor-pointer"
+            >
+              Open Product →
+            </button>
+          </div>
         </div>
       )}
 

@@ -1,10 +1,12 @@
 import { lazy, Suspense } from "react";
 import { AppStateProvider, useAppState } from "./context/AppStateContext";
+import { TradeTrayProvider } from "./context/TradeTrayContext";
 import { BrowserChrome } from "./components/BrowserChrome";
 import { CommandPalette } from "./components/CommandPalette";
 import { XRaySidebar } from "./components/XRaySidebar";
 import { BuddhiDrawer } from "./components/BuddhiDrawer";
 import { GlanceModal } from "./components/GlanceModal";
+import { TradeTrayDrawer } from "./components/TradeTrayDrawer";
 import { HomePage } from "./pages/HomePage";
 
 const OmniResultsPage = lazy(() => import("./pages/OmniResultsPage").then((m) => ({ default: m.OmniResultsPage })));
@@ -60,11 +62,14 @@ function WorkspaceBody() {
 export function App() {
   return (
     <AppStateProvider>
-      <BrowserChrome>
-        <WorkspaceBody />
-      </BrowserChrome>
-      <CommandPalette />
-      <GlanceModal />
+      <TradeTrayProvider>
+        <BrowserChrome>
+          <WorkspaceBody />
+        </BrowserChrome>
+        <CommandPalette />
+        <GlanceModal />
+        <TradeTrayDrawer />
+      </TradeTrayProvider>
     </AppStateProvider>
   );
 }
