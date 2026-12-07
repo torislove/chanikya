@@ -26,14 +26,17 @@ import { BrowseStatus } from "../components/BrowseStatus";
 import { BusinessDrawer } from "../components/BusinessDrawer";
 import { MapPanel } from "../components/MapPanel";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
-import type { BuddhiResponse, OmniResponse, SearchScope } from "../types";
+import type { BuddhiResponse, OmniResponse } from "../types";
 
-type ResultTab = "all" | "business" | "sites" | "feed" | "groups" | "jobs";
+type ResultTab = "all" | "business" | "sites" | "feed" | "groups" | "jobs" | "showcase" | "products" | "news";
 
 const RESULT_TABS: Array<{ id: ResultTab; label: string }> = [
   { id: "all", label: "All" },
   { id: "business", label: "Businesses & Map" },
   { id: "sites", label: "Websites & Stores" },
+  { id: "showcase", label: "People" },
+  { id: "products", label: "Products" },
+  { id: "news", label: "Company news" },
   { id: "feed", label: "Chanikya Sabha" },
   { id: "groups", label: "Groups" },
   { id: "jobs", label: "Jobs" },
@@ -130,11 +133,11 @@ export function OmniResultsPage() {
     window.speechSynthesis.speak(utter);
   };
 
-  const handleSearchSubmit = (nextQ: string, scope: SearchScope) => {
+  const handleSearchSubmit = (nextQ: string) => {
     const trimmed = nextQ.trim();
     if (!trimmed) return;
     const locSuffix = userLocation ? `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : "";
-    navigate(`/omni?q=${encodeURIComponent(trimmed)}&scope=${scope}${locSuffix}`);
+    navigate(`/omni?q=${encodeURIComponent(trimmed)}&scope=${tab}${locSuffix}`);
   };
 
   const parsed = data?.parsed;
@@ -142,12 +145,19 @@ export function OmniResultsPage() {
   const sites = data?.sites || [];
   const storeItems = data?.store_items || [];
   const posts = data?.posts || [];
+  const people = data?.showcase || [];
+  const news = posts.filter((post) => post.post_type === "company_news");
+  const visiblePosts = tab === "news" ? news : posts;
+  const visibleSites = tab === "products" ? [] : sites;
   const groups = data?.groups || [];
   const jobs = data?.jobs.items || [];
   const resultCounts = {
-    all: cards.length + sites.length + storeItems.length + posts.length + groups.length + jobs.length + Number(Boolean(data?.xray)),
+    all: cards.length + sites.length + storeItems.length + posts.length + groups.length + jobs.length + people.length + Number(Boolean(data?.xray)),
     business: cards.length,
-    sites: sites.length + storeItems.length,
+    sites: sites.length + storeItems.length + Number(Boolean(data?.xray)),
+    showcase: people.length,
+    products: storeItems.length,
+    news: news.length,
     feed: posts.length,
     groups: groups.length,
     jobs: jobs.length,
@@ -233,11 +243,21 @@ export function OmniResultsPage() {
             </button>
           </div>
           <p className="text-sm leading-relaxed text-[var(--ink-primary)]">{aiBrief.summary}</p>
+          {aiBrief.visual_cards && aiBrief.visual_cards.length > 0 && (
+            <div className="flex flex-wrap gap-2" aria-label="Related listings">
+              {aiBrief.visual_cards.slice(0, 4).map((source) => (
+                <button key={source.route + source.title} type="button" onClick={() => navigate(source.route)}
+                  className="rounded-full border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-hover)]">
+                  {source.title}
+                </button>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
       {/* Website Verification Match */}
-      {!loading && data?.xray && (
+      {!loading && (tab === "all" || tab === "sites") && data?.xray && (
         <section className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-xs font-semibold text-[var(--ok)]">Website Check · {data.xray.host}</div>
@@ -253,19 +273,38 @@ export function OmniResultsPage() {
         <BrowseStatus message={tab === "all" ? "No results found. Try a different search." : "No matches in this category."} />
       )}
 
+      {!loading && (tab === "all" || tab === "showcase") && people.length > 0 && (
+        <section aria-label="People" className="space-y-3">
+          <h2 className="font-heading text-sm font-semibold">People and professional profiles</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {people.map((person) => (
+              <button key={person.handle} type="button" onClick={() => navigate("/u/" + encodeURIComponent(person.handle))}
+                className="space-y-1 rounded-[var(--panel-radius)] border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 text-left hover:border-[var(--border-gold)]">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="font-semibold">{person.display_name}</span>
+                  <VerificationBadge level={person.verification_level} />
+                </div>
+                <p className="text-sm text-[var(--ink-secondary)]">{person.headline || "@" + person.handle}</p>
+                <p className="text-xs text-[var(--ink-muted)]">{[person.city, formatCountry(person.country)].filter(Boolean).join(", ")}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Hosted Business Websites & Store Products */}
-      {!loading && (tab === "all" || tab === "sites") && (sites.length > 0 || storeItems.length > 0) && (
+      {!loading && (tab === "all" || tab === "sites" || tab === "products") && (visibleSites.length > 0 || storeItems.length > 0) && (
         <section className="space-y-3">
           <div className="flex items-center justify-between text-xs">
             <span className="inline-flex items-center gap-1.5 font-heading font-bold">
-              <Store className="h-4 w-4 text-[var(--brand-gold)]" /> Hosted Websites &amp; Online Storefronts ({sites.length + storeItems.length})
+              <Store className="h-4 w-4 text-[var(--brand-gold)]" /> {tab === "products" ? "Products" : "Hosted websites and storefronts"} ({visibleSites.length + storeItems.length})
             </span>
             <button type="button" onClick={() => navigate("/sites")} className="text-[var(--brand-gold)] hover:underline cursor-pointer">
               All Websites &amp; Stores →
             </button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {sites.map((s) => (
+            {visibleSites.map((s) => (
               <button
                 key={s.slug}
                 type="button"
@@ -376,12 +415,12 @@ export function OmniResultsPage() {
       {/* Business Social Feed, Groups & Jobs */}
       {!loading && (
         <div className="grid gap-4 md:grid-cols-3">
-          {(tab === "all" || tab === "feed") && posts.length > 0 && (
+          {(tab === "all" || tab === "feed" || tab === "news") && visiblePosts.length > 0 && (
             <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 space-y-2.5">
               <div className="flex items-center gap-1.5 font-heading text-xs font-bold">
-                <Megaphone className="h-4 w-4 text-[var(--brand-gold)]" /> Social Feed ({posts.length})
+                <Megaphone className="h-4 w-4 text-[var(--brand-gold)]" /> {tab === "news" ? "Company news" : "Social feed"} ({visiblePosts.length})
               </div>
-              {posts.map((p) => (
+              {visiblePosts.map((p) => (
                 <button key={p.id} type="button" onClick={() => navigate(`/b/${p.profile_slug}`)} className="block w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 text-left hover:border-[var(--border-gold)] cursor-pointer">
                   <div className="text-[10px] font-bold uppercase text-[var(--brand-gold)]">{p.post_type.replaceAll("_", " ")} · {p.trade_name}</div>
                   <div className="text-xs font-semibold">{p.title}</div>

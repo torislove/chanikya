@@ -14,6 +14,12 @@
 
 :root,
 [data-theme="light"] {
+  --workspace-obsidian: #0b1019;
+  --workspace-slate: #151e2e;
+  --workspace-sapphire: #6488ff;
+  --workspace-pearl: #f5f7fb;
+  --search-mode-surface: var(--workspace-pearl);
+  --search-mode-edge: #4964ba;
   --search-height: 3.5rem;
   --search-radius: 1.75rem;
   --panel-radius: 1rem;
@@ -47,6 +53,8 @@
 }
 
 [data-theme="dark"] {
+  --search-mode-surface: var(--workspace-slate);
+  --search-mode-edge: var(--workspace-sapphire);
   --focus-ring: #f0c758;
   --bg-canvas: #050506;
   --bg-chrome: #0a0a0c;

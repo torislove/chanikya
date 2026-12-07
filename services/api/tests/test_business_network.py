@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import io
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from api.listing_owner import owner_digest
 from api.main import create_app
 from fakes import AllowAllLimiter, FakeBridge, FakeRedis, FakeRepository
 from fastapi.testclient import TestClient
@@ -28,8 +29,15 @@ class FakeNetworkPool:
         self.threads: list[dict[str, Any]] = []
 
     async def fetch(self, sql: str, *args: Any) -> list[dict[str, Any]]:
+        if "WHERE publishing_owner_digest = $1" in sql:
+            return [
+                {key: p[key] for key in ("slug", "trade_name", "city")}
+                for p in self.profiles.values() if p.get("publishing_owner_digest") == args[0]
+            ]
         if "FROM business_profiles" in sql:
             return [{**p, "item_count": len(self.items), "post_count": len(self.posts)} for p in self.profiles.values()]
+        if "FROM store_inquiries inquiry" in sql:
+            return [row for row in self.inquiries if row["profile_id"] == args[0]]
         if "FROM store_items" in sql:
             return self.items
         if "FROM business_photos" in sql:
@@ -89,6 +97,7 @@ class FakeNetworkPool:
                 "genuineness_accepted": True,
                 "genuineness_accepted_at": now,
                 "genuineness_statement": args[34],
+                "publishing_owner_digest": args[35],
                 "verification_level": "self_listed",
                 "placement": "organic",
                 "created_at": now,
@@ -96,6 +105,15 @@ class FakeNetworkPool:
             }
             self.profiles[slug] = row
             return row
+        if "AND claim_code_digest = $2" in sql:
+            profile = self.profiles.get(args[0])
+            if not profile or profile.get("claim_code_digest") != args[1] or profile["claim_expires_at"] <= now:
+                return None
+            profile.update(publishing_owner_digest=args[2], claim_code_digest=None, claim_expires_at=None)
+            return {"slug": args[0]}
+        if "WHERE slug = $1 AND publishing_owner_digest = $2" in sql:
+            p = self.profiles.get(args[0])
+            return p if p and p.get("publishing_owner_digest") == args[1] else None
         if "FROM business_profiles WHERE slug = $1" in sql:
             p = self.profiles.get(args[0])
             if p is None:
@@ -172,7 +190,17 @@ class FakeNetworkPool:
                     return self.proofs.pop(idx)
             return None
         if "INSERT INTO store_inquiries" in sql:
-            inq = {"id": "cccccccc-cccc-cccc-cccc-cccccccccccc", "created_at": now}
+            inq = {
+                "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+                "created_at": now,
+                "profile_id": args[0],
+                "buyer_name": args[2],
+                "buyer_contact": args[3],
+                "quantity": args[4],
+                "inquiry_type": args[5],
+                "message": args[6],
+                "item_title": None,
+            }
             self.inquiries.append(inq)
             return inq
         if "INSERT INTO business_posts" in sql:
@@ -544,3 +572,88 @@ def test_mobile_email_otp_product_photo_and_any_city_guntur_search() -> None:
     assert sug.status_code == 200
     texts = [s["text"] for s in sug.json()["suggestions"]]
     assert "Dentists in Guntur" in texts
+
+
+def test_sabha_publishing_requires_the_listing_owner() -> None:
+    pool = FakeNetworkPool()
+    owner = _client(pool)
+    other = _client(pool)
+    site = {
+        "slug": "owner-listing",
+        "trade_name": "Owner Listing",
+        "country": "IN",
+        "city": "Pune",
+        "genuineness_accepted": True,
+    }
+    created = owner.post("/api/v1/sites", json=site)
+    assert created.status_code == 201
+    assert "HttpOnly" in created.headers["set-cookie"]
+    assert "SameSite=strict" in created.headers["set-cookie"]
+    assert "publishing_owner_digest" not in created.json()["site"]
+    assert "publishing_owner_digest" not in other.get("/api/v1/sites/owner-listing").json()["profile"]
+
+    post = {
+        "profile_slug": "owner-listing",
+        "post_type": "company_news",
+        "title": "A public business update",
+        "body": "The company has opened a second office.",
+        "genuineness_confirmed": True,
+    }
+    assert other.post("/api/v1/feed", json=post).status_code == 401
+    assert other.get("/api/v1/feed/publishing-profiles").json() == {"sites": []}
+    assert other.post("/api/v1/sites", json={**site, "slug": "other-listing"}).status_code == 201
+    assert other.post("/api/v1/feed", json=post).status_code == 403
+    assert other.patch("/api/v1/sites/owner-listing/studio", json={"brand_accent": "slate"}).status_code == 403
+    assert other.post("/api/v1/sabha/share-product", json={
+        "profile_slug": "owner-listing",
+        "item_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        "genuineness_confirmed": True,
+    }).status_code == 403
+    assert other.post(
+        "/api/v1/feed/upload-photo",
+        data={"profile_slug": "owner-listing"},
+        files={"file": ("photo.png", b"image", "image/png")},
+    ).status_code == 403
+    assert owner.get("/api/v1/feed/publishing-profiles").json()["sites"] == [
+        {"slug": "owner-listing", "trade_name": "Owner Listing", "city": "Pune"},
+    ]
+    assert owner.post("/api/v1/feed", json=post).status_code == 201
+    assert len(pool.posts) == 1
+    assert owner.get("/api/v1/sites/owner-listing").json()["can_manage"]
+    assert not other.get("/api/v1/sites/owner-listing").json()["can_manage"]
+    assert other.post("/api/v1/sites/owner-listing/inquiries", json={
+        "buyer_name": "Buyer Company",
+        "buyer_contact": "orders@example.com",
+        "quantity": 10,
+        "inquiry_type": "b2b_quote",
+        "message": "Please quote for ten units.",
+    }).status_code == 201
+    assert other.get("/api/v1/sites/owner-listing/inquiries").status_code == 403
+    inbox = owner.get("/api/v1/sites/owner-listing/inquiries")
+    assert inbox.status_code == 200
+    assert inbox.json()["inquiries"][0]["buyer_contact"] == "orders@example.com"
+
+
+def test_listing_claim_is_single_use_and_transfers_browser_permissions() -> None:
+    pool = FakeNetworkPool()
+    previous = _client(pool)
+    claimant = _client(pool)
+    visitor = _client(pool)
+    url = "/api/v1/sites/recovery-business"
+    assert previous.post("/api/v1/sites", json={
+        "slug": "recovery-business", "trade_name": "Recovery Business",
+        "country": "IN", "city": "Pune", "genuineness_accepted": True,
+    }).status_code == 201
+    profile = pool.profiles["recovery-business"]
+    code = "Q" * 43
+    profile.update(claim_code_digest=owner_digest(code), claim_expires_at=datetime.now(UTC) - timedelta(minutes=1))
+    assert claimant.post(url + "/claim", json={"code": code}).status_code == 403
+    profile["claim_expires_at"] = datetime.now(UTC) + timedelta(hours=1)
+    assert "claim_code_digest" not in visitor.get(url).json()["profile"]
+    assert "claim_expires_at" not in visitor.get("/api/v1/sites").json()["sites"][0]
+    assert claimant.post(url + "/claim", json={"code": "X" * 43}).status_code == 403
+    assert previous.get(url).json()["can_manage"]
+    assert claimant.post(url + "/claim", json={"code": code}).status_code == 200
+    assert claimant.get(url).json()["can_manage"]
+    assert not previous.get(url).json()["can_manage"]
+    assert visitor.post(url + "/claim", json={"code": code}).status_code == 403

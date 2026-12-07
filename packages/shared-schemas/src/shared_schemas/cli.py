@@ -16,8 +16,11 @@ import argparse
 import asyncio
 import json
 import os
+import re
+import secrets
 import sys
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 
 import asyncpg
@@ -247,10 +250,45 @@ async def report() -> int:
     return 0
 
 
+async def issue_listing_claim(slug: str) -> int:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,48}", slug):
+        print("Enter the exact business website slug.", file=sys.stderr)
+        return 1
+
+    code = secrets.token_urlsafe(32)
+    connection = await connect()
+    try:
+        result = await connection.execute(
+            """
+            UPDATE business_profiles
+            SET claim_code_digest = $2, claim_expires_at = now() + interval '1 hour'
+            WHERE slug = $1
+            """,
+            slug,
+            sha256(code.encode("ascii")).hexdigest(),
+        )
+    finally:
+        await connection.close()
+    if result != "UPDATE 1":
+        print("Business listing not found.", file=sys.stderr)
+        return 1
+
+    print(f"One-time claim code for {slug} (expires in one hour):")
+    print(code)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="shared_schemas.cli")
-    parser.add_argument("command", choices=["migrate", "seed", "smoke", "report"])
+    parser.add_argument("command", choices=["migrate", "seed", "smoke", "report", "issue-listing-claim"])
+    parser.add_argument("slug", nargs="?")
     args = parser.parse_args(argv)
+    if args.command == "issue-listing-claim":
+        if args.slug is None:
+            parser.error("issue-listing-claim requires a verified business listing slug")
+        return asyncio.run(issue_listing_claim(args.slug))
+    if args.slug is not None:
+        parser.error("slug is only accepted by issue-listing-claim")
     handler = {"migrate": migrate, "seed": seed, "smoke": smoke, "report": report}[args.command]
     return asyncio.run(handler())
 

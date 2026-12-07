@@ -27,7 +27,7 @@ function renderRoute(route: string) {
   if (path === "/omni") return <OmniResultsPage />;
   if (path === "/search") return <SearchPage />;
   if (path === "/sites") return <BusinessSitesPage />;
-  if (path.startsWith("/b/")) return <BusinessWebsitePage slug={decodeURIComponent(path.slice(3))} />;
+  if (path.startsWith("/b/")) return <BusinessWebsitePage key={path} slug={decodeURIComponent(path.slice(3))} />;
   if (path === "/feed") return <BusinessFeedPage />;
   if (path === "/groups") return <BusinessGroupsPage />;
   if (path.startsWith("/groups/")) return <BusinessGroupsPage initialSlug={decodeURIComponent(path.slice(8))} />;

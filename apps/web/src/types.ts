@@ -244,6 +244,11 @@ export interface BusinessSiteProfile {
   email_verified?: boolean;
   photo_count?: number;
   proof_count?: number;
+  template_key?: WebsiteTemplateKey;
+  brand_accent?: "gold" | "emerald" | "slate" | "monochrome";
+  primary_cta_label?: string | null;
+  studio_config?: Record<string, unknown>;
+  follower_count?: number;
   genuineness_accepted: boolean;
   genuineness_accepted_at?: string;
   genuineness_statement?: string;
@@ -310,6 +315,17 @@ export interface BusinessProof {
   created_at?: string;
 }
 
+export interface StoreInquiry {
+  id: string;
+  buyer_name: string;
+  buyer_contact: string;
+  quantity: number;
+  inquiry_type: "order" | "b2b_quote" | "general";
+  message: string;
+  created_at: string;
+  item_title: string | null;
+}
+
 export interface StoreItem {
   id: string;
   profile_id?: string;
@@ -336,6 +352,35 @@ export interface StoreItem {
   created_at?: string;
 }
 
+export type WebsiteTemplateKey =
+  | "clinic_health"
+  | "industrial_b2b"
+  | "retail_shop"
+  | "pro_studio"
+  | "trades_service"
+  | "modern_classic";
+
+export interface LinkedProductSnapshot {
+  id: string;
+  title: string;
+  price_amount?: number | null;
+  currency: string;
+  unit: string;
+  moq: number;
+  trade_mode: "b2c" | "b2b" | "both";
+  image_url?: string | null;
+  delivery_time?: string | null;
+}
+
+export interface SabhaComment {
+  id: string;
+  parent_id: string | null;
+  body: string;
+  created_at: string;
+  profile_slug: string;
+  trade_name: string;
+}
+
 export interface BusinessPost {
   id: string;
   profile_slug: string;
@@ -355,6 +400,13 @@ export interface BusinessPost {
   price_hint?: string | null;
   moq_hint?: string | null;
   photo_url?: string | null;
+  linked_item_id?: string | null;
+  linked_item?: LinkedProductSnapshot | null;
+  category_name?: string | null;
+  shared_by_label?: string | null;
+  like_count?: number;
+  share_count?: number;
+  follower_count?: number;
   phone_verified?: boolean;
   email_verified?: boolean;
   created_at: string;

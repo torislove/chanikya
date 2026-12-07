@@ -17,12 +17,13 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
-import type { SearchScope, SuggestItem } from "../types";
+import type { SuggestItem } from "../types";
 
 interface Props {
   query: string;
   onQueryChange: (q: string) => void;
-  onSubmit: (q: string, scope: SearchScope) => void;
+  onSubmit: (q: string) => void;
+  allowSuggestion?: (item: SuggestItem) => boolean;
   placeholder?: string;
   autoFocus?: boolean;
 }
@@ -57,6 +58,7 @@ export function ModeBarAboveSearch({
   query,
   onQueryChange,
   onSubmit,
+  allowSuggestion,
   placeholder = "Search businesses, professionals, products, cities, groups, or jobs…",
   autoFocus = false,
 }: Props) {
@@ -82,7 +84,7 @@ export function ModeBarAboveSearch({
   const hasRecents = !trimmed && recentSearches.length > 0;
   const suggestions: SuggestItem[] = hasRecents
     ? recentSearches.map((text) => ({ text, kind: "recent", subtitle: "Recent search" }))
-    : response?.query === trimmed && response.country === country ? response.items : [];
+    : response?.query === trimmed && response.country === country ? response.items.filter((item) => !allowSuggestion || allowSuggestion(item)) : [];
   const [activeIdx, setActiveIdx] = useState(-1);
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -126,14 +128,14 @@ export function ModeBarAboveSearch({
       navigate(item.route);
       return;
     }
-    onSubmit(item.text, "all");
+    onSubmit(item.text);
   };
 
   const executeSearch = (text: string) => {
     const trimmed = text.trim();
     setOpen(false);
     if (trimmed) addRecentSearch(trimmed);
-    onSubmit(trimmed, "all");
+    onSubmit(trimmed);
   };
 
   const triggerVoice = () => {

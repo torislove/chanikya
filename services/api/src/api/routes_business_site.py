@@ -15,6 +15,14 @@ from shared_schemas.enums import normalize_country
 from shared_schemas.phones import normalize_phone
 from shared_schemas.refusals import assert_no_identity_numbers
 
+from .listing_owner import (
+    new_owner_token,
+    owner_digest,
+    owns_listing,
+    publishing_profile,
+    read_owner_token,
+    remember_owner,
+)
 from .routes_verify import verify_contact_token
 
 router = APIRouter(tags=["business_sites"])
@@ -116,6 +124,14 @@ class BusinessSiteIn(BaseModel):
     country_verification: dict[str, Any] = Field(default_factory=dict)
     social_links: dict[str, str] = Field(default_factory=dict)
     business_id: str | None = Field(default=None, max_length=64)
+    template_key: Literal[
+        "clinic_health",
+        "industrial_b2b",
+        "retail_shop",
+        "pro_studio",
+        "trades_service",
+        "modern_classic",
+    ] | None = None
     phone_verification_token: str | None = Field(default=None, max_length=80)
     email_verification_token: str | None = Field(default=None, max_length=80)
     genuineness_accepted: bool = False
@@ -154,11 +170,13 @@ class StoreInquiryIn(BaseModel):
 
 def _serialize_profile(row: Any) -> dict[str, Any]:
     data = dict(row)
+    for private_field in ("publishing_owner_digest", "claim_code_digest", "claim_expires_at"):
+        data.pop(private_field, None)
     data["id"] = str(data["id"])
     for ts in ("genuineness_accepted_at", "created_at", "updated_at"):
         if data.get(ts) is not None and hasattr(data[ts], "isoformat"):
             data[ts] = data[ts].isoformat()
-    for jf in ("operating_hours", "extended_details", "country_verification", "social_links"):
+    for jf in ("operating_hours", "extended_details", "country_verification", "social_links", "studio_config"):
         if isinstance(data.get(jf), str):
             try:
                 data[jf] = json.loads(data[jf])
@@ -223,7 +241,7 @@ async def list_sites(
 
 
 @router.post("/api/v1/sites", status_code=201)
-async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, Any]:
+async def create_site(payload: BusinessSiteIn, request: Request, response: Response) -> dict[str, Any]:
     if not payload.genuineness_accepted:
         raise HTTPException(
             status_code=422,
@@ -255,6 +273,7 @@ async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, An
     email_verified = verify_contact_token("email", payload.email, payload.email_verification_token, country)
 
     pool = _pool_or_503(request)
+    token = read_owner_token(request) or new_owner_token()
     try:
         row = await pool.fetchrow(
             """
@@ -265,11 +284,11 @@ async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, An
                 registry_authority, registry_id, operating_hours, payment_methods,
                 entity_archetype, state_region, landmark, lat, lon, service_mode,
                 secondary_phone, bilingual_name, extended_details, country_verification,
-                social_links, genuineness_accepted, genuineness_statement
+                social_links, genuineness_accepted, genuineness_statement, publishing_owner_digest
             )
             VALUES (
                 $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22::jsonb,$23,
-                $24,$25,$26,$27,$28,$29,$30,$31,$32::jsonb,$33::jsonb,$34::jsonb,true,$35
+                $24,$25,$26,$27,$28,$29,$30,$31,$32::jsonb,$33::jsonb,$34::jsonb,true,$35,$36
             )
             RETURNING *
             """,
@@ -308,6 +327,7 @@ async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, An
             json.dumps(payload.country_verification),
             json.dumps({k: v.strip() for k, v in payload.social_links.items() if v and v.strip()}),
             GENUINENESS_STATEMENT,
+            owner_digest(token),
         )
     except asyncpg.UniqueViolationError:
         raise HTTPException(status_code=409, detail="That business website URL slug is already taken.") from None
@@ -318,6 +338,11 @@ async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, An
         "registry_verified"
         if payload.registry_id
         else ("contact_verified" if (phone_verified or email_verified) else "self_listed")
+    )
+    from .routes_sabha_social import auto_template_for
+
+    chosen_template = payload.template_key or auto_template_for(
+        payload.category, payload.business_type, payload.entity_archetype
     )
     try:
         if linked_business_id is None and payload.lat is not None and payload.lon is not None:
@@ -374,7 +399,7 @@ async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, An
                         "direct_verified" if phone_verified else "unverified",
                         phone_verified,
                     )
-        if phone_verified or email_verified or linked_business_id or ver_level != "self_listed":
+        if phone_verified or email_verified or linked_business_id or ver_level != "self_listed" or chosen_template != "modern_classic":
             updated = await pool.fetchrow(
                 """
                 UPDATE business_profiles
@@ -383,7 +408,8 @@ async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, An
                     phone_verified_at = CASE WHEN $2 THEN now() ELSE phone_verified_at END,
                     email_verified_at = CASE WHEN $3 THEN now() ELSE email_verified_at END,
                     verification_level = $4,
-                    business_id = COALESCE($5::uuid, business_id)
+                    business_id = COALESCE($5::uuid, business_id),
+                    template_key = $6
                 WHERE id = $1
                 RETURNING *
                 """,
@@ -392,12 +418,14 @@ async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, An
                 email_verified,
                 ver_level,
                 linked_business_id,
+                chosen_template,
             )
             if updated is not None:
                 row = updated
     except Exception as exc:  # noqa: BLE001
         logger.debug("optional directory/verification sync skipped: %s", exc)
 
+    remember_owner(request, response, token)
     profile = _serialize_profile(row)
     profile["phone_verified"] = bool(profile.get("phone_verified", phone_verified))
     profile["email_verified"] = bool(profile.get("email_verified", email_verified))
@@ -408,6 +436,36 @@ async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, An
         "embed_script": f'<script src="{str(request.base_url).rstrip("/")}/embed/{slug}.js" async></script>',
         "detail": "Business directory listing & hosted website published under the Genuineness Declaration.",
     }
+
+
+class ListingClaimIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+
+
+@router.post("/api/v1/sites/{slug}/claim")
+async def claim_listing(
+    slug: str, payload: ListingClaimIn, request: Request, response: Response,
+) -> dict[str, str]:
+    pool = _pool_or_503(request)
+    token = read_owner_token(request) or new_owner_token()
+    row = await pool.fetchrow(
+        """
+        UPDATE business_profiles
+        SET publishing_owner_digest = $3,
+            claim_code_digest = NULL,
+            claim_expires_at = NULL
+        WHERE slug = $1 AND claim_code_digest = $2 AND claim_expires_at > now()
+        RETURNING slug
+        """,
+        slug.lower(),
+        owner_digest(payload.code),
+        owner_digest(token),
+    )
+    if row is None:
+        raise HTTPException(status_code=403, detail="This claim code is invalid, expired, or already used.")
+    remember_owner(request, response, token)
+    return {"slug": row["slug"], "detail": "Listing access is active in this browser."}
 
 
 @router.get("/api/v1/sites/{slug}")
@@ -478,6 +536,7 @@ async def get_site(slug: str, request: Request) -> dict[str, Any]:
     base = str(request.base_url).rstrip("/")
     return {
         "profile": _serialize_profile(row),
+        "can_manage": owns_listing(request, row.get("publishing_owner_digest")),
         "items": [_serialize_item(it) for it in items],
         "photos": photos_list,
         "photo_quota": {
@@ -531,6 +590,29 @@ async def add_store_item(slug: str, payload: StoreItemIn, request: Request) -> d
         [h.strip()[:120] for h in payload.highlights if h.strip()][:6],
     )
     return {"item": _serialize_item(row), "detail": "Product or service added to online storefront."}
+
+
+@router.get("/api/v1/sites/{slug}/inquiries")
+async def list_inquiries(slug: str, request: Request) -> dict[str, Any]:
+    pool, profile = await publishing_profile(request, slug)
+    rows = await pool.fetch(
+        """
+        SELECT inquiry.id, inquiry.buyer_name, inquiry.buyer_contact, inquiry.quantity,
+               inquiry.inquiry_type, inquiry.message, inquiry.created_at, item.title AS item_title
+        FROM store_inquiries inquiry
+        LEFT JOIN store_items item ON item.id = inquiry.item_id AND item.profile_id = inquiry.profile_id
+        WHERE inquiry.profile_id = $1
+        ORDER BY inquiry.created_at DESC, inquiry.id DESC
+        LIMIT 50
+        """,
+        profile["id"],
+    )
+    return {
+        "inquiries": [
+            {**dict(row), "id": str(row["id"]), "created_at": row["created_at"].isoformat()}
+            for row in rows
+        ],
+    }
 
 
 @router.post("/api/v1/sites/{slug}/inquiries", status_code=201)

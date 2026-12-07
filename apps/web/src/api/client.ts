@@ -5,6 +5,7 @@ import type {
   BusinessGroup,
   BusinessPhoto,
   BusinessPost,
+  SabhaComment,
   BusinessProof,
   BusinessSiteProfile,
   CategoryItem,
@@ -21,6 +22,7 @@ import type {
   ShowcaseProfile,
   ShowcaseSummary,
   StoreItem,
+  StoreInquiry,
   SuggestResponse,
   XRayResult,
 } from "../types";
@@ -120,7 +122,9 @@ export const api = {
     request<{ total: number; sites: BusinessSiteProfile[] }>("/api/v1/sites", { params, signal }),
   createSite: (payload: Record<string, unknown>) =>
     post<{ site: BusinessSiteProfile; website_route: string; embed_script: string; detail: string }>("/api/v1/sites", payload),
-  getSite: (slug: string) =>
+  claimListing: (slug: string, code: string) =>
+    post<{ slug: string; detail: string }>(`/api/v1/sites/${encodeURIComponent(slug)}/claim`, { code }),
+  getSite: (slug: string, signal?: AbortSignal) =>
     request<{
       profile: BusinessSiteProfile;
       items: StoreItem[];
@@ -130,8 +134,9 @@ export const api = {
       posts: BusinessPost[];
       groups: Array<{ slug: string; name: string; industry: string; city: string; country: string; role: string }>;
       inquiries_count: number;
+      can_manage: boolean;
       embed_script: string;
-    }>(`/api/v1/sites/${encodeURIComponent(slug)}`),
+    }>(`/api/v1/sites/${encodeURIComponent(slug)}`, { signal }),
   listSitePhotos: (slug: string) =>
     request<{ photos: BusinessPhoto[]; count: number; max_allowed: number; remaining: number }>(
       `/api/v1/sites/${encodeURIComponent(slug)}/photos`,
@@ -244,21 +249,85 @@ export const api = {
     request<OsmAddress>("/api/v1/geo/reverse", { params: { lat, lon } }),
   osmSearch: (q: string, country?: string) =>
     request<{ query: string; results: OsmAddress[] }>("/api/v1/geo/search", { params: { q, country } }),
-  uploadSabhaPhoto: async (file: File) => {
+  listPublishingProfiles: (signal?: AbortSignal) =>
+    request<{ sites: Pick<BusinessSiteProfile, "slug" | "trade_name" | "city">[] }>(
+      "/api/v1/feed/publishing-profiles", { signal },
+    ),
+  uploadSabhaPhoto: async (profileSlug: string, file: File) => {
     const body = new FormData();
     body.append("file", file);
+    body.append("profile_slug", profileSlug);
     const res = await fetch("/api/v1/feed/upload-photo", { method: "POST", body });
     const data = await res.json();
     if (!res.ok) throw new ApiError(data.detail || `Photo upload failed (${res.status})`, res.status);
     return data as { photo_url: string };
   },
+  listSiteInquiries: (slug: string, signal?: AbortSignal) =>
+    request<{ inquiries: StoreInquiry[] }>(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries`, { signal }),
   sendInquiry: (slug: string, payload: Record<string, unknown>) =>
     post<{ id: string; created_at: string; detail: string }>(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries`, payload),
-  // Business-Only Social Feed (B2B & B2C)
-  listFeed: (params?: { post_type?: string; country?: string; city?: string; q?: string }, signal?: AbortSignal) =>
-    request<{ total: number; posts: BusinessPost[] }>("/api/v1/feed", { params, signal }),
+  // Chanikya Sabha Business Social Feed (B2B & B2C + Personalized For You)
+  listFeed: (
+    params?: {
+      post_type?: string;
+      post_id?: string;
+      country?: string;
+      city?: string;
+      category?: string;
+      mode?: "all" | "for_you" | "products";
+      subscriber_id?: string;
+      q?: string;
+    },
+    signal?: AbortSignal,
+  ) => request<{ total: number; posts: BusinessPost[] }>("/api/v1/feed", { params, signal }),
+  listPostComments: (postId: string, signal?: AbortSignal) =>
+    request<{ comments: SabhaComment[] }>("/api/v1/feed/" + encodeURIComponent(postId) + "/comments", { signal }),
+  addPostComment: (postId: string, payload: { profile_slug: string; body: string; parent_id?: string }) =>
+    post<{ comment: SabhaComment }>("/api/v1/feed/" + encodeURIComponent(postId) + "/comments", payload),
   createPost: (payload: Record<string, unknown>) =>
     post<{ post: BusinessPost; detail: string }>("/api/v1/feed", payload),
+  // Website Studio + Chanikya Sabha Follows, Category Subscriptions, Likes & Product Sharing
+  updateSiteStudio: async (slug: string, payload: Record<string, unknown>) => {
+    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/studio`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Studio update failed (${res.status})`, res.status);
+    return data as { profile: BusinessSiteProfile; detail: string };
+  },
+  toggleFollowBusiness: (slug: string, subscriber_id: string) =>
+    post<{ following: boolean; slug: string; follower_count: number; detail?: string }>(
+      `/api/v1/sabha/follow/${encodeURIComponent(slug)}`,
+      { subscriber_id },
+    ),
+  getSabhaSubscriptions: (subscriber_id: string) =>
+    request<{
+      followed_slugs: string[];
+      categories: Array<{ category_id: string; category_name: string }>;
+      liked_post_ids: string[];
+    }>("/api/v1/sabha/subscriptions", { params: { subscriber_id } }),
+  toggleCategorySubscription: (payload: { subscriber_id: string; category_id: string; category_name: string }) =>
+    post<{
+      subscribed: boolean;
+      category_id: string;
+      category_name: string;
+      categories: Array<{ category_id: string; category_name: string }>;
+    }>("/api/v1/sabha/categories/subscribe", payload),
+  toggleLikePost: (postId: string, subscriber_id: string) =>
+    post<{ liked: boolean; post_id: string; like_count: number }>(
+      `/api/v1/sabha/posts/${encodeURIComponent(postId)}/like`,
+      { subscriber_id },
+    ),
+  shareProductToSabha: (payload: {
+    profile_slug: string;
+    item_id: string;
+    commentary?: string;
+    post_type?: "b2b_trade" | "b2c_offer" | "company_news";
+    shared_by_label?: string;
+    genuineness_confirmed: boolean;
+  }) => post<{ post: BusinessPost; detail: string }>("/api/v1/sabha/share-product", payload),
   // City & Industry Business Community Groups
   listGroups: (params?: { q?: string; country?: string; city?: string; industry?: string }) =>
     request<{ total: number; groups: BusinessGroup[] }>("/api/v1/groups", { params }),

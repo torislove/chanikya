@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   Award,
-  Camera,
   Check,
   CheckCircle2,
   Clock,
@@ -10,14 +9,14 @@ import {
   Copy,
   ExternalLink,
   Globe,
+  Heart,
   Mail,
   MapPin,
   MessageCircle,
+  Palette,
   Phone,
-  Plus,
   Send,
   ShieldCheck,
-  Store,
   Users,
 } from "lucide-react";
 import { api } from "../api/client";
@@ -26,7 +25,12 @@ import { VerificationBadge, formatCountry } from "../components/Badges";
 import { getCountryConfig } from "../components/listing/countryConfigs";
 import { PinDropMap } from "../components/listing/PinDropMap";
 import { SiteGalleryAndProofs } from "../components/listing/SiteGalleryAndProofs";
+import { StoreInquiryInbox } from "../components/StoreInquiryInbox";
 import { SiteTrustAndQrCard } from "../components/listing/SiteTrustAndQrCard";
+import { ProductShareModal } from "../components/site/ProductShareModal";
+import { SiteStorefrontSection } from "../components/site/SiteStorefrontSection";
+import { ACCENT_THEMES, getSubscriberId, getTemplateMeta } from "../components/site/templateConfigs";
+import { WebsiteStudioBar } from "../components/site/WebsiteStudioBar";
 import type {
   BusinessPhoto,
   BusinessPost,
@@ -46,21 +50,35 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
   const [posts, setPosts] = useState<BusinessPost[]>([]);
   const [groups, setGroups] = useState<Array<{ slug: string; name: string; industry: string; city: string; country: string; role: string }>>([]);
   const [embedScript, setEmbedScript] = useState("");
+  const [canManage, setCanManage] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
   const [inquiriesCount, setInquiriesCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const [showAddItem, setShowAddItem] = useState(false);
-  const [newItemPhoto, setNewItemPhoto] = useState<File | undefined>(undefined);
+  const [showStudio, setShowStudio] = useState(false);
+  const [shareItem, setShareItem] = useState<StoreItem | null>(null);
+  const [following, setFollowing] = useState(false);
+  const [followerCount, setFollowerCount] = useState(0);
   const [inquiryItem, setInquiryItem] = useState<StoreItem | null>(null);
   const [showGeneralInquiry, setShowGeneralInquiry] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [copiedEmbed, setCopiedEmbed] = useState(false);
 
-  const loadSite = useCallback(() => {
+  const subscriberId = useMemo(() => getSubscriberId(), []);
+  const highlightedItemId = useMemo(() => {
+    const idx = window.location.hash.indexOf("?");
+    if (idx === -1) return null;
+    return new URLSearchParams(window.location.hash.slice(idx + 1)).get("item");
+  }, []);
+
+  const loadSite = useCallback((signal?: AbortSignal) => {
     api
-      .getSite(slug)
+      .getSite(slug, signal)
       .then((res) => {
+        if (signal?.aborted) return;
+        setCanManage(res.can_manage);
         setProfile(res.profile);
+        setFollowerCount(res.profile.follower_count || 0);
         setItems(res.items);
         setPhotos(res.photos || []);
         setPhotoQuota(res.photo_quota || { count: res.photos?.length || 0, max_allowed: 50, remaining: 50 - (res.photos?.length || 0) });
@@ -70,17 +88,34 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
         setEmbedScript(res.embed_script);
         setInquiriesCount(res.inquiries_count);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Business website not found."));
+      .catch((err) => {
+        if (!signal?.aborted) setError(err instanceof Error ? err.message : "Business website not found.");
+      });
   }, [slug]);
 
   useEffect(() => {
-    loadSite();
-  }, [loadSite]);
+    const controller = new AbortController();
+    loadSite(controller.signal);
+    api
+      .getSabhaSubscriptions(subscriberId)
+      .then((s) => setFollowing(s.followed_slugs.includes(slug.toLowerCase())))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [loadSite, slug, subscriberId]);
 
-  const handleAddItem = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleToggleFollow = async () => {
+    try {
+      const res = await api.toggleFollowBusiness(slug, subscriberId);
+      setFollowing(res.following);
+      setFollowerCount(res.follower_count);
+      if (res.detail) setActionMsg(res.detail);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAddItem = async (fd: FormData, photo?: File) => {
     setActionMsg(null);
-    const fd = new FormData(e.currentTarget);
     try {
       const res = await api.addStoreItem(slug, {
         title: String(fd.get("title") || "").trim(),
@@ -94,13 +129,10 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
         delivery_time: String(fd.get("delivery_time") || "").trim() || null,
         warranty_note: String(fd.get("warranty_note") || "").trim() || null,
       });
-      if (newItemPhoto && res.item?.id) {
-        await api.uploadStoreItemPhoto(slug, res.item.id, newItemPhoto);
+      if (photo && res.item?.id) {
+        await api.uploadStoreItemPhoto(slug, res.item.id, photo);
       }
       setActionMsg(res.detail);
-      setShowAddItem(false);
-      setNewItemPhoto(undefined);
-      e.currentTarget.reset();
       loadSite();
     } catch (err) {
       setActionMsg(err instanceof Error ? err.message : "Could not add item.");
@@ -160,6 +192,11 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
   const waHref = waDigits ? `https://wa.me/${waDigits}` : null;
   const coverPhoto = photos.find((p) => p.is_cover) || photos[0] || null;
   const countryCfg = getCountryConfig(profile.country);
+  const templateMeta = getTemplateMeta(profile.template_key);
+  const accentTheme = ACCENT_THEMES[profile.brand_accent || "gold"] || ACCENT_THEMES.gold;
+  const studioCfg = (profile.studio_config || {}) as Record<string, unknown>;
+  const announcementBanner = typeof studioCfg.announcement_banner === "string" ? studioCfg.announcement_banner : "";
+  const primaryCta = profile.primary_cta_label || templateMeta.defaultCta;
   const ext = (profile.extended_details || {}) as Record<string, unknown>;
   const countryVer = (profile.country_verification || {}) as Record<string, unknown>;
   const socialLinks = (profile.social_links || {}) as Record<string, string>;
@@ -171,12 +208,44 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 space-y-6">
-      <button type="button" onClick={() => navigate("/sites")} className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer">
-        <ArrowLeft className="h-3.5 w-3.5" /> All Websites &amp; Stores
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={() => navigate("/sites")} className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer">
+          <ArrowLeft className="h-3.5 w-3.5" /> All Websites &amp; Stores
+        </button>
+        <div className="flex items-center gap-2">
+          <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${accentTheme.badgeClass}`}>
+            {templateMeta.name} Template
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowStudio((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--brand-gold)] hover:opacity-90 cursor-pointer"
+          >
+            <Palette className="h-3.5 w-3.5" /> {showStudio ? "Close Studio" : "Customize Website Studio"}
+          </button>
+        </div>
+      </div>
+
+      {showStudio && (
+        <WebsiteStudioBar
+          profile={profile}
+          canManage={canManage}
+          onUpdated={(next) => {
+            setProfile(next);
+            setActionMsg(canManage ? "Live website template & studio design published!" : "Template preview applied!");
+          }}
+          onClose={() => setShowStudio(false)}
+        />
+      )}
+
+      {announcementBanner && (
+        <div className="rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-4 py-2 text-center text-xs font-semibold text-[var(--ink-primary)]">
+          {announcementBanner}
+        </div>
+      )}
 
       {/* Hosted Website Hero */}
-      <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] overflow-hidden">
+      <section className={`rounded-2xl border ${accentTheme.borderClass} bg-[var(--bg-panel)] overflow-hidden`}>
         {coverPhoto && (
           <div className="h-44 sm:h-56 w-full overflow-hidden border-b border-[var(--border-subtle)] bg-black">
             <img src={coverPhoto.image_url} alt={profile.trade_name} className="w-full h-full object-cover" />
@@ -239,6 +308,18 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
             </div>
 
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void handleToggleFollow()}
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold border transition cursor-pointer ${
+                  following
+                    ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--brand-gold)]"
+                    : "border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:border-[var(--border-gold)]"
+                }`}
+              >
+                <Heart className={`h-3.5 w-3.5 ${following ? "fill-current" : ""}`} />
+                {following ? "Following" : "Follow"} · {followerCount}
+              </button>
               {waHref && (
                 <a
                   href={waHref}
@@ -263,9 +344,9 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
                   setInquiryItem(null);
                   setShowGeneralInquiry(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold cursor-pointer ${accentTheme.buttonClass}`}
               >
-                <Send className="h-3.5 w-3.5" /> Request Quote
+                <Send className="h-3.5 w-3.5" /> {primaryCta}
               </button>
             </div>
           </div>
@@ -363,6 +444,14 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
         </div>
       )}
 
+      {canManage && (
+        <button type="button" aria-expanded={inboxOpen} onClick={() => setInboxOpen(!inboxOpen)}
+          className="rounded-full border border-[var(--border-strong)] px-4 py-2 text-sm font-semibold">
+          {inboxOpen ? "Hide enquiry inbox" : "Open enquiry inbox"}
+        </button>
+      )}
+      {canManage && inboxOpen && <StoreInquiryInbox slug={slug} />}
+
       {/* Direct Order / B2B Quote Inquiry Form */}
       {(inquiryItem || showGeneralInquiry) && (
         <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-5 space-y-3">
@@ -394,146 +483,68 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
       )}
 
       {/* Organic Trust Meter (0–100%) + Printable Digital Visiting Card & QR */}
-      <SiteTrustAndQrCard profile={profile} photos={photos} proofs={proofs} items={items} />
+      {studioCfg.show_trust_qr !== false && (
+        <SiteTrustAndQrCard profile={profile} photos={photos} proofs={proofs} items={items} />
+      )}
 
       {/* Exact Location Map Card */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
-        <PinDropMap
-          lat={profile.lat ?? null}
-          lon={profile.lon ?? null}
-          defaultCenter={countryCfg.mapCenter}
-          defaultZoom={11}
-          readOnly
-          heightClass="h-56"
-          label={`Exact Location — ${[profile.address_line, profile.landmark, profile.city, formatCountry(profile.country)].filter(Boolean).join(", ")}`}
-        />
-      </section>
+      {studioCfg.show_map !== false && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
+          <PinDropMap
+            lat={profile.lat ?? null}
+            lon={profile.lon ?? null}
+            defaultCenter={countryCfg.mapCenter}
+            defaultZoom={11}
+            readOnly
+            heightClass="h-56"
+            label={`Exact Location — ${[profile.address_line, profile.landmark, profile.city, formatCountry(profile.country)].filter(Boolean).join(", ")}`}
+          />
+        </section>
+      )}
 
       {/* 50-Photo Business Gallery & Business Proofs of Any Kind */}
-      <SiteGalleryAndProofs
-        slug={profile.slug}
-        photos={photos}
-        photoQuota={photoQuota}
-        proofs={proofs}
-        onRefresh={loadSite}
-      />
+      {(studioCfg.show_gallery !== false || studioCfg.show_proofs !== false) && (
+        <SiteGalleryAndProofs
+          slug={profile.slug}
+          photos={photos}
+          photoQuota={photoQuota}
+          proofs={proofs}
+          onRefresh={loadSite}
+        />
+      )}
 
-      {/* Online Storefront Catalog */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 font-heading text-base font-bold">
-            <Store className="h-4 w-4 text-[var(--brand-gold)]" /> Online Store &amp; Services ({items.length})
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowAddItem(!showAddItem)}
-            className="inline-flex items-center gap-1 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-1.5 text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" /> Add Product / Service
-          </button>
-        </div>
+      {/* Category-Tailored B2B & B2C Online Storefront with 1-Click Product Sharing */}
+      {studioCfg.show_store !== false && (
+        <SiteStorefrontSection
+          profile={profile}
+          items={items}
+          heading={templateMeta.catalogHeading}
+          currency={countryCfg.currency}
+          waDigits={waDigits}
+          highlightedItemId={highlightedItemId}
+          onAddItem={handleAddItem}
+          onUploadItemPhoto={handleQuickItemPhoto}
+          onInquire={(item) => setInquiryItem(item)}
+          onShareItem={(item) => setShareItem(item)}
+        />
+      )}
 
-        {showAddItem && (
-          <form onSubmit={handleAddItem} className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-4 space-y-3">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <input name="title" required placeholder="Product or Service Title *" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-              <input name="category" placeholder="Category (e.g. Bulk Boxes, Consultation)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-              <select name="trade_mode" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs">
-                <option value="both">Both B2B &amp; B2C</option>
-                <option value="b2b">B2B Wholesale</option>
-                <option value="b2c">B2C Retail / Local</option>
-              </select>
-              <input name="price_amount" type="number" step="0.01" min={0} placeholder="Price (leave empty for Quote)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-              <input name="currency" maxLength={3} defaultValue={countryCfg.currency} placeholder="Currency" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs uppercase" />
-              <div className="grid grid-cols-2 gap-2">
-                <input name="unit" defaultValue="unit" placeholder="Unit" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-                <input name="moq" type="number" min={1} defaultValue={1} placeholder="Min Qty" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-              </div>
-              <input name="delivery_time" placeholder="Delivery / Appointment time (e.g. Same-day)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-              <input name="warranty_note" placeholder="Warranty / Quality note (optional)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-              <label className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--brand-gold)] cursor-pointer truncate">
-                <Camera className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{newItemPhoto ? newItemPhoto.name : "Attach Product Photo"}</span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => setNewItemPhoto(e.target.files?.[0])}
-                  className="hidden"
-                />
-              </label>
-            </div>
-            <textarea name="description" rows={2} placeholder="Specifications, delivery time, warranty, or service inclusions…" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-            <button type="submit" className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer">
-              Publish Product &amp; Photo to Storefront
-            </button>
-          </form>
-        )}
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          {items.map((item) => {
-            const itemPriceText =
-              item.price_amount != null ? `${item.currency} ${item.price_amount.toLocaleString()}/${item.unit}` : "Quote";
-            const itemWaHref = waDigits
-              ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Hi ${profile.trade_name}, I saw "${item.title}" (${itemPriceText}) on your Chanikya Store.`)}`
-              : null;
-            return (
-              <div key={item.id} className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] overflow-hidden">
-                {item.image_url && (
-                  <img src={item.image_url} alt={item.title} className="w-full h-40 object-cover border-b border-[var(--border-subtle)]" loading="lazy" />
-                )}
-                <div className="p-4 flex flex-col justify-between gap-3 flex-1">
-                  <div className="space-y-1.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{item.title}</h3>
-                      <span className="rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--brand-gold)] shrink-0">
-                        {item.trade_mode}
-                      </span>
-                    </div>
-                    {item.description && <p className="text-xs text-[var(--ink-secondary)]">{item.description}</p>}
-                    {(item.delivery_time || item.warranty_note) && (
-                      <div className="text-[11px] text-[var(--ink-muted)]">
-                        {[item.delivery_time, item.warranty_note].filter(Boolean).join(" · ")}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
-                    <div>
-                      <div className="font-mono-tabular text-sm font-bold text-[var(--ink-primary)]">
-                        {item.price_amount != null ? `${item.currency} ${item.price_amount.toLocaleString()}` : "Request Quote"}
-                        <span className="text-xs font-normal text-[var(--ink-muted)]"> / {item.unit}</span>
-                      </div>
-                      <div className="text-[11px] text-[var(--ink-muted)]">MOQ: {item.moq} {item.unit}</div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <label title="Upload product photo (up to 5)" className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--ink-muted)] hover:border-[var(--border-gold)] hover:text-[var(--brand-gold)] cursor-pointer">
-                        <Camera className="h-3 w-3" /> Photo
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          onChange={(e) => void handleQuickItemPhoto(item.id, e.target.files?.[0])}
-                          className="hidden"
-                        />
-                      </label>
-                      {itemWaHref && (
-                        <a href={itemWaHref} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[var(--ok)] px-3 py-1.5 text-xs font-semibold text-white">
-                          WhatsApp
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setInquiryItem(item)}
-                        className="rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
-                      >
-                        {item.trade_mode === "b2b" ? "B2B Quote" : "Order"}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {shareItem && (
+        <ProductShareModal
+          profile={profile}
+          item={shareItem}
+          canManage={canManage}
+          onClose={() => setShareItem(null)}
+          onGoCreateSite={() => {
+            setShareItem(null);
+            navigate("/add");
+          }}
+          onSharedToSabha={() => {
+            setActionMsg(`Shared "${shareItem.title}" to Chanikya Sabha!`);
+            loadSite();
+          }}
+        />
+      )}
 
       {/* Company News & Updates + Groups + External Website Embed */}
       <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">

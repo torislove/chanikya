@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import { useAppState } from "../context/AppStateContext";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
-import type { SearchScope } from "../types";
+import { SearchModes, type WebSearchMode } from "../components/SearchModes";
+import type { SuggestItem } from "../types";
 
 const QUICK_CATEGORIES = [
   { label: "Dentists in Guntur", q: "dentists in guntur" },
@@ -29,14 +30,39 @@ const QUICK_CATEGORIES = [
   { label: "Community Groups", route: "/groups" },
 ];
 
-export function HomePage() {
-  const { navigate, setXrayOpen, setBuddhiOpen, addRecentSearch, userLocation } = useAppState();
-  const [query, setQuery] = useState("");
+const BROWSE_ROUTES: Partial<Record<WebSearchMode, string>> = {
+  sites: "/sites",
+  showcase: "/showcase",
+  products: "/sites",
+  news: "/feed",
+};
 
-  const handleSearchSubmit = (text: string, scope: SearchScope) => {
+const SUGGESTION_KIND: Partial<Record<WebSearchMode, SuggestItem["kind"]>> = {
+  sites: "site",
+  business: "business",
+  showcase: "showcase",
+  products: "product",
+};
+
+export function HomePage() {
+  const { navigate, setXrayOpen, setBuddhiOpen, askBuddhi, addRecentSearch, userLocation } = useAppState();
+  const [query, setQuery] = useState("");
+  const [mode, setMode] = useState<WebSearchMode>("all");
+
+  const handleSearchSubmit = (text: string, scope: WebSearchMode) => {
     const q = text.trim();
+    if (scope === "ai") {
+      setBuddhiOpen(true);
+      if (q.length >= 2) void askBuddhi(q, { scope: "auto" });
+      return;
+    }
     const locSuffix = userLocation ? `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : "";
     if (!q) {
+      const destination = BROWSE_ROUTES[scope];
+      if (destination) {
+        navigate(destination);
+        return;
+      }
       navigate(`/search${userLocation ? `?lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : ""}`);
       return;
     }
@@ -44,28 +70,33 @@ export function HomePage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-56px)] max-w-5xl flex-col items-center justify-center px-4 py-12 text-center">
+    <div className="mx-auto max-w-5xl px-4 pb-12 pt-8 text-center sm:pt-14">
       <div className="w-full space-y-7">
-        {/* 100% Pure Gold Ultra-Sharp Transparent Chanikya Emblem + Gold Brand Lockup */}
-        <div className="space-y-3">
+        <header className="space-y-4">
           <img
             src="/brand/chanikya-emblem.svg"
-            alt="Chanikya Business Browser"
-            className="mx-auto h-32 w-32 sm:h-36 sm:w-36 object-contain"
+            alt=""
+            className="mx-auto h-16 w-16 object-contain sm:h-20 sm:w-20"
           />
           <div className="space-y-1.5">
-            <h1 className="chanikya-gold-text font-heading text-4xl sm:text-5xl font-bold tracking-tight">
-              Chanikya
+            <h1 className="font-heading text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
+              Your world of business.
             </h1>
             <p className="mx-auto max-w-xl text-sm text-[var(--ink-muted)]">
-              Find businesses, products, jobs, and suppliers. Create a free listing or connect with businesses on Chanikya Sabha.
+              Search, discover, connect and accomplish.
             </p>
           </div>
-        </div>
-
-        {/* True Google-Grade Centered Pill Search Bar */}
+        </header>
         <div className="space-y-4">
-          <ModeBarAboveSearch query={query} onQueryChange={setQuery} onSubmit={handleSearchSubmit} autoFocus />
+          <ModeBarAboveSearch
+            key={mode}
+            query={query}
+            onQueryChange={setQuery}
+            onSubmit={(text) => handleSearchSubmit(text, mode)}
+            allowSuggestion={(item) => mode === "all" || item.kind === "correction" || item.kind === SUGGESTION_KIND[mode]}
+            placeholder="Search anything or ask AI…"
+          />
+          <SearchModes mode={mode} onChange={setMode} />
 
           {/* Two Clean Google-Style Action Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -73,12 +104,12 @@ export function HomePage() {
               type="button"
               onClick={() => {
                 if (query.trim()) addRecentSearch(query.trim());
-                handleSearchSubmit(query, "all");
+                handleSearchSubmit(query, mode);
               }}
               className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-6 py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-xs hover:opacity-90 transition cursor-pointer"
             >
               <Search className="h-3.5 w-3.5" />
-              <span>Search Chanikya</span>
+              <span>{mode === "ai" ? "Ask Buddhi" : "Search Chanikya"}</span>
             </button>
             <button
               type="button"
@@ -86,7 +117,7 @@ export function HomePage() {
               className="inline-flex items-center gap-2 rounded-full border border-[var(--border-gold)] bg-[var(--bg-panel)] px-6 py-2.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--accent-soft)] transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5 text-[var(--brand-gold)]" />
-              <span>Promote Your Business or Profession (Free)</span>
+              <span>Create a free listing</span>
             </button>
           </div>
 
