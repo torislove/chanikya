@@ -1,0 +1,19 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.log
+
+node_modules/
+dist/
+build/
+
+.DS_Store
+Thumbs.db
+
+# local dumps and exports must never be committed
+*.dump
+*.sql.gz
+data/raw/

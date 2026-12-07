@@ -1,0 +1,160 @@
+name: build-all
+
+# Only meaningful once `apps/shell` exists (Phase 5). Until then this workflow is
+# committed as the agreed contract, not as a passing build.
+#
+# Manual trigger or a version tag keeps private-repo Actions minutes low.
+# Secrets required:
+#   TAURI_SIGNING_PRIVATE_KEY / TAURI_SIGNING_PRIVATE_KEY_PASSWORD  (updater)
+#   WINDOWS_CERT_BASE64 / WINDOWS_CERT_PASSWORD                   (.msi signing)
+#   ANDROID_KEYSTORE_BASE64 / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD
+#   APPLE_CERTIFICATE / APPLE_CERTIFICATE_PASSWORD /
+#   APPLE_SIGNING_IDENTITY / APPLE_TEAM_ID / APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD
+#
+# Binaries only: never publish source from this workflow.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: build-all-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows (.exe, .msi)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install workspace
+        run: npm ci
+      - name: Build installers
+        uses: tauri-apps/tauri-action@v0
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/shell
+          args: --bundles nsis,msi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installers
+          path: apps/shell/src-tauri/target/release/bundle/**/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux (.AppImage, .deb, .rpm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install WebKitGTK and bundler deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            patchelf rpm
+      - run: npm ci
+      - name: Build bundles
+        uses: tauri-apps/tauri-action@v0
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/shell
+          args: --bundles appimage,deb,rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-bundles
+          path: apps/shell/src-tauri/target/release/bundle/**/*
+          if-no-files-found: error
+
+  android:
+    name: Android (.apk, .aab)
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: "27.0.12077973"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - name: Install Android SDK and NDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y android-sdk
+          echo "y" | sudo sdkmanager "platform-tools" "platforms;android-34" "ndk;$NDK_VERSION"
+      - run: npm ci
+      - name: Build APK and AAB
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          npx tauri android build --apk --aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-packages
+          path: |
+            apps/shell/src-tauri/gen/android/**/build/outputs/**/*.apk
+            apps/shell/src-tauri/gen/android/**/build/outputs/**/*.aab
+          if-no-files-found: error
+
+  ios:
+    name: iOS (.ipa)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
+      - run: npm ci
+      - name: Import signing certificate
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          echo "$APPLE_CERTIFICATE" | base64 -d > /tmp/cert.p12
+          security create-keychain -p actions build.keychain
+          security import /tmp/cert.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k actions build.keychain
+          security default-keychain -s build.keychain
+          rm -f /tmp/cert.p12
+      - name: Build IPA
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npx tauri ios build --export-method app-store
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: apps/shell/src-tauri/gen/apple/build/**/*.ipa
+          if-no-files-found: error

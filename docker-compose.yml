@@ -1,0 +1,69 @@
+name: business-browser
+
+# Phase 1 foundation: PostGIS + Meilisearch + Redis.
+# Everything binds to 127.0.0.1 so nothing is exposed to the local network.
+
+services:
+  # PostGIS is GPL-2.0. It runs as an unmodified server process we operate,
+  # never linked into or distributed with the proprietary client. Do not bundle
+  # this image with a shipped build.
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: bizbrowser-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bizbrowser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bizbrowser_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-bizbrowser}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    shm_size: 256mb
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bizbrowser} -d ${POSTGRES_DB:-bizbrowser}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.10
+    container_name: bizbrowser-meilisearch
+    environment:
+      MEILI_ENV: development
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-dev_master_key_change_me_16b}
+      MEILI_NO_ANALYTICS: "true"
+    ports:
+      - "127.0.0.1:${MEILI_PORT:-7700}:7700"
+    volumes:
+      - meili_data:/meili_data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7700/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Pin Redis 7 (BSD-3-Clause). Redis 8+ is AGPLv3, which this project refuses.
+  redis:
+    image: redis:7-alpine
+    container_name: bizbrowser-redis
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  meili_data:
+  redis_data:

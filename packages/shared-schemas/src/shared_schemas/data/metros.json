@@ -1,0 +1,148 @@
+{
+  "note": "Approximate metro boxes and a partial suburb index for Phase 1 ingest validation. Not authoritative boundaries. Replace with official admin polygons in Phase 2.",
+  "markets": {
+    "IN": [
+      {
+        "city": "Bengaluru",
+        "admin_area": "Karnataka",
+        "bbox": [77.45, 12.83, 77.78, 13.14],
+        "centroid": [77.5946, 12.9716],
+        "aliases": ["bangalore", "bengalooru", "blr"],
+        "suburbs": [
+          { "name": "Koramangala", "aliases": ["koramangla"] },
+          { "name": "Indiranagar", "aliases": ["indira nagar"] },
+          { "name": "Whitefield", "aliases": ["white field"] },
+          { "name": "Jayanagar", "aliases": [] },
+          { "name": "HSR Layout", "aliases": ["hsr"] }
+        ]
+      },
+      {
+        "city": "Mumbai",
+        "admin_area": "Maharashtra",
+        "bbox": [72.75, 18.89, 73.05, 19.3],
+        "centroid": [72.8777, 19.076],
+        "aliases": ["bombay"],
+        "suburbs": [
+          { "name": "Andheri", "aliases": [] },
+          { "name": "Bandra", "aliases": [] },
+          { "name": "Powai", "aliases": [] },
+          { "name": "Colaba", "aliases": [] }
+        ]
+      },
+      {
+        "city": "Delhi",
+        "admin_area": "Delhi",
+        "bbox": [76.84, 28.4, 77.35, 28.88],
+        "centroid": [77.209, 28.6139],
+        "aliases": ["new delhi", "ncr delhi"],
+        "suburbs": [
+          { "name": "Saket", "aliases": [] },
+          { "name": "Karol Bagh", "aliases": ["karolbagh"] },
+          { "name": "Connaught Place", "aliases": ["cp"] }
+        ]
+      }
+    ],
+    "US": [
+      {
+        "city": "New York",
+        "admin_area": "New York",
+        "bbox": [-74.26, 40.49, -73.7, 40.92],
+        "centroid": [-74.006, 40.7128],
+        "aliases": ["nyc", "new york city"],
+        "suburbs": [
+          { "name": "Brooklyn", "aliases": [] },
+          { "name": "Queens", "aliases": [] },
+          { "name": "Bronx", "aliases": ["the bronx"] }
+        ]
+      },
+      {
+        "city": "San Francisco",
+        "admin_area": "California",
+        "bbox": [-122.52, 37.7, -122.35, 37.83],
+        "centroid": [-122.4194, 37.7749],
+        "aliases": ["sf", "san fran", "san francisco bay area"],
+        "suburbs": [
+          { "name": "Mission District", "aliases": ["the mission"] },
+          { "name": "SoMa", "aliases": ["south of market"] },
+          { "name": "Sunset District", "aliases": ["the sunset"] }
+        ]
+      }
+    ],
+    "UK": [
+      {
+        "city": "London",
+        "admin_area": "England",
+        "bbox": [-0.51, 51.28, 0.33, 51.7],
+        "centroid": [-0.1276, 51.5072],
+        "aliases": ["central london", "greater london"],
+        "suburbs": [
+          { "name": "Shoreditch", "aliases": [] },
+          { "name": "Camden", "aliases": [] },
+          { "name": "Brixton", "aliases": [] },
+          { "name": "Canary Wharf", "aliases": ["canary wharf"] }
+        ]
+      },
+      {
+        "city": "Manchester",
+        "admin_area": "England",
+        "bbox": [-2.35, 53.4, -2.15, 53.55],
+        "centroid": [-2.2426, 53.4808],
+        "aliases": ["greater manchester"],
+        "suburbs": [
+          { "name": "Ancoats", "aliases": [] },
+          { "name": "Didsbury", "aliases": [] }
+        ]
+      }
+    ],
+    "AU": [
+      {
+        "city": "Sydney",
+        "admin_area": "New South Wales",
+        "bbox": [150.98, -34.05, 151.3, -33.7],
+        "centroid": [151.2093, -33.8688],
+        "aliases": ["sydney cbd"],
+        "suburbs": [
+          { "name": "Bondi", "aliases": ["bondi beach"] },
+          { "name": "Surry Hills", "aliases": [] }
+        ]
+      },
+      {
+        "city": "Melbourne",
+        "admin_area": "Victoria",
+        "bbox": [144.85, -37.95, 145.15, -37.7],
+        "centroid": [144.9631, -37.8136],
+        "aliases": ["melb"],
+        "suburbs": [
+          { "name": "Fitzroy", "aliases": [] },
+          { "name": "St Kilda", "aliases": ["st kilda"] }
+        ]
+      }
+    ],
+    "AE": [
+      {
+        "city": "Dubai",
+        "admin_area": "Dubai",
+        "bbox": [55.1, 24.95, 55.45, 25.35],
+        "centroid": [55.2708, 25.2048],
+        "aliases": ["دبي"],
+        "suburbs": [
+          { "name": "Dubai Marina", "aliases": ["marina"] },
+          { "name": "Business Bay", "aliases": [] },
+          { "name": "Deira", "aliases": [] },
+          { "name": "JLT", "aliases": ["jumeirah lakes towers"] }
+        ]
+      },
+      {
+        "city": "Abu Dhabi",
+        "admin_area": "Abu Dhabi",
+        "bbox": [54.3, 24.35, 54.7, 24.6],
+        "centroid": [54.3773, 24.4539],
+        "aliases": ["أبوظبي", "abu dhabi city"],
+        "suburbs": [
+          { "name": "Al Reem Island", "aliases": ["al reem"] },
+          { "name": "Khalifa City", "aliases": [] }
+        ]
+      }
+    ]
+  }
+}

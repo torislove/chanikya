@@ -1,0 +1,27 @@
+PROPRIETARY AND CONFIDENTIAL — ALL RIGHTS RESERVED
+
+Copyright (c) 2026 the copyright holder. All rights reserved.
+
+This repository and everything in it — source code, database schema, search
+ranking, deduplication logic, scraper bridge, market and news pipelines, UI,
+design system and documentation — is proprietary and confidential.
+
+You may not copy, reproduce, modify, publish, distribute, sublicense, sell,
+host for third parties, or create derivative works from any part of it, except
+as expressly permitted in writing by the copyright holder.
+
+You may not use it to train, fine-tune or distil machine-learning models, and
+you may not use its structure or behaviour to build a competing product.
+
+Reverse engineering, decompilation and disassembly are prohibited except to the
+extent such a restriction is unenforceable under applicable law.
+
+No licence, express or implied, is granted by access to this repository.
+
+Third-party components keep their own licences. See THIRD_PARTY_NOTICES.md.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.

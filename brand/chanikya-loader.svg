@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Chanikya loading">
+  <defs>
+    <linearGradient id="ckGold" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#FFF9DC" />
+      <stop offset="45%" stop-color="#F6D678" />
+      <stop offset="100%" stop-color="#B98924" />
+    </linearGradient>
+    <linearGradient id="ckGoldDim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DFB64B" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#7D560E" stop-opacity="0.55" />
+    </linearGradient>
+    <filter id="ckGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.4" result="b" />
+      <feMerge>
+        <feMergeNode in="b" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <style>
+    .ck-ring-outer { transform-origin: 60px 60px; animation: ckSpin 2.4s linear infinite; }
+    .ck-ring-inner { transform-origin: 60px 60px; animation: ckSpinBack 3.6s linear infinite; }
+    .ck-needle { transform-origin: 60px 60px; animation: ckSeek 3.2s ease-in-out infinite; }
+    .ck-core { transform-origin: 60px 60px; animation: ckPulse 2.4s ease-in-out infinite; }
+    .ck-spark { transform-origin: 60px 60px; animation: ckOrbit 2.4s linear infinite; }
+    @keyframes ckSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes ckSpinBack { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes ckSeek { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+    @keyframes ckPulse { 0%, 100% { opacity: 0.75; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1.06); } }
+    @keyframes ckOrbit { from { transform: rotate(0deg) translateX(38px); } to { transform: rotate(360deg) translateX(38px); } }
+    @media (prefers-reduced-motion: reduce) {
+      .ck-ring-outer, .ck-ring-inner, .ck-needle, .ck-core, .ck-spark { animation: none; }
+    }
+  </style>
+
+  <!-- track -->
+  <circle cx="60" cy="60" r="46" fill="none" stroke="url(#ckGoldDim)" stroke-width="1.6" opacity="0.28" />
+
+  <!-- outer sweep: the loading arc -->
+  <g class="ck-ring-outer">
+    <circle cx="60" cy="60" r="46" fill="none" stroke="url(#ckGold)" stroke-width="3.2"
+            stroke-linecap="round" stroke-dasharray="86 203" filter="url(#ckGlow)" />
+    <circle cx="106" cy="60" r="2.2" fill="#FFF9DC" filter="url(#ckGlow)" />
+  </g>
+
+  <!-- inner counter-sweep: the second hand -->
+  <g class="ck-ring-inner">
+    <circle cx="60" cy="60" r="33" fill="none" stroke="url(#ckGoldDim)" stroke-width="2"
+            stroke-linecap="round" stroke-dasharray="40 168" />
+    <circle cx="27" cy="60" r="1.6" fill="#FCE79C" />
+  </g>
+
+  <!-- compass needle at the centre -->
+  <g class="ck-needle">
+    <polygon points="60,30 66,58 60,54" fill="url(#ckGold)" />
+    <polygon points="60,90 54,62 60,66" fill="url(#ckGoldDim)" />
+    <polygon points="34,60 58,54 54,60" fill="url(#ckGoldDim)" />
+    <polygon points="86,60 62,54 66,60" fill="url(#ckGold)" />
+  </g>
+
+  <!-- core pulse -->
+  <g class="ck-core">
+    <circle cx="60" cy="60" r="9" fill="none" stroke="url(#ckGold)" stroke-width="1.8" opacity="0.9" />
+    <circle cx="60" cy="60" r="2.4" fill="#FFF9DC" filter="url(#ckGlow)" />
+  </g>
+
+  <!-- orbiting spark -->
+  <g class="ck-spark">
+    <circle cx="60" cy="60" r="2" fill="#FCE79C" filter="url(#ckGlow)" />
+  </g>
+</svg>
