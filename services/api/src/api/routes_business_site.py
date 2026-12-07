@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any, Literal
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from shared_schemas.categories import resolve_category
 from shared_schemas.enums import normalize_country
 from shared_schemas.phones import normalize_phone
 from shared_schemas.refusals import assert_no_identity_numbers
 
+from .routes_verify import verify_contact_token
+
 router = APIRouter(tags=["business_sites"])
+logger = logging.getLogger(__name__)
 
 GENUINENESS_STATEMENT = (
     "I certify that this business is legally active, all contact/registration details "
@@ -110,6 +115,9 @@ class BusinessSiteIn(BaseModel):
     extended_details: dict[str, Any] = Field(default_factory=dict)
     country_verification: dict[str, Any] = Field(default_factory=dict)
     social_links: dict[str, str] = Field(default_factory=dict)
+    business_id: str | None = Field(default=None, max_length=64)
+    phone_verification_token: str | None = Field(default=None, max_length=80)
+    email_verification_token: str | None = Field(default=None, max_length=80)
     genuineness_accepted: bool = False
 
 
@@ -126,6 +134,11 @@ class StoreItemIn(BaseModel):
     trade_mode: Literal["b2c", "b2b", "both"] = "both"
     in_stock: bool = True
     image_url: str | None = Field(default=None, max_length=500)
+    gallery_urls: list[str] = Field(default_factory=list, max_length=5)
+    sku_code: str | None = Field(default=None, max_length=60)
+    delivery_time: str | None = Field(default=None, max_length=120)
+    warranty_note: str | None = Field(default=None, max_length=160)
+    highlights: list[str] = Field(default_factory=list, max_length=6)
 
 
 class StoreInquiryIn(BaseModel):
@@ -160,6 +173,11 @@ def _serialize_item(row: Any) -> dict[str, Any]:
     data["profile_id"] = str(data["profile_id"])
     if data.get("price_amount") is not None:
         data["price_amount"] = float(data["price_amount"])
+    if isinstance(data.get("gallery_urls"), str):
+        try:
+            data["gallery_urls"] = json.loads(data["gallery_urls"])
+        except Exception:  # noqa: BLE001
+            data["gallery_urls"] = []
     if data.get("created_at") is not None and hasattr(data["created_at"], "isoformat"):
         data["created_at"] = data["created_at"].isoformat()
     return data
@@ -233,6 +251,9 @@ async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, An
     phone = normalize_phone(payload.phone, country) if payload.phone else None
     whatsapp = normalize_phone(payload.whatsapp, country) if payload.whatsapp else phone
 
+    phone_verified = verify_contact_token("phone", phone or payload.phone, payload.phone_verification_token, country)
+    email_verified = verify_contact_token("email", payload.email, payload.email_verification_token, country)
+
     pool = _pool_or_503(request)
     try:
         row = await pool.fetchrow(
@@ -291,12 +312,101 @@ async def create_site(payload: BusinessSiteIn, request: Request) -> dict[str, An
     except asyncpg.UniqueViolationError:
         raise HTTPException(status_code=409, detail="That business website URL slug is already taken.") from None
 
+    # Update verified flags & atomically link/sync with global Business Directory (`businesses` table)
+    linked_business_id: str | None = payload.business_id
+    ver_level = (
+        "registry_verified"
+        if payload.registry_id
+        else ("contact_verified" if (phone_verified or email_verified) else "self_listed")
+    )
+    try:
+        if linked_business_id is None and payload.lat is not None and payload.lon is not None:
+            ekind = (
+                "practitioner"
+                if payload.entity_archetype == "freelancer_pro"
+                else ("branch" if payload.entity_archetype == "branch" else "business")
+            )
+            cat_id = resolve_category(payload.category, country)
+            dir_level = "contact_verified" if (phone_verified or email_verified) else "self_listed"
+            biz_row = await pool.fetchrow(
+                """
+                INSERT INTO businesses (
+                    kind, name, name_local, description_owner, category_id, country, admin_area,
+                    city, suburb, postcode, address_line, landmark, location, phone_e164,
+                    website, verification_level
+                )
+                VALUES (
+                    $1::entity_kind, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+                    ST_SetSRID(ST_MakePoint($13, $14), 4326)::geography, $15, $16, $17::verification_level
+                )
+                RETURNING id
+                """,
+                ekind,
+                payload.trade_name.strip(),
+                payload.bilingual_name.strip() if payload.bilingual_name else None,
+                (payload.about or payload.tagline or "").strip()[:1000] or None,
+                cat_id,
+                country,
+                payload.state_region.strip() if payload.state_region else None,
+                payload.city.strip(),
+                payload.suburb.strip() if payload.suburb else None,
+                payload.postcode.strip() if payload.postcode else None,
+                payload.address_line.strip() if payload.address_line else None,
+                payload.landmark.strip() if payload.landmark else None,
+                float(payload.lon),
+                float(payload.lat),
+                phone,
+                f"/#/b/{slug}",
+                dir_level,
+            )
+            if biz_row and biz_row.get("id"):
+                linked_business_id = str(biz_row["id"])
+                if phone:
+                    await pool.execute(
+                        """
+                        INSERT INTO business_contacts (business_id, type, value, display_value, trust, source, is_primary, last_verified_at)
+                        VALUES ($1::uuid, 'phone', $2, $3, $4::contact_trust, 'owner_wizard', true, CASE WHEN $5 THEN now() ELSE NULL END)
+                        ON CONFLICT DO NOTHING
+                        """,
+                        linked_business_id,
+                        phone,
+                        payload.phone or phone,
+                        "direct_verified" if phone_verified else "unverified",
+                        phone_verified,
+                    )
+        if phone_verified or email_verified or linked_business_id or ver_level != "self_listed":
+            updated = await pool.fetchrow(
+                """
+                UPDATE business_profiles
+                SET phone_verified = $2,
+                    email_verified = $3,
+                    phone_verified_at = CASE WHEN $2 THEN now() ELSE phone_verified_at END,
+                    email_verified_at = CASE WHEN $3 THEN now() ELSE email_verified_at END,
+                    verification_level = $4,
+                    business_id = COALESCE($5::uuid, business_id)
+                WHERE id = $1
+                RETURNING *
+                """,
+                row["id"],
+                phone_verified,
+                email_verified,
+                ver_level,
+                linked_business_id,
+            )
+            if updated is not None:
+                row = updated
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("optional directory/verification sync skipped: %s", exc)
+
     profile = _serialize_profile(row)
+    profile["phone_verified"] = bool(profile.get("phone_verified", phone_verified))
+    profile["email_verified"] = bool(profile.get("email_verified", email_verified))
     return {
         "site": profile,
+        "business_id": linked_business_id,
         "website_route": f"/#/b/{slug}",
         "embed_script": f'<script src="{str(request.base_url).rstrip("/")}/embed/{slug}.js" async></script>',
-        "detail": "Business website & storefront published under the Genuineness Declaration.",
+        "detail": "Business directory listing & hosted website published under the Genuineness Declaration.",
     }
 
 
@@ -396,8 +506,11 @@ async def add_store_item(slug: str, payload: StoreItemIn, request: Request) -> d
 
     row = await pool.fetchrow(
         """
-        INSERT INTO store_items (profile_id, title, description, category, price_amount, currency, unit, moq, trade_mode, in_stock, image_url)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        INSERT INTO store_items (
+            profile_id, title, description, category, price_amount, currency, unit, moq,
+            trade_mode, in_stock, image_url, gallery_urls, sku_code, delivery_time, warranty_note, highlights
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14,$15,$16)
         RETURNING *
         """,
         profile["id"],
@@ -411,6 +524,11 @@ async def add_store_item(slug: str, payload: StoreItemIn, request: Request) -> d
         payload.trade_mode,
         payload.in_stock,
         payload.image_url.strip() if payload.image_url else None,
+        json.dumps([u.strip() for u in payload.gallery_urls if u.strip()][:5]),
+        payload.sku_code.strip() if payload.sku_code else None,
+        payload.delivery_time.strip() if payload.delivery_time else None,
+        payload.warranty_note.strip() if payload.warranty_note else None,
+        [h.strip()[:120] for h in payload.highlights if h.strip()][:6],
     )
     return {"item": _serialize_item(row), "detail": "Product or service added to online storefront."}
 

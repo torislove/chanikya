@@ -22,6 +22,7 @@ import {
   formatDistance,
   formatFreshness,
 } from "../components/Badges";
+import { BrowseStatus } from "../components/BrowseStatus";
 import { BusinessDrawer } from "../components/BusinessDrawer";
 import { MapPanel } from "../components/MapPanel";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
@@ -33,7 +34,7 @@ const RESULT_TABS: Array<{ id: ResultTab; label: string }> = [
   { id: "all", label: "All" },
   { id: "business", label: "Businesses & Map" },
   { id: "sites", label: "Websites & Stores" },
-  { id: "feed", label: "Social Feed" },
+  { id: "feed", label: "Chanikya Sabha" },
   { id: "groups", label: "Groups" },
   { id: "jobs", label: "Jobs" },
 ];
@@ -49,7 +50,9 @@ export function OmniResultsPage() {
   const radiusParam = params.get("radius_m") ? Number(params.get("radius_m")) : (latParam != null ? 25000 : undefined);
 
   const [queryInput, setQueryInput] = useState(qParam);
-  const [tab, setTab] = useState<ResultTab>("all");
+  const routeScope = params.get("scope");
+  const tab = RESULT_TABS.find(({ id }) => id === routeScope)?.id ?? "all";
+  const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<OmniResponse | null>(null);
   const [aiBrief, setAiBrief] = useState<BuddhiResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -63,39 +66,54 @@ export function OmniResultsPage() {
   }, [qParam]);
 
   useEffect(() => {
-    if (!qParam.trim()) return;
-    let cancelled = false;
-    setLoading(true);
+    setData(null);
+    setAiBrief(null);
     setError(null);
+    setSelectedId(null);
+    setDrawerId(null);
+    setSpeaking(false);
+    window.speechSynthesis?.cancel();
+    if (!qParam.trim()) {
+      setLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setLoading(true);
+    const searchParams = {
+      q: qParam.trim(),
+      country: country !== "ALL" ? country : undefined,
+      scope: "auto",
+      exact: exactParam,
+      lat: latParam,
+      lon: lonParam,
+      radius_m: radiusParam,
+    };
 
-    api
-      .buddhiAsk({
-        q: qParam.trim(),
-        country: country !== "ALL" ? country : undefined,
-        scope: "auto",
-        active_mode: "all",
-        exact: exactParam,
-        lat: latParam,
-        lon: lonParam,
-        radius_m: radiusParam,
-      })
-      .then((res) => {
-        if (!cancelled) {
-          setAiBrief(res);
-          setData(res.intelligence);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load search results.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    api.omni(searchParams, controller.signal).then((results) => {
+      if (!controller.signal.aborted) setData(results);
+    }).catch((err) => {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Could not load search results.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+
+    api.buddhiAsk({ ...searchParams, active_mode: "all" }, controller.signal).then((brief) => {
+      if (!controller.signal.aborted) setAiBrief(brief);
+    }).catch(() => {
+      // The search results can render independently of the optional AI summary.
+    });
 
     return () => {
-      cancelled = true;
+      controller.abort();
+      window.speechSynthesis?.cancel();
     };
-  }, [qParam, exactParam, country, latParam, lonParam, radiusParam]);
+  }, [qParam, exactParam, country, latParam, lonParam, radiusParam, attempt]);
+
+  const updateResultsRoute = (key: "scope" | "exact", value: string) => {
+    const nextParams = new URLSearchParams(params);
+    nextParams.set(key, value);
+    navigate("/omni?" + nextParams.toString());
+  };
 
   const speakSummary = (text: string) => {
     if (!("speechSynthesis" in window)) return;
@@ -126,6 +144,14 @@ export function OmniResultsPage() {
   const posts = data?.posts || [];
   const groups = data?.groups || [];
   const jobs = data?.jobs.items || [];
+  const resultCounts = {
+    all: cards.length + sites.length + storeItems.length + posts.length + groups.length + jobs.length + Number(Boolean(data?.xray)),
+    business: cards.length,
+    sites: sites.length + storeItems.length,
+    feed: posts.length,
+    groups: groups.length,
+    jobs: jobs.length,
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 space-y-5">
@@ -139,7 +165,8 @@ export function OmniResultsPage() {
             <button
               key={t.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              aria-pressed={active}
+              onClick={() => updateResultsRoute("scope", t.id)}
               className={`relative pb-2.5 text-xs whitespace-nowrap transition cursor-pointer ${
                 active ? "font-semibold text-[var(--ink-primary)]" : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
               }`}
@@ -166,7 +193,7 @@ export function OmniResultsPage() {
           <span className="mx-2 text-[var(--ink-muted)]">·</span>
           <button
             type="button"
-            onClick={() => navigate(`/omni?q=${encodeURIComponent(parsed.raw)}&exact=1`)}
+            onClick={() => updateResultsRoute("exact", "1")}
             className="text-xs font-medium text-[var(--ink-secondary)] underline hover:text-[var(--ink-primary)] cursor-pointer"
           >
             Search instead for “{parsed.raw}”
@@ -181,7 +208,7 @@ export function OmniResultsPage() {
         </div>
       )}
 
-      {error && <div className="rounded-xl border border-[var(--bad)] bg-[var(--bad-soft)] p-3 text-xs text-[var(--bad)]">{error}</div>}
+      {error && <BrowseStatus message={error} retry={() => setAttempt((value) => value + 1)} />}
 
       {/* Business AI Quick Summary (All tab) */}
       {!loading && tab === "all" && aiBrief && (
@@ -220,6 +247,10 @@ export function OmniResultsPage() {
             Inspect Website
           </button>
         </section>
+      )}
+
+      {!loading && data && resultCounts[tab] === 0 && (
+        <BrowseStatus message={tab === "all" ? "No results found. Try a different search." : "No matches in this category."} />
       )}
 
       {/* Hosted Business Websites & Store Products */}

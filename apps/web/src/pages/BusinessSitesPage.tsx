@@ -3,7 +3,8 @@ import { ArrowRight, CheckCircle2, Globe, MapPin, Plus, ShieldCheck, Store, X } 
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { VerificationBadge, formatCountry } from "../components/Badges";
-import type { BusinessSiteProfile } from "../types";
+import { BrowseStatus } from "../components/BrowseStatus";
+import { useBrowseResults } from "../api/useBrowseResults";
 
 const BUSINESS_TYPES = [
   { id: "", label: "All Businesses & Professionals" },
@@ -23,30 +24,22 @@ export function BusinessSitesPage() {
 
   const [q, setQ] = useState(params.get("q") || "");
   const [btype, setBtype] = useState("");
-  const [sites, setSites] = useState<BusinessSiteProfile[]>([]);
-  const [loading, setLoading] = useState(false);
   const [showBuilder, setShowBuilder] = useState(params.get("create") === "1");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const loadSites = useCallback(() => {
-    setLoading(true);
-    api
-      .listSites({
-        q: q.trim() || undefined,
-        country: country !== "ALL" ? country : undefined,
-        business_type: btype || undefined,
-      })
-      .then((res) => setSites(res.sites))
-      .catch(() => undefined)
-      .finally(() => setLoading(false));
+  const loadSites = useCallback(async (signal: AbortSignal) => {
+    const response = await api.listSites({
+      q: q.trim() || undefined,
+      country: country !== "ALL" ? country : undefined,
+      business_type: btype || undefined,
+    }, signal);
+    return response.sites;
   }, [q, country, btype]);
+  const { result, reload } = useBrowseResults(loadSites);
 
   useEffect(() => {
-    loadSites();
-  }, [loadSites]);
-
-  useEffect(() => {
+    setQ(params.get("q") || "");
     if (params.get("create") === "1") setShowBuilder(true);
   }, [params]);
 
@@ -189,11 +182,14 @@ export function BusinessSitesPage() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && loadSites()}
+          onKeyDown={(e) => e.key === "Enter" && reload()}
+          aria-label="Search business websites"
+          maxLength={120}
           placeholder="Search businesses, professionals, cities, or categories…"
           className="flex-1 min-w-[200px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
         />
         <select
+          aria-label="Business type"
           value={btype}
           onChange={(e) => setBtype(e.target.value)}
           className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
@@ -202,23 +198,23 @@ export function BusinessSitesPage() {
             <option key={t.id} value={t.id}>{t.label}</option>
           ))}
         </select>
-        <button type="button" onClick={loadSites} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-medium cursor-pointer">
+        <button type="button" onClick={reload} className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-medium cursor-pointer">
           Filter
         </button>
       </div>
 
       {/* Hosted Business Websites Grid */}
-      {loading && !sites.length ? (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-8 text-center text-xs text-[var(--ink-muted)]">
-          Loading hosted business websites…
-        </div>
-      ) : sites.length > 0 ? (
+      {result.status === "loading" ? (
+        <BrowseStatus message="Loading hosted business websites…" />
+      ) : result.status === "error" ? (
+        <BrowseStatus message="Business websites could not be loaded." retry={reload} />
+      ) : result.items.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {sites.map((site) => (
+          {result.items.map((site) => (
             <article
               key={site.slug}
               onClick={() => navigate(`/b/${site.slug}`)}
-              className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 hover:border-[var(--border-gold)] transition cursor-pointer"
+              className="relative flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 hover:border-[var(--border-gold)] transition"
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -245,9 +241,17 @@ export function BusinessSitesPage() {
                 <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
                   <Globe className="h-3.5 w-3.5" /> {site.item_count || 0} products · {site.post_count || 0} posts
                 </span>
-                <span className="inline-flex items-center gap-1 font-semibold text-[var(--brand-gold)]">
+                <a href={`#/b/${encodeURIComponent(site.slug)}`}
+                  onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    navigate(`/b/${encodeURIComponent(site.slug)}`);
+                  }}
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--brand-gold)] hover:underline after:absolute after:inset-0"
+                  aria-label={`Open website for ${site.trade_name}`}
+                >
                   Open Website <ArrowRight className="h-3.5 w-3.5" />
-                </span>
+                </a>
               </div>
             </article>
           ))}

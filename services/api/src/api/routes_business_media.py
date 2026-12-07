@@ -7,6 +7,8 @@ hard 50-photo quota per business, and strict personal-ID refusal checks on all m
 from __future__ import annotations
 
 import io
+import json
+import logging
 import re
 import uuid
 from pathlib import Path
@@ -19,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .routes_business_site import _check_no_pii, _pool_or_503
 
 router = APIRouter(tags=["business_media"])
+logger = logging.getLogger(__name__)
 
 MAX_PHOTOS_PER_SITE = 50
 MAX_PHOTO_BYTES = 5 * 1024 * 1024  # 5 MB per photo
@@ -55,6 +58,7 @@ SAFE_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,48}$")
 SERVICE_ROOT = Path(__file__).resolve().parents[2]
 MEDIA_ROOT = SERVICE_ROOT / "media"
 OPTIONAL_FILE = File(default=None)
+REQUIRED_FILE = File(...)
 
 
 def _media_dir(slug: str, bucket: str) -> Path:
@@ -215,6 +219,11 @@ async def upload_site_photo(
         is_cover or category == "cover",
     )
     new_count = current_count + 1
+    if category == "logo":
+        try:
+            await pool.execute("UPDATE business_profiles SET logo_url = $2 WHERE id = $1", site["id"], final_url)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("logo_url sync skipped: %s", exc)
     return {
         "photo": _serialize_photo(row),
         "count": new_count,
@@ -401,3 +410,54 @@ async def delete_site_proof(slug: str, proof_id: str, request: Request) -> dict[
         if str(disk_path).startswith(str(MEDIA_ROOT.resolve())) and disk_path.is_file():
             disk_path.unlink(missing_ok=True)
     return {"deleted": True}
+
+
+@router.post("/api/v1/sites/{slug}/items/{item_id}/photos", status_code=201)
+async def upload_store_item_photo(
+    slug: str,
+    item_id: str,
+    request: Request,
+    file: UploadFile = REQUIRED_FILE,
+) -> dict[str, Any]:
+    """Upload a sanitized product/service photo (up to 5 photos per storefront item)."""
+    pool = _pool_or_503(request)
+    site = await _site_or_404(pool, slug)
+
+    item = await pool.fetchrow(
+        "SELECT id, image_url, gallery_urls FROM store_items WHERE id = $1::uuid AND profile_id = $2",
+        item_id,
+        site["id"],
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Storefront product or service not found.")
+
+    raw_gallery = item.get("gallery_urls") or []
+    if isinstance(raw_gallery, str):
+        try:
+            raw_gallery = json.loads(raw_gallery)
+        except Exception:  # noqa: BLE001
+            raw_gallery = []
+    gallery: list[str] = [str(u) for u in raw_gallery if u]
+    if len(gallery) >= 5:
+        raise HTTPException(status_code=400, detail="Maximum of 5 photos per product/service reached.")
+
+    raw = await file.read()
+    clean_bytes, ext, _ = _sanitize_image(raw)
+    folder = _media_dir(site["slug"], "items")
+    fname = f"{uuid.uuid4().hex}{ext}"
+    (folder / fname).write_bytes(clean_bytes)
+    final_url = f"/media/sites/{site['slug']}/items/{fname}"
+
+    gallery.append(final_url)
+    primary = item.get("image_url") or final_url
+    await pool.execute(
+        "UPDATE store_items SET image_url = $2, gallery_urls = $3::jsonb WHERE id = $1::uuid",
+        item_id,
+        primary,
+        json.dumps(gallery),
+    )
+    return {
+        "image_url": final_url,
+        "gallery_urls": gallery,
+        "detail": f"Product photo uploaded ({len(gallery)}/5).",
+    }

@@ -183,13 +183,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return new Promise((resolve) => {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          const loc: UserLocation = {
-            lat: Number(pos.coords.latitude.toFixed(5)),
-            lon: Number(pos.coords.longitude.toFixed(5)),
-            label: "Near you",
-          };
+          const lat = Number(pos.coords.latitude.toFixed(5));
+          const lon = Number(pos.coords.longitude.toFixed(5));
+          const loc: UserLocation = { lat, lon, label: "Near you" };
           setUserLocation(loc);
           setLocating(false);
+          api
+            .osmReverse(lat, lon)
+            .then((addr) => {
+              const nice = [addr.suburb, addr.city].filter(Boolean).join(", ") || addr.state_region || "Near you";
+              setUserLocation({ lat, lon, label: nice });
+            })
+            .catch(() => undefined);
           resolve(loc);
         },
         () => {
@@ -353,6 +358,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           content: res.summary,
           highlights: res.highlights,
           followups: res.followups,
+          visual_cards: res.visual_cards,
           intelligence: res.intelligence,
           model: res.model,
           active_mode: res.active_mode || searchScope,

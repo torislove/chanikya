@@ -46,6 +46,10 @@ export interface DraftStoreItem {
   unit: string;
   moq: string;
   trade_mode: "both" | "b2b" | "b2c";
+  delivery_time?: string;
+  warranty_note?: string;
+  photoFile?: File;
+  photoPreview?: string;
 }
 
 export interface Step3State {
@@ -81,7 +85,25 @@ export function ListingStep3Verify({ countryConfig, state, onChange }: ListingSt
     unit: "unit",
     moq: "1",
     trade_mode: "both",
+    delivery_time: "",
+    warranty_note: "",
   });
+
+  const attachQuickRegProof = (label: string, proof_type: BusinessProofType, file?: File) => {
+    if (!file) return;
+    const entry: DraftProof = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      proof_type,
+      title: label,
+      issuing_authority: countryConfig.primaryRegistryAuthority,
+      reference_number: "",
+      notes: "",
+      external_url: "",
+      is_public_on_site: true,
+      file,
+    };
+    onChange({ proofs: [...state.proofs, entry] });
+  };
 
   const handlePhotoFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -135,6 +157,8 @@ export function ListingStep3Verify({ countryConfig, state, onChange }: ListingSt
       unit: "unit",
       moq: "1",
       trade_mode: "both",
+      delivery_time: "",
+      warranty_note: "",
     });
   };
 
@@ -182,6 +206,40 @@ export function ListingStep3Verify({ countryConfig, state, onChange }: ListingSt
               )}
             </div>
           ))}
+        </div>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-gold/45 bg-gold/10 text-gold text-xs font-semibold cursor-pointer hover:bg-gold/20">
+            <Upload className="w-3.5 h-3.5" />
+            Attach {countryConfig.name} Registration Certificate (Photo / PDF)
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(e) =>
+                attachQuickRegProof(
+                  `${countryConfig.primaryRegistryAuthority} Registration Certificate`,
+                  "business_registration",
+                  e.target.files?.[0],
+                )
+              }
+              className="hidden"
+            />
+          </label>
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-surface text-ink text-xs font-semibold cursor-pointer hover:border-gold/50">
+            <Camera className="w-3.5 h-3.5 text-gold" />
+            Upload Storefront Signboard Proof Photo
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) =>
+                attachQuickRegProof(
+                  "Storefront Exterior Signboard Proof (At Pinned Location)",
+                  "storefront_signboard_photo",
+                  e.target.files?.[0],
+                )
+              }
+              className="hidden"
+            />
+          </label>
         </div>
       </div>
 
@@ -355,12 +413,12 @@ export function ListingStep3Verify({ countryConfig, state, onChange }: ListingSt
         )}
       </div>
 
-      {/* 4. Starter Online Storefront Items */}
+      {/* 4. Starter Online Storefront Items WITH Product Photos */}
       <div className="p-4 rounded-2xl border border-border bg-surface-2/40 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink">
             <Store className="w-4 h-4 text-gold" />
-            Starter Online Store / Services Catalog (Optional — Add More Anytime)
+            Starter Products &amp; Services WITH Photos (Optional — Add More Anytime)
           </div>
           <span className="text-[11px] text-ink-dim">{state.store_items.length} / 10 starter items</span>
         </div>
@@ -368,7 +426,7 @@ export function ListingStep3Verify({ countryConfig, state, onChange }: ListingSt
           <input
             value={itemDraft.title}
             onChange={(e) => setItemDraft({ ...itemDraft, title: e.target.value })}
-            placeholder="Product or service name"
+            placeholder="Product or service name *"
             className="md:col-span-2 px-3 py-2 rounded-xl bg-surface border border-border text-xs text-ink"
           />
           <input
@@ -382,7 +440,7 @@ export function ListingStep3Verify({ countryConfig, state, onChange }: ListingSt
           <input
             value={itemDraft.unit}
             onChange={(e) => setItemDraft({ ...itemDraft, unit: e.target.value })}
-            placeholder="Unit (pcs/hr/kg)"
+            placeholder="Unit (pcs/visit/kg)"
             className="px-3 py-2 rounded-xl bg-surface border border-border text-xs text-ink"
           />
           <select
@@ -394,29 +452,61 @@ export function ListingStep3Verify({ countryConfig, state, onChange }: ListingSt
             <option value="b2b">B2B Bulk</option>
             <option value="b2c">B2C Retail</option>
           </select>
+          <label className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border border-gold/45 bg-gold/10 text-gold text-xs font-semibold cursor-pointer truncate">
+            <Camera className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{itemDraft.photoFile ? "Photo Ready" : "Product Photo"}</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) setItemDraft({ ...itemDraft, photoFile: f, photoPreview: URL.createObjectURL(f) });
+              }}
+              className="hidden"
+            />
+          </label>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          <input
+            value={itemDraft.delivery_time || ""}
+            onChange={(e) => setItemDraft({ ...itemDraft, delivery_time: e.target.value })}
+            placeholder="Delivery / Appointment time (e.g. Same-day / 3 days)"
+            className="px-3 py-2 rounded-xl bg-surface border border-border text-xs text-ink"
+          />
+          <input
+            value={itemDraft.warranty_note || ""}
+            onChange={(e) => setItemDraft({ ...itemDraft, warranty_note: e.target.value })}
+            placeholder="Warranty / Quality assurance note (optional)"
+            className="px-3 py-2 rounded-xl bg-surface border border-border text-xs text-ink"
+          />
           <button
             type="button"
             onClick={addStoreItem}
             className="px-3 py-2 rounded-xl bg-gold text-black text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1"
           >
-            <Plus className="w-3.5 h-3.5" /> Add
+            <Plus className="w-3.5 h-3.5" /> Add Product / Service
           </button>
         </div>
         {state.store_items.map((it, idx) => (
-          <div key={idx} className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface border border-border text-xs">
-            <span>
-              <strong className="text-ink">{it.title}</strong>
-              {it.price_amount && (
-                <span className="text-gold ml-2">
-                  {it.currency} {it.price_amount} / {it.unit}
-                </span>
+          <div key={idx} className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface border border-border text-xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {it.photoPreview && (
+                <img src={it.photoPreview} alt={it.title} className="w-9 h-9 rounded-lg object-cover border border-border shrink-0" />
               )}
-              <span className="text-ink-dim ml-2 uppercase">[{it.trade_mode}]</span>
-            </span>
+              <div className="truncate">
+                <strong className="text-ink">{it.title}</strong>
+                {it.price_amount && (
+                  <span className="text-gold ml-2">
+                    {it.currency} {it.price_amount} / {it.unit}
+                  </span>
+                )}
+                {it.delivery_time && <span className="text-ink-dim ml-2">· {it.delivery_time}</span>}
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => onChange({ store_items: state.store_items.filter((_, i) => i !== idx) })}
-              className="text-ink-dim hover:text-red-500 cursor-pointer"
+              className="text-ink-dim hover:text-red-500 cursor-pointer shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>

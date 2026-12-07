@@ -12,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   Store,
+  Sparkles,
   Users,
 } from "lucide-react";
 import { useAppState } from "../context/AppStateContext";
@@ -19,17 +20,17 @@ import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
 import type { SearchScope } from "../types";
 
 const QUICK_CATEGORIES = [
-  { label: "Dentists", q: "dentists" },
-  { label: "CNC & Manufacturing", q: "cnc machining" },
-  { label: "Packaging & B2B", q: "packaging" },
-  { label: "Logistics & Freight", q: "logistics" },
+  { label: "Dentists in Guntur", q: "dentists in guntur" },
+  { label: "Dentists in Bengaluru", q: "dentists in bengaluru" },
+  { label: "CNC & Manufacturing", q: "cnc machining pune" },
+  { label: "Guntur Spices & Exports", q: "spices guntur" },
   { label: "Chartered Accountants", q: "chartered accountant" },
-  { label: "Business Feed", route: "/feed" },
+  { label: "Chanikya Sabha", route: "/feed" },
   { label: "Community Groups", route: "/groups" },
 ];
 
 export function HomePage() {
-  const { navigate, setXrayOpen, userLocation } = useAppState();
+  const { navigate, setXrayOpen, setBuddhiOpen, addRecentSearch, userLocation } = useAppState();
   const [query, setQuery] = useState("");
 
   const handleSearchSubmit = (text: string, scope: SearchScope) => {
@@ -57,7 +58,7 @@ export function HomePage() {
               Chanikya
             </h1>
             <p className="mx-auto max-w-xl text-sm text-[var(--ink-muted)]">
-              The global business browser — Google-grade search for businesses &amp; professionals, free websites &amp; online stores, and a verified B2B/B2C social network.
+              Find businesses, products, jobs, and suppliers. Create a free listing or connect with businesses on Chanikya Sabha.
             </p>
           </div>
         </div>
@@ -70,7 +71,10 @@ export function HomePage() {
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => handleSearchSubmit(query, "all")}
+              onClick={() => {
+                if (query.trim()) addRecentSearch(query.trim());
+                handleSearchSubmit(query, "all");
+              }}
               className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-6 py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-xs hover:opacity-90 transition cursor-pointer"
             >
               <Search className="h-3.5 w-3.5" />
@@ -85,6 +89,13 @@ export function HomePage() {
               <span>Promote Your Business or Profession (Free)</span>
             </button>
           </div>
+
+          <button type="button" onClick={() => setBuddhiOpen(true)}
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--accent-soft)]">
+            <Sparkles aria-hidden="true" className="h-4 w-4 text-[var(--brand-gold)]" />
+            Ask Buddhi AI
+            <span className="hidden text-xs font-normal text-[var(--ink-muted)] sm:inline">Research businesses and suppliers</span>
+          </button>
 
           {/* Instant Category & Hub Pills */}
           <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
@@ -207,7 +218,7 @@ export function HomePage() {
               >
                 <Megaphone className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[var(--ink-primary)]">Business-Only Social Feed (B2B &amp; B2C)</div>
+                  <div className="text-xs font-semibold text-[var(--ink-primary)]">Chanikya Sabha (Verified Business Social)</div>
                   <div className="text-[11px] text-[var(--ink-muted)] truncate">Post company news, wholesale offers &amp; local promotions</div>
                 </div>
                 <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />

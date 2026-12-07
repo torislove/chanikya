@@ -110,13 +110,13 @@ export function BuddhiDrawer() {
 
   return (
     <aside
-      aria-label="Business AI Assistant"
-      className="relative z-20 flex h-full w-full sm:w-[400px] shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
+      aria-label="Buddhi AI"
+      className="absolute inset-0 z-20 flex h-full w-full sm:relative sm:w-[400px] shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
     >
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
         <div className="flex items-center gap-2 min-w-0">
           <Sparkles className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />
-          <span className="font-heading text-sm font-semibold text-[var(--ink-primary)] truncate">Business AI</span>
+          <span className="font-heading text-sm font-semibold text-[var(--ink-primary)] truncate">Buddhi AI</span>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <button
@@ -259,6 +259,83 @@ export function BuddhiDrawer() {
                   )}
                 </div>
                 <p className="leading-relaxed text-xs">{msg.content}</p>
+
+                {msg.visual_cards && msg.visual_cards.length > 0 && (
+                  <div className="space-y-2 pt-1">
+                    {msg.visual_cards.slice(0, 4).map((vc, idx) => {
+                      const waNum = (vc.whatsapp || vc.phone || "").replace(/[^0-9]/g, "");
+                      return (
+                        <div
+                          key={`${vc.route}-${idx}`}
+                          className="rounded-xl border border-[var(--border-gold)] bg-[var(--bg-canvas)] p-2.5 flex gap-2.5 items-start"
+                        >
+                          {vc.image_url && (
+                            <img
+                              src={vc.image_url}
+                              alt={vc.title}
+                              className="w-14 h-14 rounded-lg object-cover border border-[var(--border-subtle)] shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-start justify-between gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => navigate(vc.route)}
+                                className="text-xs font-bold text-[var(--ink-primary)] hover:text-[var(--brand-gold)] text-left truncate cursor-pointer"
+                              >
+                                {vc.title}
+                              </button>
+                              {vc.price && (
+                                <span className="font-mono-tabular text-[11px] font-bold text-[var(--brand-gold)] shrink-0">
+                                  {vc.price}
+                                </span>
+                              )}
+                            </div>
+                            {vc.subtitle && <div className="text-[10px] text-[var(--ink-muted)] truncate">{vc.subtitle}</div>}
+                            {vc.badges && vc.badges.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {vc.badges.map((b) => (
+                                  <span key={b} className="rounded-full bg-[var(--ok-soft)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--ok)]">
+                                    ✓ {b}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            <div className="flex flex-wrap gap-2 pt-0.5 text-[10px] font-semibold">
+                              <button
+                                type="button"
+                                onClick={() => navigate(vc.route)}
+                                className="text-[var(--brand-gold)] hover:underline cursor-pointer"
+                              >
+                                Open Website &amp; Photos →
+                              </button>
+                              {waNum && (
+                                <a
+                                  href={`https://wa.me/${waNum}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[var(--ok)] hover:underline"
+                                >
+                                  WhatsApp
+                                </a>
+                              )}
+                              {vc.directions_url && (
+                                <a
+                                  href={vc.directions_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[var(--ink-muted)] hover:underline"
+                                >
+                                  Directions ↗
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {msg.action_widget && <BuddhiActionWidgetCard widget={msg.action_widget} />}
 

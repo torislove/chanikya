@@ -62,8 +62,15 @@ def buddhi_runtime_status() -> dict[str, Any]:
     return {
         "grounded_backend": "ready",
         "local_llm_url": bool(llm_url),
-        "model": model if llm_url else "chanikya-business-ai-v5 (location & jobs grounded)",
-        "training_scope": "Location-based businesses, customer listings, website X-Ray & fee-free jobs",
+        "model": model if llm_url else "chanikya-business-ai-v6 (photos, products, proofs & natural skills)",
+        "training_scope": "Location-based businesses, 50-photo galleries, product catalogs, commercial proofs, Chanikya Sabha & fee-free jobs",
+        "skills": [
+            "local_discovery",
+            "product_price_compare",
+            "storefront_growth_coach",
+            "chanikya_sabha_writer",
+            "business_trust_verifier",
+        ],
         "voice_stt": "Web Speech / whisper.cpp (MIT)",
         "voice_tts": "Browser Speech / Kokoro-82M (Apache-2.0)",
         "license_policy": "MIT / Apache-2.0 only; zero cloud telemetry",
@@ -314,18 +321,88 @@ def build_grounded_brief(
                 highlights.append(f"Registry: {top.get('registry_authority') or 'Public Registry'} ({top['registry_status']})")
 
     sites = omni_data.get("sites") or []
+    store_items = omni_data.get("store_items") or []
+    posts = omni_data.get("posts") or []
+    groups = omni_data.get("groups") or []
+
+    visual_cards: list[dict[str, Any]] = []
+    for s in sites[:4]:
+        badges: list[str] = []
+        if s.get("phone_verified"):
+            badges.append("Mobile Verified")
+        if s.get("email_verified"):
+            badges.append("Email Verified")
+        if int(s.get("proof_count") or 0) > 0:
+            badges.append(f"{s['proof_count']} Verified Proof(s)")
+        if int(s.get("photo_count") or 0) > 0:
+            badges.append(f"{s['photo_count']} Photo(s)")
+        directions_url = (
+            f"https://www.openstreetmap.org/directions?to={s['lat']}%2C{s['lon']}"
+            if s.get("lat") is not None and s.get("lon") is not None
+            else None
+        )
+        visual_cards.append({
+            "kind": "site",
+            "title": s["trade_name"],
+            "subtitle": ", ".join(filter(None, [s.get("suburb"), s.get("city"), s.get("country")])),
+            "description": s.get("tagline") or s.get("category"),
+            "image_url": s.get("cover_photo_url") or s.get("logo_url"),
+            "badges": badges,
+            "whatsapp": s.get("whatsapp"),
+            "phone": s.get("phone"),
+            "route": f"/b/{s['slug']}",
+            "directions_url": directions_url,
+        })
+
+    for it in store_items[:4]:
+        price_str = (
+            f"{it['currency']} {float(it['price_amount']):,.0f} / {it['unit']}"
+            if it.get("price_amount") is not None
+            else "Request Quote"
+        )
+        visual_cards.append({
+            "kind": "product",
+            "title": it["title"],
+            "subtitle": f"{it['trade_name']} · {it['city']}",
+            "description": it.get("delivery_time") or it.get("description") or f"MOQ: {it.get('moq', 1)} {it['unit']}",
+            "image_url": it.get("image_url"),
+            "price": price_str,
+            "badges": [str(it.get("trade_mode", "both")).upper()],
+            "whatsapp": it.get("whatsapp"),
+            "route": f"/b/{it['profile_slug']}",
+        })
+
     if sites:
+        lead = sites[0]
+        lead_loc = ", ".join(filter(None, [lead.get("suburb"), lead.get("city")]))
+        trust_bits = []
+        if lead.get("phone_verified"):
+            trust_bits.append("Mobile Verified")
+        if int(lead.get("proof_count") or 0) > 0:
+            trust_bits.append(f"{lead['proof_count']} commercial proof(s)")
+        if int(lead.get("photo_count") or 0) > 0:
+            trust_bits.append(f"{lead['photo_count']} photo(s)")
+        trust_note = f" ({', '.join(trust_bits)})" if trust_bits else ""
         parts.append(
-            f"{len(sites)} hosted Business/Professional Website(s) match, led by {sites[0]['trade_name']} ({sites[0]['city']})."
+            f"I found {len(sites)} verified website/storefront match(es) led by {lead['trade_name']} in {lead_loc}{trust_note}."
         )
 
-    posts = omni_data.get("posts") or []
-    if posts:
-        parts.append(f"{len(posts)} live B2B/B2C Business Feed update(s) match this search.")
+    if store_items:
+        top_it = store_items[0]
+        p_txt = (
+            f"{top_it['currency']} {float(top_it['price_amount']):,.0f}/{top_it['unit']}"
+            if top_it.get("price_amount") is not None
+            else "direct quote"
+        )
+        parts.append(
+            f"Storefront catalog highlights include {top_it['title']} at {p_txt} from {top_it['trade_name']} — tap any card below to view photos or chat directly on WhatsApp."
+        )
 
-    groups = omni_data.get("groups") or []
+    if posts:
+        parts.append(f"On Chanikya Sabha, {len(posts)} live business update(s) match your query, including '{posts[0]['title']}'.")
+
     if groups:
-        parts.append(f"{len(groups)} Business Community Group(s) match, including {groups[0]['name']}.")
+        parts.append(f"{len(groups)} Chanikya Sabha Community Group(s) match, including {groups[0]['name']}.")
 
     if showcase and mode_key in {"showcase", "business", "all", "ai"}:
         parts.append(f"{len(showcase)} verified Showcase page(s) match, led by @{showcase[0]['handle']}.")
@@ -355,7 +432,8 @@ def build_grounded_brief(
         "speech_text": summary,
         "highlights": highlights,
         "followups": _mode_followups(mode_key, query, parsed, cards),
-        "model": f"chanikya-business-{mode_key}-v5",
+        "visual_cards": visual_cards,
+        "model": f"chanikya-business-{mode_key}-v6",
         "active_mode": mode_key,
         "persona_label": persona["label"],
         "action_widget": action_widget,
@@ -378,16 +456,23 @@ async def enrich_with_local_llm(
     mode_key = normalize_mode(active_mode)
     persona = MODE_PERSONAS[mode_key]
     cards = omni_data.get("businesses", {}).get("cards", [])[:5]
+    sites = (omni_data.get("sites") or [])[:4]
+    store_items = (omni_data.get("store_items") or [])[:4]
+    posts = (omni_data.get("posts") or [])[:3]
     jobs = omni_data.get("jobs", {}).get("items", [])[:4]
 
     system_prompt = (
         f"Role: {persona['label']}. {persona['system']} "
-        "Reply in clear, practical plain English (under 4 sentences). "
-        "ONLY cite businesses, locations, contacts, and jobs present in the Verified Context below. Never invent phone numbers or URLs."
+        "Speak naturally, warmly, and practically like a knowledgeable human commercial advisor (under 4 sentences). "
+        "Highlight verified mobile/email badges, commercial proofs, photos, product prices, and Chanikya Sabha updates when present. "
+        "ONLY cite businesses, locations, contacts, prices, and jobs present in the Verified Context below. Never invent phone numbers or URLs."
     )
     context_msg = (
         f"Verified Business Context:\n"
         f"- Businesses: {[{k: c.get(k) for k in ('name','suburb','city','country','verification_level','primary_contact','primary_contact_trust','registry_status')} for c in cards]}\n"
+        f"- Hosted Websites & Photos: {[{k: s.get(k) for k in ('trade_name','city','suburb','landmark','phone_verified','email_verified','photo_count','proof_count','whatsapp','slug')} for s in sites]}\n"
+        f"- Storefront Products: {[{k: i.get(k) for k in ('title','price_amount','currency','unit','moq','delivery_time','trade_name')} for i in store_items]}\n"
+        f"- Chanikya Sabha Posts: {[{k: p.get(k) for k in ('trade_name','title','price_hint','city')} for p in posts]}\n"
         f"- Jobs: {[{k: j.get(k) for k in ('title','employer_name','lane','city','is_remote')} for j in jobs]}\n"
         f"- Grounded Draft: {brief['summary']}"
     )

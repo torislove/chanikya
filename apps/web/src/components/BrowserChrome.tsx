@@ -14,7 +14,7 @@ const COUNTRIES = [
 const NAV_LINKS = [
   { route: "/search", label: "Businesses" },
   { route: "/sites", label: "Websites & Stores" },
-  { route: "/feed", label: "Social Feed" },
+  { route: "/feed", label: "Chanikya Sabha" },
   { route: "/groups", label: "Groups" },
   { route: "/jobs", label: "Jobs" },
   { route: "/vault", label: "Saved" },
@@ -75,7 +75,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
                   key={item.route}
                   type="button"
                   onClick={() => navigate(item.route)}
-                  className={`relative flex h-full items-center text-[13px] transition cursor-pointer ${
+                  className={`relative flex h-full items-center whitespace-nowrap text-[13px] transition cursor-pointer ${
                     active
                       ? "font-semibold text-[var(--ink-primary)]"
                       : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"

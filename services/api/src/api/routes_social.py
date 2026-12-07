@@ -1,14 +1,18 @@
-"""Business-Only Social Network: Company News, B2B Trade/RFQs & B2C Local Offers."""
+"""Chanikya Sabha — Verified Business Social Network: Company News, B2B Trade/RFQs & Photo Offers."""
 
 from __future__ import annotations
 
+import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 from shared_schemas.refusals import assert_no_identity_numbers
 
+from .routes_business_media import MEDIA_ROOT, _sanitize_image
+
 router = APIRouter(tags=["business_social"])
+REQUIRED_POST_PHOTO = File(...)
 
 
 class BusinessPostIn(BaseModel):
@@ -22,7 +26,20 @@ class BusinessPostIn(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=8)
     price_hint: str | None = Field(default=None, max_length=60)
     moq_hint: str | None = Field(default=None, max_length=60)
+    photo_url: str | None = Field(default=None, max_length=500)
     genuineness_confirmed: bool = False
+
+
+@router.post("/api/v1/feed/upload-photo", status_code=201)
+async def upload_sabha_photo(file: UploadFile = REQUIRED_POST_PHOTO) -> dict[str, str]:
+    """Upload a sanitized photo for a Chanikya Sabha product spotlight or company update."""
+    raw = await file.read()
+    clean_bytes, ext, _ = _sanitize_image(raw)
+    folder = (MEDIA_ROOT / "sabha").resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    fname = f"{uuid.uuid4().hex}{ext}"
+    (folder / fname).write_bytes(clean_bytes)
+    return {"photo_url": f"/media/sabha/{fname}"}
 
 
 @router.get("/api/v1/feed")
@@ -41,9 +58,10 @@ async def list_feed(
     rows = await pool.fetch(
         """
         SELECT post.id, post.post_type, post.title, post.body, post.city, post.country,
-               post.tags, post.price_hint, post.moq_hint, post.created_at,
+               post.tags, post.price_hint, post.moq_hint, post.photo_url, post.created_at,
                bp.slug AS profile_slug, bp.trade_name, bp.business_type, bp.category,
-               bp.verification_level, bp.whatsapp, bp.phone, bp.external_website
+               bp.verification_level, bp.phone_verified, bp.email_verified, bp.logo_url,
+               bp.whatsapp, bp.phone, bp.external_website
         FROM business_posts post
         JOIN business_profiles bp ON bp.id = post.profile_id
         WHERE ($1::text IS NULL OR post.post_type = $1)
@@ -102,14 +120,15 @@ async def create_post(payload: BusinessPostIn, request: Request) -> dict[str, An
         )
 
     clean_tags = [t.strip().lower()[:30] for t in payload.tags if t.strip()][:8]
+    photo_url = payload.photo_url.strip()[:500] if payload.photo_url and payload.photo_url.strip() else None
     row = await pool.fetchrow(
         """
         INSERT INTO business_posts (
             profile_id, post_type, title, body, city, country, tags,
-            price_hint, moq_hint, genuineness_confirmed
+            price_hint, moq_hint, photo_url, genuineness_confirmed
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true)
-        RETURNING id, post_type, title, body, city, country, tags, price_hint, moq_hint, created_at
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true)
+        RETURNING id, post_type, title, body, city, country, tags, price_hint, moq_hint, photo_url, created_at
         """,
         profile["id"],
         payload.post_type,
@@ -120,6 +139,7 @@ async def create_post(payload: BusinessPostIn, request: Request) -> dict[str, An
         clean_tags,
         payload.price_hint.strip() if payload.price_hint else None,
         payload.moq_hint.strip() if payload.moq_hint else None,
+        photo_url,
     )
     return {
         "post": {
@@ -129,5 +149,5 @@ async def create_post(payload: BusinessPostIn, request: Request) -> dict[str, An
             "profile_slug": profile["slug"],
             "trade_name": profile["trade_name"],
         },
-        "detail": "Published to the verified Business Feed.",
+        "detail": "Published to Chanikya Sabha (Verified Business Social Network).",
     }

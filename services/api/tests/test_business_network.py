@@ -115,10 +115,18 @@ class FakeNetworkPool:
                 "trade_mode": args[8],
                 "in_stock": args[9],
                 "image_url": args[10],
+                "gallery_urls": args[11] if len(args) > 11 else "[]",
+                "sku_code": args[12] if len(args) > 12 else None,
+                "delivery_time": args[13] if len(args) > 13 else None,
+                "warranty_note": args[14] if len(args) > 14 else None,
+                "highlights": args[15] if len(args) > 15 else [],
                 "created_at": now,
             }
             self.items.append(item)
             return item
+        if "FROM store_items WHERE id = $1" in sql:
+            target = str(args[0])
+            return next((it for it in self.items if it["id"] == target), None)
         if "INSERT INTO business_photos" in sql:
             photo = {
                 "id": str(uuid.uuid4()),
@@ -178,6 +186,7 @@ class FakeNetworkPool:
                 "tags": args[6],
                 "price_hint": args[7],
                 "moq_hint": args[8],
+                "photo_url": args[9] if len(args) > 9 else None,
                 "created_at": now,
             }
             self.posts.append(post)
@@ -448,3 +457,90 @@ def test_full_business_site_50_photos_proofs_store_embed_feed_and_group_flow() -
         "body": "Sourcing 5 tons of hot-dip galvanized solar rails for delivery next week.",
     })
     assert th_res.status_code == 201
+
+
+def test_mobile_email_otp_product_photo_and_any_city_guntur_search() -> None:
+    from api.omni import parse_omni_query
+
+    pool = FakeNetworkPool()
+    c = _client(pool)
+
+    # 1. Mobile OTP send + confirm
+    s_phone = c.post("/api/v1/verify/send-otp", json={"channel": "phone", "target": "+919848045566", "country": "IN"})
+    assert s_phone.status_code == 200
+    code = s_phone.json()["dev_preview_code"]
+    assert len(code) == 6
+
+    ok_phone = c.post(
+        "/api/v1/verify/confirm-otp",
+        json={"channel": "phone", "target": "+919848045566", "country": "IN", "code": code},
+    )
+    assert ok_phone.status_code == 200
+    phone_token = ok_phone.json()["verification_token"]
+
+    # 2. Email OTP send + confirm
+    s_email = c.post("/api/v1/verify/send-otp", json={"channel": "email", "target": "care@gunturdental.example"})
+    assert s_email.status_code == 200
+    email_code = s_email.json()["dev_preview_code"]
+    ok_email = c.post(
+        "/api/v1/verify/confirm-otp",
+        json={"channel": "email", "target": "care@gunturdental.example", "code": email_code},
+    )
+    assert ok_email.status_code == 200
+    email_token = ok_email.json()["verification_token"]
+
+    # 3. Publish site with verified mobile & email tokens + product photo
+    site_res = c.post("/api/v1/sites", json={
+        "slug": "guntur-smile-dental",
+        "trade_name": "Guntur Smile Dental Studio",
+        "category": "Dentists",
+        "country": "IN",
+        "city": "Guntur",
+        "phone": "+919848045566",
+        "email": "care@gunturdental.example",
+        "phone_verification_token": phone_token,
+        "email_verification_token": email_token,
+        "genuineness_accepted": True,
+    })
+    assert site_res.status_code == 201
+    assert site_res.json()["site"]["phone_verified"] is True
+    assert site_res.json()["site"]["email_verified"] is True
+
+    item_res = c.post("/api/v1/sites/guntur-smile-dental/items", json={
+        "title": "Digital X-Ray & Dental Checkup",
+        "price_amount": 499,
+        "currency": "INR",
+        "unit": "visit",
+        "delivery_time": "Same-day appointment",
+    })
+    assert item_res.status_code == 201
+    item_id = item_res.json()["item"]["id"]
+
+    p_res = c.post(
+        f"/api/v1/sites/guntur-smile-dental/items/{item_id}/photos",
+        files={"file": ("checkup.png", _tiny_png_bytes(), "image/png")},
+    )
+    assert p_res.status_code == 201
+    assert p_res.json()["image_url"].startswith("/media/sites/guntur-smile-dental/items/")
+
+    # Clean up written test media folder
+    import shutil
+
+    from api.routes_business_media import MEDIA_ROOT
+
+    shutil.rmtree(MEDIA_ROOT / "sites" / "guntur-smile-dental", ignore_errors=True)
+
+    # 4. Any-city query parsing & Google-style Category + Location autocomplete ("dentists in guntur")
+    parsed_guntur = parse_omni_query("dentists in guntur")
+    assert parsed_guntur.category_id == "dentists"
+    assert parsed_guntur.city == "Guntur"
+    assert parsed_guntur.country == "IN"
+
+    parsed_any = parse_omni_query("dentists in ongole")
+    assert parsed_any.category_id == "dentists"
+    assert parsed_any.city == "Ongole"
+
+    sug = c.get("/api/v1/suggest", params={"q": "dentists in g"})
+    assert sug.status_code == 200
+    texts = [s["text"] for s in sug.json()["suggestions"]]
+    assert "Dentists in Guntur" in texts

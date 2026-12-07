@@ -237,6 +237,13 @@ export interface BusinessSiteProfile {
   extended_details?: Record<string, unknown>;
   country_verification?: Record<string, unknown>;
   social_links?: Record<string, string>;
+  business_id?: string | null;
+  logo_url?: string | null;
+  cover_photo_url?: string | null;
+  phone_verified?: boolean;
+  email_verified?: boolean;
+  photo_count?: number;
+  proof_count?: number;
   genuineness_accepted: boolean;
   genuineness_accepted_at?: string;
   genuineness_statement?: string;
@@ -321,6 +328,11 @@ export interface StoreItem {
   trade_mode: "b2c" | "b2b" | "both";
   in_stock: boolean;
   image_url?: string | null;
+  gallery_urls?: string[];
+  sku_code?: string | null;
+  delivery_time?: string | null;
+  warranty_note?: string | null;
+  highlights?: string[];
   created_at?: string;
 }
 
@@ -342,6 +354,9 @@ export interface BusinessPost {
   tags?: string[];
   price_hint?: string | null;
   moq_hint?: string | null;
+  photo_url?: string | null;
+  phone_verified?: boolean;
+  email_verified?: boolean;
   created_at: string;
 }
 
@@ -437,11 +452,26 @@ export interface BuddhiActionWidget {
   data: Record<string, unknown>;
 }
 
+export interface BuddhiVisualCard {
+  kind: "site" | "product" | "sabha_post";
+  title: string;
+  subtitle?: string;
+  description?: string;
+  image_url?: string | null;
+  price?: string;
+  badges?: string[];
+  whatsapp?: string | null;
+  phone?: string | null;
+  route: string;
+  directions_url?: string | null;
+}
+
 export interface BuddhiResponse {
   summary: string;
   speech_text: string;
   highlights: string[];
   followups: string[];
+  visual_cards?: BuddhiVisualCard[];
   model: string;
   active_mode?: SearchScope | string;
   persona_label?: string;
@@ -456,11 +486,26 @@ export interface BuddhiMessage {
   content: string;
   highlights?: string[];
   followups?: string[];
+  visual_cards?: BuddhiVisualCard[];
   intelligence?: OmniResponse;
   model?: string;
   active_mode?: string;
   persona_label?: string;
   action_widget?: BuddhiActionWidget | null;
+}
+
+export interface OsmAddress {
+  lat: number;
+  lon: number;
+  address_line: string;
+  suburb: string;
+  city: string;
+  state_region: string;
+  postcode: string;
+  country: string;
+  landmark: string;
+  display_name: string;
+  source: string;
 }
 
 export interface GlanceItem {

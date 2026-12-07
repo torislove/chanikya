@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
   Award,
+  Camera,
   Check,
+  CheckCircle2,
   Clock,
   Code2,
   Copy,
@@ -24,6 +26,7 @@ import { VerificationBadge, formatCountry } from "../components/Badges";
 import { getCountryConfig } from "../components/listing/countryConfigs";
 import { PinDropMap } from "../components/listing/PinDropMap";
 import { SiteGalleryAndProofs } from "../components/listing/SiteGalleryAndProofs";
+import { SiteTrustAndQrCard } from "../components/listing/SiteTrustAndQrCard";
 import type {
   BusinessPhoto,
   BusinessPost,
@@ -47,6 +50,7 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const [showAddItem, setShowAddItem] = useState(false);
+  const [newItemPhoto, setNewItemPhoto] = useState<File | undefined>(undefined);
   const [inquiryItem, setInquiryItem] = useState<StoreItem | null>(null);
   const [showGeneralInquiry, setShowGeneralInquiry] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -87,13 +91,31 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
         unit: String(fd.get("unit") || "unit").trim(),
         moq: Number(fd.get("moq") || 1),
         trade_mode: String(fd.get("trade_mode") || "both"),
+        delivery_time: String(fd.get("delivery_time") || "").trim() || null,
+        warranty_note: String(fd.get("warranty_note") || "").trim() || null,
       });
+      if (newItemPhoto && res.item?.id) {
+        await api.uploadStoreItemPhoto(slug, res.item.id, newItemPhoto);
+      }
       setActionMsg(res.detail);
       setShowAddItem(false);
+      setNewItemPhoto(undefined);
       e.currentTarget.reset();
       loadSite();
     } catch (err) {
       setActionMsg(err instanceof Error ? err.message : "Could not add item.");
+    }
+  };
+
+  const handleQuickItemPhoto = async (itemId: string, file?: File) => {
+    if (!file) return;
+    setActionMsg(null);
+    try {
+      const res = await api.uploadStoreItemPhoto(slug, itemId, file);
+      setActionMsg(res.detail);
+      loadSite();
+    } catch (err) {
+      setActionMsg(err instanceof Error ? err.message : "Could not upload product photo.");
     }
   };
 
@@ -171,15 +193,34 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--ok-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ok)]">
                   <ShieldCheck className="h-3 w-3" /> Genuine Pledge Signed
                 </span>
-              </div>
-              <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[var(--ink-primary)]">
-                {profile.trade_name}
-                {profile.bilingual_name && (
-                  <span className="block sm:inline sm:ml-3 text-base font-medium text-[var(--brand-gold)]">
-                    {profile.bilingual_name}
+                {profile.phone_verified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--ok-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ok)]">
+                    <CheckCircle2 className="h-3 w-3" /> Mobile Verified
                   </span>
                 )}
-              </h1>
+                {profile.email_verified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--ok-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ok)]">
+                    <CheckCircle2 className="h-3 w-3" /> Email Verified
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-3">
+                {profile.logo_url && (
+                  <img
+                    src={profile.logo_url}
+                    alt={`${profile.trade_name} logo`}
+                    className="w-12 h-12 rounded-xl object-cover border border-[var(--border-gold)] shrink-0"
+                  />
+                )}
+                <h1 className="font-heading text-2xl sm:text-3xl font-bold text-[var(--ink-primary)]">
+                  {profile.trade_name}
+                  {profile.bilingual_name && (
+                    <span className="block sm:inline sm:ml-3 text-base font-medium text-[var(--brand-gold)]">
+                      {profile.bilingual_name}
+                    </span>
+                  )}
+                </h1>
+              </div>
               {profile.tagline && <p className="text-sm text-[var(--ink-secondary)]">{profile.tagline}</p>}
               <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-[var(--ink-muted)]">
                 <span className="inline-flex items-center gap-1">
@@ -352,6 +393,9 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
         </section>
       )}
 
+      {/* Organic Trust Meter (0–100%) + Printable Digital Visiting Card & QR */}
+      <SiteTrustAndQrCard profile={profile} photos={photos} proofs={proofs} items={items} />
+
       {/* Exact Location Map Card */}
       <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-3">
         <PinDropMap
@@ -405,44 +449,89 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
                 <input name="unit" defaultValue="unit" placeholder="Unit" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
                 <input name="moq" type="number" min={1} defaultValue={1} placeholder="Min Qty" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
               </div>
+              <input name="delivery_time" placeholder="Delivery / Appointment time (e.g. Same-day)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+              <input name="warranty_note" placeholder="Warranty / Quality note (optional)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+              <label className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--brand-gold)] cursor-pointer truncate">
+                <Camera className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{newItemPhoto ? newItemPhoto.name : "Attach Product Photo"}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setNewItemPhoto(e.target.files?.[0])}
+                  className="hidden"
+                />
+              </label>
             </div>
             <textarea name="description" rows={2} placeholder="Specifications, delivery time, warranty, or service inclusions…" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
             <button type="submit" className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer">
-              Publish to Storefront
+              Publish Product &amp; Photo to Storefront
             </button>
           </form>
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
-          {items.map((item) => (
-            <div key={item.id} className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4">
-              <div className="space-y-1.5">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{item.title}</h3>
-                  <span className="rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--brand-gold)] shrink-0">
-                    {item.trade_mode}
-                  </span>
-                </div>
-                {item.description && <p className="text-xs text-[var(--ink-secondary)]">{item.description}</p>}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
-                <div>
-                  <div className="font-mono-tabular text-sm font-bold text-[var(--ink-primary)]">
-                    {item.price_amount != null ? `${item.currency} ${item.price_amount.toLocaleString()}` : "Request Quote"}
-                    <span className="text-xs font-normal text-[var(--ink-muted)]"> / {item.unit}</span>
+          {items.map((item) => {
+            const itemPriceText =
+              item.price_amount != null ? `${item.currency} ${item.price_amount.toLocaleString()}/${item.unit}` : "Quote";
+            const itemWaHref = waDigits
+              ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Hi ${profile.trade_name}, I saw "${item.title}" (${itemPriceText}) on your Chanikya Store.`)}`
+              : null;
+            return (
+              <div key={item.id} className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] overflow-hidden">
+                {item.image_url && (
+                  <img src={item.image_url} alt={item.title} className="w-full h-40 object-cover border-b border-[var(--border-subtle)]" loading="lazy" />
+                )}
+                <div className="p-4 flex flex-col justify-between gap-3 flex-1">
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-[var(--ink-primary)]">{item.title}</h3>
+                      <span className="rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--brand-gold)] shrink-0">
+                        {item.trade_mode}
+                      </span>
+                    </div>
+                    {item.description && <p className="text-xs text-[var(--ink-secondary)]">{item.description}</p>}
+                    {(item.delivery_time || item.warranty_note) && (
+                      <div className="text-[11px] text-[var(--ink-muted)]">
+                        {[item.delivery_time, item.warranty_note].filter(Boolean).join(" · ")}
+                      </div>
+                    )}
                   </div>
-                  <div className="text-[11px] text-[var(--ink-muted)]">MOQ: {item.moq} {item.unit}</div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+                    <div>
+                      <div className="font-mono-tabular text-sm font-bold text-[var(--ink-primary)]">
+                        {item.price_amount != null ? `${item.currency} ${item.price_amount.toLocaleString()}` : "Request Quote"}
+                        <span className="text-xs font-normal text-[var(--ink-muted)]"> / {item.unit}</span>
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-muted)]">MOQ: {item.moq} {item.unit}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <label title="Upload product photo (up to 5)" className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--ink-muted)] hover:border-[var(--border-gold)] hover:text-[var(--brand-gold)] cursor-pointer">
+                        <Camera className="h-3 w-3" /> Photo
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(e) => void handleQuickItemPhoto(item.id, e.target.files?.[0])}
+                          className="hidden"
+                        />
+                      </label>
+                      {itemWaHref && (
+                        <a href={itemWaHref} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[var(--ok)] px-3 py-1.5 text-xs font-semibold text-white">
+                          WhatsApp
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setInquiryItem(item)}
+                        className="rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
+                      >
+                        {item.trade_mode === "b2b" ? "B2B Quote" : "Order"}
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setInquiryItem(item)}
-                  className="rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
-                >
-                  {item.trade_mode === "b2b" ? "Request B2B Quote" : "Order / Inquire"}
-                </button>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

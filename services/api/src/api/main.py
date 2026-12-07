@@ -24,6 +24,7 @@ from . import (
     routes_business_site,
     routes_catalog,
     routes_dashboard,
+    routes_geo,
     routes_groups,
     routes_jobs,
     routes_moderation,
@@ -32,6 +33,7 @@ from . import (
     routes_showcase,
     routes_social,
     routes_submit,
+    routes_verify,
 )
 from .blocking import DEFAULT_BLOCKER
 from .config import settings as load_settings
@@ -155,6 +157,8 @@ def create_app(**overrides: Any) -> FastAPI:
     app.include_router(routes_omni.router)
     app.include_router(routes_business_site.router)
     app.include_router(routes_business_media.router)
+    app.include_router(routes_verify.router)
+    app.include_router(routes_geo.router)
     app.include_router(routes_social.router)
     app.include_router(routes_groups.router)
     app.include_router(routes_search.router)

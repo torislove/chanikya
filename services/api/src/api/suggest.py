@@ -52,16 +52,64 @@ _CANONICAL_CITIES: dict[str, str] = {
     "indore": "Indore",
     "kochi": "Kochi",
     "coimbatore": "Coimbatore",
+    "guntur": "Guntur",
+    "vijayawada": "Vijayawada",
+    "visakhapatnam": "Visakhapatnam",
+    "vizag": "Visakhapatnam",
+    "tirupati": "Tirupati",
+    "nellore": "Nellore",
+    "warangal": "Warangal",
+    "kakinada": "Kakinada",
+    "rajahmundry": "Rajahmundry",
+    "madurai": "Madurai",
+    "tirupur": "Tirupur",
+    "trichy": "Tiruchirappalli",
+    "mysuru": "Mysuru",
+    "mysore": "Mysuru",
+    "mangaluru": "Mangaluru",
+    "hubli": "Hubballi",
+    "nashik": "Nashik",
+    "nagpur": "Nagpur",
+    "vadodara": "Vadodara",
+    "rajkot": "Rajkot",
+    "bhopal": "Bhopal",
+    "lucknow": "Lucknow",
+    "kanpur": "Kanpur",
+    "noida": "Noida",
+    "gurugram": "Gurugram",
+    "gurgaon": "Gurugram",
+    "chandigarh": "Chandigarh",
+    "patna": "Patna",
+    "bhubaneswar": "Bhubaneswar",
+    "guwahati": "Guwahati",
+    "thiruvananthapuram": "Thiruvananthapuram",
     "dubai": "Dubai",
+    "abu dhabi": "Abu Dhabi",
     "sharjah": "Sharjah",
+    "ajman": "Ajman",
     "london": "London",
     "manchester": "Manchester",
     "birmingham": "Birmingham",
+    "leeds": "Leeds",
+    "edinburgh": "Edinburgh",
+    "bristol": "Bristol",
     "sydney": "Sydney",
     "melbourne": "Melbourne",
+    "brisbane": "Brisbane",
+    "perth": "Perth",
+    "adelaide": "Adelaide",
     "austin": "Austin",
     "chicago": "Chicago",
     "brooklyn": "New York",
+    "new york": "New York",
+    "san francisco": "San Francisco",
+    "los angeles": "Los Angeles",
+    "houston": "Houston",
+    "dallas": "Dallas",
+    "seattle": "Seattle",
+    "miami": "Miami",
+    "boston": "Boston",
+    "atlanta": "Atlanta",
     "singapore": "Singapore",
     "toronto": "Toronto",
     "berlin": "Berlin",
@@ -216,10 +264,10 @@ async def build_suggestions(
     raw = (q or "").strip()
     if not raw:
         popular = [
+            {"text": "Dentists in Guntur", "kind": "category", "subtitle": "Verified clinics · Brodipet, Guntur"},
             {"text": "Dentists in Bengaluru", "kind": "category", "subtitle": "Verified local businesses"},
             {"text": "CNC machining in Pune", "kind": "category", "subtitle": "B2B manufacturing"},
             {"text": "Chartered Accountants", "kind": "category", "subtitle": "Verified professionals"},
-            {"text": "Eco packaging Mumbai", "kind": "site", "subtitle": "Hosted online storefront"},
         ]
         return {"query": "", "corrected_query": "", "was_corrected": False, "suggestions": popular[:limit]}
 
@@ -305,24 +353,55 @@ async def build_suggestions(
     if corr.was_corrected:
         push({"text": corr.corrected, "kind": "correction", "subtitle": "Auto-corrected spelling"})
 
-    # Instant prefix/substring Category matches (works from 1 character!)
+    # Instant Google-style Category + Location combo matching (e.g. "dent", "dentists in g", "dentists in guntur")
+    loc_split = re.match(r"^(.+?)\s+(?:in|near|at)\s+([a-zA-Z\s]*)$", lower_q)
+    cat_query_part = loc_split.group(1).strip() if loc_split else lower_q
+    city_prefix_part = loc_split.group(2).strip() if loc_split else ""
+
     cat_matches: list[tuple[int, str, str]] = []
     seen_cats: set[str] = set()
     for phrase, label, sector in _CATEGORY_TERMS:
         if label in seen_cats:
             continue
-        if phrase.startswith(lower_q):
+        if phrase.startswith(cat_query_part):
             seen_cats.add(label)
             cat_matches.append((0, label, sector))
-        elif len(lower_q) >= 2 and (lower_q in phrase or any(tok in phrase for tok in lower_q.split() if len(tok) >= 3 and tok not in STOPWORDS)):
+        elif len(cat_query_part) >= 2 and (
+            cat_query_part in phrase
+            or any(tok in phrase for tok in cat_query_part.split() if len(tok) >= 3 and tok not in STOPWORDS)
+        ):
             seen_cats.add(label)
             cat_matches.append((1, label, sector))
     cat_matches.sort(key=lambda x: (x[0], len(x[1])))
 
-    detected_city = next((disp for k, disp in _CANONICAL_CITIES.items() if k in lower_q), None)
-    for _, label, sector in cat_matches[:3]:
-        text = f"{label} in {detected_city}" if detected_city and detected_city.lower() not in label.lower() else label
-        push({"text": text, "kind": "category", "subtitle": f"Category · {sector.replace('_', ' ').title()}"})
+    if loc_split and cat_matches:
+        top_label, top_sector = cat_matches[0][1], cat_matches[0][2]
+        matched_cities = [
+            disp for k, disp in _CANONICAL_CITIES.items()
+            if (not city_prefix_part or k.startswith(city_prefix_part) or disp.lower().startswith(city_prefix_part))
+        ]
+        unique_cities = list(dict.fromkeys(matched_cities))[:4]
+        for city_name in unique_cities:
+            push({
+                "text": f"{top_label} in {city_name}",
+                "kind": "category",
+                "subtitle": f"Category + Location · {top_sector.replace('_', ' ').title()}",
+            })
+        if city_prefix_part and not unique_cities and len(city_prefix_part) >= 2:
+            pretty_city = " ".join(w.capitalize() for w in city_prefix_part.split())
+            push({
+                "text": f"{top_label} in {pretty_city}",
+                "kind": "category",
+                "subtitle": f"Search {top_label} in {pretty_city}",
+            })
+    else:
+        detected_city = next((disp for k, disp in _CANONICAL_CITIES.items() if re.search(rf"(?<!\w){re.escape(k)}(?!\w)", lower_q)), None)
+        for idx, (_, label, sector) in enumerate(cat_matches[:3]):
+            text = f"{label} in {detected_city}" if detected_city and detected_city.lower() not in label.lower() else label
+            push({"text": text, "kind": "category", "subtitle": f"Category · {sector.replace('_', ' ').title()}"})
+            if idx == 0 and not detected_city and len(lower_q) >= 3:
+                push({"text": f"{label} in Guntur", "kind": "category", "subtitle": "Popular location search"})
+                push({"text": f"{label} near me", "kind": "location", "subtitle": "Use my live GPS location"})
 
     # Hosted Business & Professional Websites
     for s in site_rows:
@@ -336,11 +415,13 @@ async def build_suggestions(
     # Online Storefront Products / Services
     for it in item_rows:
         price_str = f"{it['currency']} {float(it['price_amount']):,.0f}" if it.get("price_amount") is not None else "Quote"
+        owner = it.get("trade_name") or "Storefront"
+        item_slug = it.get("slug") or it.get("profile_slug")
         push({
             "text": it["title"],
             "kind": "product",
-            "subtitle": f"Store item · {it['trade_name']} · {price_str}",
-            "route": f"/b/{it['slug']}",
+            "subtitle": f"Store item · {owner} · {price_str}",
+            **({"route": f"/b/{item_slug}"} if item_slug else {}),
         })
 
     # Verified Directory Businesses

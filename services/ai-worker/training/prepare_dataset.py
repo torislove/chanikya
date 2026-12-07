@@ -29,10 +29,10 @@ EVAL_FILE = TRAINING_DIR / "eval.jsonl"
 LEGACY_FILE = TRAINING_DIR / "chanikya_instruct_dataset.jsonl"
 
 MARKET_CITIES: dict[str, list[str]] = {
-    "IN": ["Bengaluru", "Pune", "Mumbai", "Hyderabad", "Delhi", "Indore", "Chennai"],
-    "US": ["Austin", "New York", "Chicago", "San Francisco"],
-    "GB": ["London", "Manchester", "Birmingham"],
-    "AU": ["Sydney", "Melbourne"],
+    "IN": ["Bengaluru", "Guntur", "Pune", "Mumbai", "Hyderabad", "Delhi", "Vijayawada", "Coimbatore", "Indore", "Chennai", "Surat"],
+    "US": ["Austin", "New York", "Chicago", "San Francisco", "Dallas", "Seattle"],
+    "GB": ["London", "Manchester", "Birmingham", "Leeds", "Edinburgh"],
+    "AU": ["Sydney", "Melbourne", "Brisbane", "Perth"],
     "AE": ["Dubai", "Abu Dhabi", "Sharjah"],
 }
 
@@ -141,6 +141,11 @@ def build_schema_examples() -> list[dict[str, Any]]:
         },
     ])
 
+    # 6. Modular Natural Conversational Business Skills (Local Discovery, Showcase, Sabha, Trust)
+    from skills import build_skill_training_examples
+
+    examples.extend(build_skill_training_examples())
+
     return examples
 
 
@@ -160,6 +165,110 @@ async def build_live_db_examples(database_url: str) -> list[dict[str, Any]]:
             LIMIT 500
             """
         )
+        sites = await conn.fetch(
+            """
+            SELECT bp.id, bp.slug, bp.trade_name, bp.category, bp.city, bp.suburb, bp.country,
+                   bp.landmark, bp.tagline, bp.about, bp.phone, bp.whatsapp, bp.phone_verified,
+                   bp.email_verified, bp.registry_authority, bp.registry_id, bp.verification_level,
+                   (SELECT count(*) FROM business_photos ph WHERE ph.profile_id = bp.id) AS photo_count,
+                   (SELECT string_agg(COALESCE(ph.caption, ph.category), ', ')
+                    FROM business_photos ph WHERE ph.profile_id = bp.id) AS photo_labels,
+                   (SELECT string_agg(pr.title || COALESCE(' (' || pr.reference_number || ')', ''), '; ')
+                    FROM business_proofs pr WHERE pr.profile_id = bp.id AND pr.is_public_on_site) AS proofs_summary
+            FROM business_profiles bp
+            ORDER BY bp.created_at DESC
+            LIMIT 300
+            """
+        )
+        items = await conn.fetch(
+            """
+            SELECT si.title, si.description, si.price_amount, si.currency, si.unit, si.moq,
+                   si.delivery_time, si.warranty_note, si.image_url,
+                   bp.trade_name, bp.city, bp.country, bp.slug
+            FROM store_items si
+            JOIN business_profiles bp ON bp.id = si.profile_id
+            ORDER BY si.created_at DESC
+            LIMIT 400
+            """
+        )
+        posts = await conn.fetch(
+            """
+            SELECT post.post_type, post.title, post.body, post.city, post.price_hint,
+                   bp.trade_name, bp.slug
+            FROM business_posts post
+            JOIN business_profiles bp ON bp.id = post.profile_id
+            ORDER BY post.created_at DESC
+            LIMIT 200
+            """
+        )
+        for s in sites:
+            loc = ", ".join(filter(None, [s["suburb"], s["city"], s["country"]]))
+            ver_bits = []
+            if s["phone_verified"]:
+                ver_bits.append("Mobile OTP Verified")
+            if s["email_verified"]:
+                ver_bits.append("Email Verified")
+            if s["registry_id"]:
+                ver_bits.append(f"{s['registry_authority'] or 'Registry'}: {s['registry_id']}")
+            ver_text = f" Verified signals: {', '.join(ver_bits)}." if ver_bits else ""
+            photo_text = f" Gallery includes {s['photo_count']} photo(s) ({s['photo_labels']})." if s["photo_count"] else ""
+            proof_text = f" Public commercial proofs: {s['proofs_summary']}." if s["proofs_summary"] else ""
+            answer = (
+                f"{s['trade_name']} is a {s['category']} business located in {loc}"
+                + (f" ({s['landmark']})" if s["landmark"] else "")
+                + f". {s['tagline'] or s['about'] or ''}{ver_text}{proof_text}{photo_text}"
+                + (f" Direct WhatsApp/Phone: {s['whatsapp'] or s['phone']}." if (s["whatsapp"] or s["phone"]) else "")
+                + f" Hosted website: /#/b/{s['slug']}."
+            )
+            try:
+                assert_no_identity_numbers(answer)
+            except ValueError:
+                continue
+            rows_out.append({
+                "messages": [
+                    {"role": "system", "content": "You are Chanikya Business AI. Answer naturally using verified business profiles, photos, commercial proofs, and exact addresses. Never invent contact numbers."},
+                    {"role": "user", "content": f"Tell me about {s['trade_name']} in {s['city']} including proofs, photos, and contact info."},
+                    {"role": "assistant", "content": answer.strip()},
+                ]
+            })
+        for it in items:
+            price = f"{it['currency']} {float(it['price_amount']):,.0f}/{it['unit']}" if it["price_amount"] is not None else "Request Quote"
+            answer = (
+                f"{it['trade_name']} in {it['city']} offers {it['title']} at {price} (MOQ: {it['moq']} {it['unit']})."
+                + (f" {it['description']}" if it["description"] else "")
+                + (f" Delivery: {it['delivery_time']}." if it["delivery_time"] else "")
+                + (f" Warranty/Notes: {it['warranty_note']}." if it["warranty_note"] else "")
+                + (f" Product photo available at {it['image_url']}." if it["image_url"] else "")
+                + f" Order or request a direct quote at /#/b/{it['slug']}."
+            )
+            try:
+                assert_no_identity_numbers(answer)
+            except ValueError:
+                continue
+            rows_out.append({
+                "messages": [
+                    {"role": "system", "content": "You are Chanikya Business AI. Cite real storefront products, photos, prices, MOQ, and warranty accurately."},
+                    {"role": "user", "content": f"What is the price and details for {it['title']} in {it['city']}?"},
+                    {"role": "assistant", "content": answer.strip()},
+                ]
+            })
+        for p in posts:
+            answer = (
+                f"On Chanikya Sabha, {p['trade_name']} ({p['city']}) posted: '{p['title']}' — {p['body']}"
+                + (f" ({p['price_hint']})" if p["price_hint"] else "")
+                + f" View their storefront at /#/b/{p['slug']}."
+            )
+            try:
+                assert_no_identity_numbers(answer)
+            except ValueError:
+                continue
+            rows_out.append({
+                "messages": [
+                    {"role": "system", "content": "Summarize live Chanikya Sabha business updates naturally and accurately."},
+                    {"role": "user", "content": f"Any recent offers or updates from {p['trade_name']} in {p['city']}?"},
+                    {"role": "assistant", "content": answer.strip()},
+                ]
+            })
         for b in businesses:
             loc = ", ".join(filter(None, [b["suburb"], b["city"], b["country"]]))
             contact_part = (

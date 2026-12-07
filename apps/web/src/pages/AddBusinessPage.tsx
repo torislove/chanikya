@@ -206,6 +206,9 @@ export function AddBusinessPage() {
         social_links: Object.fromEntries(
           Object.entries(step3.social_links).filter(([, v]) => v && v.trim()),
         ),
+        business_id: claimBusinessId || null,
+        phone_verification_token: step1.phoneVerificationToken || null,
+        email_verification_token: step1.emailVerificationToken || null,
         genuineness_accepted: true,
       });
 
@@ -213,6 +216,22 @@ export function AddBusinessPage() {
       let photosUploaded = 0;
       let proofsUploaded = 0;
       let itemsUploaded = 0;
+
+      if (step1.logoFile) {
+        setStatusNote("Uploading business logo…");
+        await api.uploadSitePhoto(slug, { file: step1.logoFile, category: "logo", caption: `${step1.tradeName} Logo` });
+        photosUploaded += 1;
+      }
+      if (step1.coverFile) {
+        setStatusNote("Uploading storefront cover banner…");
+        await api.uploadSitePhoto(slug, {
+          file: step1.coverFile,
+          category: "storefront_exterior",
+          caption: `${step1.tradeName} Storefront`,
+          is_cover: true,
+        });
+        photosUploaded += 1;
+      }
 
       if (step3.photos.length > 0) {
         setStatusNote(`Uploading ${step3.photos.length} business photos (up to 50 allowed)…`);
@@ -222,7 +241,7 @@ export function AddBusinessPage() {
             image_url: ph.image_url,
             category: ph.category,
             caption: ph.caption || undefined,
-            is_cover: ph.is_cover,
+            is_cover: !step1.coverFile && ph.is_cover,
           });
           photosUploaded += 1;
         }
@@ -245,16 +264,21 @@ export function AddBusinessPage() {
       }
 
       if (step3.store_items.length > 0) {
-        setStatusNote(`Adding ${step3.store_items.length} storefront catalog items…`);
+        setStatusNote(`Publishing ${step3.store_items.length} storefront products with photos…`);
         for (const it of step3.store_items) {
-          await api.addStoreItem(slug, {
+          const added = await api.addStoreItem(slug, {
             title: it.title,
             price_amount: it.price_amount ? Number(it.price_amount) : null,
             currency: it.currency || countryConfig.currency,
             unit: it.unit || "unit",
             moq: Number(it.moq || 1),
             trade_mode: it.trade_mode,
+            delivery_time: it.delivery_time || null,
+            warranty_note: it.warranty_note || null,
           });
+          if (it.photoFile && added.item?.id) {
+            await api.uploadStoreItemPhoto(slug, added.item.id, it.photoFile);
+          }
           itemsUploaded += 1;
         }
       }

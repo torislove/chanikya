@@ -36,20 +36,62 @@ CITY_COUNTRY: dict[str, tuple[str, str]] = {
     "indore": ("Indore", "IN"),
     "kochi": ("Kochi", "IN"),
     "coimbatore": ("Coimbatore", "IN"),
+    "guntur": ("Guntur", "IN"),
+    "vijayawada": ("Vijayawada", "IN"),
+    "visakhapatnam": ("Visakhapatnam", "IN"),
+    "vizag": ("Visakhapatnam", "IN"),
+    "tirupati": ("Tirupati", "IN"),
+    "nellore": ("Nellore", "IN"),
+    "warangal": ("Warangal", "IN"),
+    "kakinada": ("Kakinada", "IN"),
+    "rajahmundry": ("Rajahmundry", "IN"),
+    "madurai": ("Madurai", "IN"),
+    "tirupur": ("Tirupur", "IN"),
+    "mysuru": ("Mysuru", "IN"),
+    "mysore": ("Mysuru", "IN"),
+    "mangaluru": ("Mangaluru", "IN"),
+    "nashik": ("Nashik", "IN"),
+    "nagpur": ("Nagpur", "IN"),
+    "vadodara": ("Vadodara", "IN"),
+    "rajkot": ("Rajkot", "IN"),
+    "bhopal": ("Bhopal", "IN"),
+    "lucknow": ("Lucknow", "IN"),
+    "noida": ("Noida", "IN"),
+    "gurugram": ("Gurugram", "IN"),
+    "gurgaon": ("Gurugram", "IN"),
+    "chandigarh": ("Chandigarh", "IN"),
+    "patna": ("Patna", "IN"),
+    "bhubaneswar": ("Bhubaneswar", "IN"),
+    "guwahati": ("Guwahati", "IN"),
+    "thiruvananthapuram": ("Thiruvananthapuram", "IN"),
     "dubai": ("Dubai", "AE"),
     "abu dhabi": ("Abu Dhabi", "AE"),
     "sharjah": ("Sharjah", "AE"),
+    "ajman": ("Ajman", "AE"),
     "deira": ("Dubai", "AE"),
     "london": ("London", "GB"),
     "manchester": ("Manchester", "GB"),
     "birmingham": ("Birmingham", "GB"),
+    "leeds": ("Leeds", "GB"),
+    "edinburgh": ("Edinburgh", "GB"),
+    "bristol": ("Bristol", "GB"),
     "shoreditch": ("London", "GB"),
     "sydney": ("Sydney", "AU"),
     "melbourne": ("Melbourne", "AU"),
+    "brisbane": ("Brisbane", "AU"),
+    "perth": ("Perth", "AU"),
+    "adelaide": ("Adelaide", "AU"),
     "bondi": ("Sydney", "AU"),
     "new york": ("New York", "US"),
     "brooklyn": ("New York", "US"),
     "san francisco": ("San Francisco", "US"),
+    "los angeles": ("Los Angeles", "US"),
+    "houston": ("Houston", "US"),
+    "dallas": ("Dallas", "US"),
+    "seattle": ("Seattle", "US"),
+    "miami": ("Miami", "US"),
+    "boston": ("Boston", "US"),
+    "atlanta": ("Atlanta", "US"),
     "austin": ("Austin", "US"),
     "chicago": ("Chicago", "US"),
     "berlin": ("Berlin", "DE"),
@@ -153,6 +195,17 @@ def parse_omni_query(q: str, explicit_country: str | None = None, *, exact: bool
                 break
         if detected_suburb:
             break
+
+    # Dynamic Any-City fallback: captures "<category/query> in <any town/city>" even if not in static seed!
+    if detected_city is None and not near_me:
+        dyn_loc = re.search(r"\b(?:in|near|at|around)\s+([a-zA-Z][a-zA-Z\s]{1,28})$", effective.strip())
+        if dyn_loc:
+            candidate = dyn_loc.group(1).strip()
+            cand_words = [w for w in candidate.split() if w.lower() not in STOPWORDS and w.lower() not in JOB_CUES]
+            if 1 <= len(cand_words) <= 3:
+                detected_city = " ".join(w.capitalize() for w in cand_words)
+                for w in cand_words:
+                    consumed.add(w.lower())
 
     remaining_tokens = [
         tok for tok in tokens
@@ -288,54 +341,69 @@ async def run_omni_fanout(
     async def fetch_sites_posts_groups() -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
         if pool is None:
             return [], [], [], []
-        term = (search_q or parsed.effective_query).lstrip("@")
+        site_term = (search_q or parsed.category_name or "").lstrip("@").strip() or None
+        fallback_term = site_term or parsed.city or parsed.effective_query.lstrip("@")
         try:
             sites = await pool.fetch(
                 """
-                SELECT slug, trade_name, business_type, category, tagline, city, suburb, country,
-                       whatsapp, phone, verification_level,
+                SELECT slug, trade_name, bilingual_name, business_type, entity_archetype, category, tagline,
+                       city, suburb, state_region, country, landmark, lat, lon,
+                       whatsapp, phone, phone_verified, email_verified, logo_url, verification_level,
+                       (SELECT image_url FROM business_photos ph WHERE ph.profile_id = business_profiles.id ORDER BY ph.is_cover DESC, ph.created_at DESC LIMIT 1) AS cover_photo_url,
+                       (SELECT count(*) FROM business_photos ph WHERE ph.profile_id = business_profiles.id) AS photo_count,
+                       (SELECT count(*) FROM business_proofs pr WHERE pr.profile_id = business_profiles.id) AS proof_count,
                        (SELECT count(*) FROM store_items si WHERE si.profile_id = business_profiles.id) AS item_count
                 FROM business_profiles
                 WHERE ($1::text IS NULL OR trade_name ILIKE '%' || $1 || '%'
                        OR category ILIKE '%' || $1 || '%'
                        OR COALESCE(tagline, '') ILIKE '%' || $1 || '%'
-                       OR city ILIKE '%' || $1 || '%')
+                       OR COALESCE(about, '') ILIKE '%' || $1 || '%')
                   AND ($2::text IS NULL OR country = $2)
-                ORDER BY (verification_level <> 'self_listed') DESC, created_at DESC
+                  AND ($3::text IS NULL OR city ILIKE '%' || $3 || '%' OR COALESCE(suburb, '') ILIKE '%' || $3 || '%')
+                ORDER BY (verification_level <> 'self_listed') DESC, phone_verified DESC, created_at DESC
                 LIMIT 6
                 """,
-                term,
+                site_term,
                 parsed.country,
+                parsed.city,
             )
             items = await pool.fetch(
                 """
-                SELECT si.id, si.title, si.description, si.price_amount, si.currency, si.unit, si.moq, si.trade_mode,
+                SELECT si.id, si.title, si.description, si.price_amount, si.currency, si.unit, si.moq,
+                       si.trade_mode, si.image_url, si.delivery_time, si.warranty_note,
                        bp.slug AS profile_slug, bp.trade_name, bp.city, bp.country, bp.whatsapp
                 FROM store_items si
                 JOIN business_profiles bp ON bp.id = si.profile_id
-                WHERE si.title ILIKE '%' || $1 || '%'
-                   OR COALESCE(si.description, '') ILIKE '%' || $1 || '%'
-                   OR COALESCE(si.category, '') ILIKE '%' || $1 || '%'
-                   OR bp.trade_name ILIKE '%' || $1 || '%'
+                WHERE ($1::text IS NULL OR si.title ILIKE '%' || $1 || '%'
+                       OR COALESCE(si.description, '') ILIKE '%' || $1 || '%'
+                       OR COALESCE(si.category, '') ILIKE '%' || $1 || '%'
+                       OR bp.trade_name ILIKE '%' || $1 || '%'
+                       OR bp.category ILIKE '%' || $1 || '%')
+                  AND ($2::text IS NULL OR bp.city ILIKE '%' || $2 || '%')
+                ORDER BY si.created_at DESC
                 LIMIT 6
                 """,
-                term,
+                site_term,
+                parsed.city,
             )
             posts = await pool.fetch(
                 """
                 SELECT post.id, post.post_type, post.title, post.body, post.city, post.country,
-                       post.price_hint, post.moq_hint, post.created_at,
-                       bp.slug AS profile_slug, bp.trade_name, bp.whatsapp, bp.verification_level
+                       post.price_hint, post.moq_hint, post.photo_url, post.created_at,
+                       bp.slug AS profile_slug, bp.trade_name, bp.whatsapp, bp.verification_level,
+                       bp.phone_verified, bp.email_verified
                 FROM business_posts post
                 JOIN business_profiles bp ON bp.id = post.profile_id
-                WHERE post.title ILIKE '%' || $1 || '%'
-                   OR post.body ILIKE '%' || $1 || '%'
-                   OR bp.trade_name ILIKE '%' || $1 || '%'
-                   OR COALESCE(post.city, bp.city) ILIKE '%' || $1 || '%'
+                WHERE ($1::text IS NULL OR post.title ILIKE '%' || $1 || '%'
+                       OR post.body ILIKE '%' || $1 || '%'
+                       OR bp.trade_name ILIKE '%' || $1 || '%'
+                       OR bp.category ILIKE '%' || $1 || '%')
+                  AND ($2::text IS NULL OR COALESCE(post.city, bp.city) ILIKE '%' || $2 || '%')
                 ORDER BY post.created_at DESC
                 LIMIT 6
                 """,
-                term,
+                site_term,
+                parsed.city,
             )
             groups = await pool.fetch(
                 """
@@ -347,7 +415,7 @@ async def run_omni_fanout(
                    OR bg.city ILIKE '%' || $1 || '%'
                 LIMIT 4
                 """,
-                term,
+                fallback_term,
             )
             return (
                 [dict(r) for r in sites],

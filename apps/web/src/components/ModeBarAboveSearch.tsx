@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Briefcase,
   Building2,
@@ -75,7 +75,14 @@ export function ModeBarAboveSearch({
 
   const [listening, setListening] = useState(false);
   const [open, setOpen] = useState(false);
-  const [suggestions, setSuggestions] = useState<SuggestItem[]>([]);
+  const [response, setResponse] = useState<{ query: string; country: string; items: SuggestItem[] }>();
+  const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const trimmed = query.trim();
+  const hasRecents = !trimmed && recentSearches.length > 0;
+  const suggestions: SuggestItem[] = hasRecents
+    ? recentSearches.map((text) => ({ text, kind: "recent", subtitle: "Recent search" }))
+    : response?.query === trimmed && response.country === country ? response.items : [];
   const [activeIdx, setActiveIdx] = useState(-1);
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -83,49 +90,33 @@ export function ModeBarAboveSearch({
     const onDown = (e: MouseEvent) => {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
         setOpen(false);
+        setActiveIdx(-1);
       }
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
 
-  // Instant Google-class live autocomplete (works from 1 character!)
   useEffect(() => {
-    if (!open) return;
-    const trimmed = query.trim();
-    if (!trimmed) {
-      const recents: SuggestItem[] = recentSearches.map((text) => ({
-        text,
-        kind: "recent",
-        subtitle: "Recent search",
-      }));
-      if (recents.length > 0) {
-        setSuggestions(recents);
-        setActiveIdx(-1);
-        return;
-      }
-    }
-
-    let cancelled = false;
+    if (!open || hasRecents) return;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      api
-        .suggest({ q: trimmed, country: country !== "ALL" ? country : undefined, limit: 9 })
-        .then((res) => {
-          if (!cancelled) {
-            setSuggestions(res.suggestions);
+      api.suggest({ q: trimmed, country: country !== "ALL" ? country : undefined, limit: 9 }, controller.signal)
+        .then(({ suggestions: items }) => {
+          if (!controller.signal.aborted) {
+            setResponse({ query: trimmed, country, items });
             setActiveIdx(-1);
           }
         })
         .catch(() => {
-          if (!cancelled) setSuggestions([]);
+          if (!controller.signal.aborted) setResponse(undefined);
         });
     }, 85);
-
     return () => {
-      cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
-  }, [query, open, country, recentSearches]);
+  }, [trimmed, open, country, hasRecents]);
 
   const chooseItem = (item: SuggestItem) => {
     setOpen(false);
@@ -178,10 +169,22 @@ export function ModeBarAboveSearch({
   };
 
   const showDropdown = open && suggestions.length > 0;
+  const activeId = showDropdown && suggestions[activeIdx] ? listId + "-" + activeIdx : undefined;
+
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
 
   return (
-    <div ref={boxRef} className="relative w-full max-w-2xl mx-auto">
-      <form
+    <div ref={boxRef} className="relative w-full max-w-2xl mx-auto"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          setOpen(false);
+          setActiveIdx(-1);
+        }
+      }}
+    >
+      <form role="search"
         onSubmit={(e) => {
           e.preventDefault();
           if (showDropdown && activeIdx >= 0 && suggestions[activeIdx]) {
@@ -190,38 +193,54 @@ export function ModeBarAboveSearch({
           }
           executeSearch(query);
         }}
-        className={`flex h-14 items-center gap-2 border bg-[var(--bg-input)] px-5 transition ${
+        className={`flex min-h-[var(--search-height)] items-center gap-1 sm:gap-2 border bg-[var(--bg-input)] px-3 sm:px-5 transition ${
           showDropdown
-            ? "rounded-t-[28px] rounded-b-none border-[var(--border-gold)] border-b-[var(--border-subtle)] shadow-[var(--shadow-soft)]"
+            ? "rounded-t-[var(--search-radius)] rounded-b-none border-[var(--border-gold)] border-b-[var(--border-subtle)] shadow-[var(--shadow-soft)]"
             : "rounded-full border-[var(--border-strong)] shadow-[var(--shadow-soft)] hover:border-[var(--border-gold)] focus-within:border-[var(--border-gold)]"
         }`}
       >
         <Search className="h-5 w-5 shrink-0 text-[var(--brand-gold)]" />
         <input
+          ref={inputRef}
           name="q"
+          enterKeyHint="search"
           value={query}
           autoFocus={autoFocus}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
+            setActiveIdx(-1);
             onQueryChange(e.target.value);
             setOpen(true);
           }}
           onKeyDown={(e) => {
-            if (!showDropdown) return;
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Escape" && open) {
+              e.preventDefault();
+              e.stopPropagation();
+              setOpen(false);
+              setActiveIdx(-1);
+              return;
+            }
+            if (!showDropdown) {
+              if (e.key === "ArrowDown") setOpen(true);
+              return;
+            }
             if (e.key === "ArrowDown") {
               e.preventDefault();
               setActiveIdx((i) => (i + 1) % suggestions.length);
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
               setActiveIdx((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
-            } else if (e.key === "Escape") {
-              setOpen(false);
             }
           }}
           placeholder={placeholder}
           autoComplete="off"
           aria-label="Search Chanikya"
+          role="combobox"
+          aria-autocomplete="list"
           aria-expanded={showDropdown}
+          aria-controls={showDropdown ? listId : undefined}
+          aria-activedescendant={activeId}
           className="flex-1 min-w-0 bg-transparent text-[15px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
         />
 
@@ -229,7 +248,9 @@ export function ModeBarAboveSearch({
           <button
             type="button"
             onClick={() => {
+              setActiveIdx(-1);
               onQueryChange("");
+              inputRef.current?.focus();
               setOpen(true);
             }}
             aria-label="Clear search"
@@ -244,6 +265,7 @@ export function ModeBarAboveSearch({
         <button
           type="button"
           onClick={() => (userLocation ? clearLocation() : locateMe())}
+          aria-pressed={Boolean(userLocation)}
           title={userLocation ? "Clear Near Me location" : "Search businesses near my location"}
           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium transition cursor-pointer shrink-0 ${
             userLocation
@@ -273,22 +295,22 @@ export function ModeBarAboveSearch({
       {/* Connected Google-Grade Live Autocomplete Dropdown */}
       {showDropdown && (
         <div
-          role="listbox"
-          className="absolute left-0 right-0 z-40 overflow-hidden rounded-b-[28px] border border-t-0 border-[var(--border-gold)] bg-[var(--bg-input)] shadow-[var(--shadow-soft)] text-left"
+          className="absolute left-0 right-0 z-40 overflow-hidden rounded-b-[var(--search-radius)] border border-t-0 border-[var(--border-gold)] bg-[var(--bg-input)] shadow-[var(--shadow-soft)] text-left"
         >
-          <div className="py-2">
+          <div className="max-h-[min(24rem,50vh)] overflow-y-auto py-2" role="listbox" id={listId} aria-label="Search suggestions">
             {suggestions.map((item, idx) => {
               const highlighted = idx === activeIdx;
               return (
                 <div
                   key={`${item.kind}-${item.text}`}
+                  id={listId + "-" + idx}
                   role="option"
                   aria-selected={highlighted}
                   onMouseEnter={() => setActiveIdx(idx)}
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    chooseItem(item);
                   }}
+                  onClick={() => chooseItem(item)}
                   className={`flex items-center justify-between gap-3 px-5 py-2.5 text-sm cursor-pointer transition ${
                     highlighted ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]"
                   }`}
@@ -309,20 +331,7 @@ export function ModeBarAboveSearch({
                     </div>
                   </div>
 
-                  {item.kind === "recent" ? (
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        removeRecentSearch(item.text);
-                      }}
-                      aria-label={`Remove ${item.text}`}
-                      className="rounded-full p-1 text-[var(--ink-muted)] hover:text-[var(--bad)] cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  ) : (
+                  {item.kind !== "recent" && (
                     <span className="shrink-0 rounded-full border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] font-medium capitalize text-[var(--ink-muted)]">
                       {item.kind === "correction" ? "Did you mean" : item.kind === "site" ? "Website" : item.kind}
                     </span>
@@ -334,12 +343,22 @@ export function ModeBarAboveSearch({
 
           {!query.trim() && recentSearches.length > 0 && (
             <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-5 py-2 text-[11px] text-[var(--ink-muted)]">
-              <span>Saved privately on this device</span>
+              {suggestions[activeIdx]?.kind === "recent" ? (
+                <button type="button" onClick={() => {
+                  removeRecentSearch(suggestions[activeIdx].text);
+                  setActiveIdx(-1);
+                  inputRef.current?.focus();
+                }} className="hover:underline">
+                  Remove {suggestions[activeIdx].text}
+                </button>
+              ) : <span>Saved on this device</span>}
               <button
                 type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
+                onClick={() => {
                   clearRecentSearches();
+                  setResponse(undefined);
+                  setActiveIdx(-1);
+                  inputRef.current?.focus();
                 }}
                 className="hover:text-[var(--ink-primary)] hover:underline cursor-pointer"
               >

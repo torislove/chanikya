@@ -12,6 +12,7 @@ import type {
   GroupThread,
   JobItem,
   OmniResponse,
+  OsmAddress,
   PhotoQuota,
   PillarItem,
   PulseData,
@@ -32,7 +33,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, opts?: { params?: Record<string, unknown>; init?: RequestInit }): Promise<T> {
+async function request<T>(path: string, opts?: { params?: Record<string, unknown>; init?: RequestInit; signal?: AbortSignal }): Promise<T> {
   const url = new URL(path, window.location.origin);
   if (opts?.params) {
     for (const [key, value] of Object.entries(opts.params)) {
@@ -43,9 +44,10 @@ async function request<T>(path: string, opts?: { params?: Record<string, unknown
   }
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 14000);
+  const signal = opts?.signal ? AbortSignal.any([controller.signal, opts.signal]) : controller.signal;
   let res: Response;
   try {
-    res = await fetch(url.toString(), { ...opts?.init, signal: controller.signal });
+    res = await fetch(url.toString(), { ...opts?.init, signal });
   } catch (err) {
     throw new ApiError(
       err instanceof Error && err.name === "AbortError" ? "Request timed out." : "Cannot reach the Chanikya API.",
@@ -70,8 +72,9 @@ async function request<T>(path: string, opts?: { params?: Record<string, unknown
   return (await res.json()) as T;
 }
 
-function post<T>(path: string, body: unknown): Promise<T> {
+function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   return request<T>(path, {
+    signal,
     init: {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -81,10 +84,10 @@ function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 export const api = {
-  suggest: (params: { q: string; country?: string; limit?: number }) =>
-    request<SuggestResponse>("/api/v1/suggest", { params }),
-  omni: (params: { q: string; country?: string; scope?: string; exact?: boolean; lat?: number; lon?: number; radius_m?: number }) =>
-    request<OmniResponse>("/api/v1/omni", { params }),
+  suggest: (params: { q: string; country?: string; limit?: number }, signal?: AbortSignal) =>
+    request<SuggestResponse>("/api/v1/suggest", { params, signal }),
+  omni: (params: { q: string; country?: string; scope?: string; exact?: boolean; lat?: number; lon?: number; radius_m?: number }, signal?: AbortSignal) =>
+    request<OmniResponse>("/api/v1/omni", { params, signal }),
   buddhiStatus: () => request<Record<string, string | boolean>>("/api/v1/buddhi/status"),
   buddhiAsk: (payload: {
     q: string;
@@ -98,7 +101,7 @@ export const api = {
     lat?: number;
     lon?: number;
     radius_m?: number;
-  }) => post<BuddhiResponse>("/api/v1/buddhi/ask", payload),
+  }, signal?: AbortSignal) => post<BuddhiResponse>("/api/v1/buddhi/ask", payload, signal),
   search: (params: Record<string, unknown>) => request<SearchResponse>("/search", { params }),
   businessDetail: (id: string) => request<BusinessDetail>(`/businesses/${encodeURIComponent(id)}/detail`),
   xray: (host: string) => request<XRayResult>("/xray", { params: { host } }),
@@ -113,8 +116,8 @@ export const api = {
   submitBusiness: (payload: Record<string, unknown>) =>
     post<{ id: string; state: string; detail: string }>("/submissions", payload),
   // Hosted Business & Professional Websites + Online Storefronts
-  listSites: (params?: { q?: string; country?: string; city?: string; business_type?: string }) =>
-    request<{ total: number; sites: BusinessSiteProfile[] }>("/api/v1/sites", { params }),
+  listSites: (params?: { q?: string; country?: string; city?: string; business_type?: string }, signal?: AbortSignal) =>
+    request<{ total: number; sites: BusinessSiteProfile[] }>("/api/v1/sites", { params, signal }),
   createSite: (payload: Record<string, unknown>) =>
     post<{ site: BusinessSiteProfile; website_route: string; embed_script: string; detail: string }>("/api/v1/sites", payload),
   getSite: (slug: string) =>
@@ -209,11 +212,51 @@ export const api = {
   },
   addStoreItem: (slug: string, payload: Record<string, unknown>) =>
     post<{ item: StoreItem; detail: string }>(`/api/v1/sites/${encodeURIComponent(slug)}/items`, payload),
+  uploadStoreItemPhoto: async (slug: string, itemId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await fetch(
+      `/api/v1/sites/${encodeURIComponent(slug)}/items/${encodeURIComponent(itemId)}/photos`,
+      { method: "POST", body },
+    );
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Product photo upload failed (${res.status})`, res.status);
+    return data as { image_url: string; gallery_urls: string[]; detail: string };
+  },
+  // Mobile & Email OTP Verification
+  sendOtp: (payload: { channel: "phone" | "email"; target: string; country?: string; site_slug?: string }) =>
+    post<{
+      sent: boolean;
+      channel: string;
+      target: string;
+      expires_in_seconds: number;
+      delivery_mode: string;
+      dev_preview_code?: string;
+      detail: string;
+    }>("/api/v1/verify/send-otp", payload),
+  confirmOtp: (payload: { channel: "phone" | "email"; target: string; code: string; country?: string; site_slug?: string }) =>
+    post<{ verified: boolean; channel: string; target: string; verification_token: string; detail: string }>(
+      "/api/v1/verify/confirm-otp",
+      payload,
+    ),
+  // Automatic OpenStreetMap (Nominatim) Geocoding & Reverse Address Lookup
+  osmReverse: (lat: number, lon: number) =>
+    request<OsmAddress>("/api/v1/geo/reverse", { params: { lat, lon } }),
+  osmSearch: (q: string, country?: string) =>
+    request<{ query: string; results: OsmAddress[] }>("/api/v1/geo/search", { params: { q, country } }),
+  uploadSabhaPhoto: async (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await fetch("/api/v1/feed/upload-photo", { method: "POST", body });
+    const data = await res.json();
+    if (!res.ok) throw new ApiError(data.detail || `Photo upload failed (${res.status})`, res.status);
+    return data as { photo_url: string };
+  },
   sendInquiry: (slug: string, payload: Record<string, unknown>) =>
     post<{ id: string; created_at: string; detail: string }>(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries`, payload),
   // Business-Only Social Feed (B2B & B2C)
-  listFeed: (params?: { post_type?: string; country?: string; city?: string; q?: string }) =>
-    request<{ total: number; posts: BusinessPost[] }>("/api/v1/feed", { params }),
+  listFeed: (params?: { post_type?: string; country?: string; city?: string; q?: string }, signal?: AbortSignal) =>
+    request<{ total: number; posts: BusinessPost[] }>("/api/v1/feed", { params, signal }),
   createPost: (payload: Record<string, unknown>) =>
     post<{ post: BusinessPost; detail: string }>("/api/v1/feed", payload),
   // City & Industry Business Community Groups
