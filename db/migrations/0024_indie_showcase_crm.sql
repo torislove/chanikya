@@ -74,7 +74,10 @@ VALUES
     37
   )
 ON CONFLICT (handle) DO UPDATE
-SET category_tag = EXCLUDED.category_tag,
+SET display_name = EXCLUDED.display_name,
+    headline = EXCLUDED.headline,
+    bio = EXCLUDED.bio,
+    category_tag = EXCLUDED.category_tag,
     live_url = COALESCE(showcase_profiles.live_url, EXCLUDED.live_url),
-    pitch_summary = COALESCE(showcase_profiles.pitch_summary, EXCLUDED.pitch_summary),
+    pitch_summary = EXCLUDED.pitch_summary,
     upvotes = GREATEST(showcase_profiles.upvotes, EXCLUDED.upvotes);
