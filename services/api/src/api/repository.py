@@ -1,4 +1,4 @@
-"""Data access for search, submissions, news and pulse.
+"""Data access for search, X-Ray, showcase, submissions, news and pulse.
 
 The protocol keeps the HTTP layer testable without a database.
 """
@@ -9,11 +9,15 @@ import json
 from typing import Any, Protocol
 
 import asyncpg
+from shared_schemas.categories import get_category
+from shared_schemas.enums import VERIFICATION_ORDER, VerificationLevel
 
 CARD_COLUMNS = """
-    c.id, c.name, c.kind, c.category_id, c.country, c.city, c.suburb, c.postcode,
-    c.verification_level, c.primary_contact_type, c.primary_contact,
-    c.primary_contact_trust, c.registry_status, c.freshness_days
+    c.id, c.name, c.name_local, c.kind, c.category_id, c.country, c.city, c.suburb, c.postcode,
+    c.lat, c.lon, c.verification_level, c.primary_contact_type, c.primary_contact,
+    c.primary_contact_trust, c.registry_authority, c.registry_identifier,
+    c.registry_status, c.registry_checked_at, c.freshness_days,
+    b.website, b.domain_root, b.description_owner
 """
 
 DISTANCE = """
@@ -23,19 +27,38 @@ DISTANCE = """
     END
 """
 
-SEARCH_SQL = f"""
-SELECT {CARD_COLUMNS}, {DISTANCE} AS distance_m
-FROM business_cards c
-JOIN businesses b ON b.id = c.id
-WHERE ($1::text IS NULL OR c.name ILIKE '%' || $1 || '%')
+SEARCH_WHERE = """
+WHERE ($1::text IS NULL OR c.name ILIKE '%' || $1 || '%'
+       OR COALESCE(c.name_local, '') ILIKE '%' || $1 || '%'
+       OR COALESCE(c.category_id, '') ILIKE '%' || $1 || '%'
+       OR COALESCE(c.city, '') ILIKE '%' || $1 || '%'
+       OR COALESCE(c.suburb, '') ILIKE '%' || $1 || '%'
+       OR COALESCE(b.description_owner, '') ILIKE '%' || $1 || '%')
   AND ($2::text IS NULL OR c.country = $2)
-  AND ($3::text IS NULL OR c.city ILIKE $3)
+  AND ($3::text IS NULL OR c.city ILIKE '%' || $3 || '%')
   AND ($4::text IS NULL OR c.category_id = $4)
+  AND ($10::text IS NULL OR c.kind::text = $10)
   AND (
       $7::float8 IS NULL OR $5::float8 IS NULL OR $6::float8 IS NULL
       OR ST_DWithin(b.location, ST_SetSRID(ST_MakePoint($6, $5), 4326)::geography, $7)
   )
-ORDER BY distance_m NULLS LAST, c.freshness_days ASC NULLS LAST, c.name ASC
+"""
+
+SEARCH_SQL = f"""
+SELECT {CARD_COLUMNS}, {DISTANCE} AS distance_m
+FROM business_cards c
+JOIN businesses b ON b.id = c.id
+{SEARCH_WHERE}
+ORDER BY distance_m NULLS LAST,
+         CASE c.verification_level
+             WHEN 'registry_matched' THEN 4
+             WHEN 'document_checked' THEN 3
+             WHEN 'contact_verified' THEN 2
+             WHEN 'self_listed' THEN 1
+             ELSE 0
+         END DESC,
+         c.freshness_days ASC NULLS LAST,
+         c.name ASC
 LIMIT $8 OFFSET $9
 """
 
@@ -43,10 +66,16 @@ COUNT_SQL = """
 SELECT count(*)
 FROM business_cards c
 JOIN businesses b ON b.id = c.id
-WHERE ($1::text IS NULL OR c.name ILIKE '%' || $1 || '%')
+WHERE ($1::text IS NULL OR c.name ILIKE '%' || $1 || '%'
+       OR COALESCE(c.name_local, '') ILIKE '%' || $1 || '%'
+       OR COALESCE(c.category_id, '') ILIKE '%' || $1 || '%'
+       OR COALESCE(c.city, '') ILIKE '%' || $1 || '%'
+       OR COALESCE(c.suburb, '') ILIKE '%' || $1 || '%'
+       OR COALESCE(b.description_owner, '') ILIKE '%' || $1 || '%')
   AND ($2::text IS NULL OR c.country = $2)
-  AND ($3::text IS NULL OR c.city ILIKE $3)
+  AND ($3::text IS NULL OR c.city ILIKE '%' || $3 || '%')
   AND ($4::text IS NULL OR c.category_id = $4)
+  AND ($8::text IS NULL OR c.kind::text = $8)
   AND (
       $7::float8 IS NULL OR $5::float8 IS NULL OR $6::float8 IS NULL
       OR ST_DWithin(b.location, ST_SetSRID(ST_MakePoint($6, $5), 4326)::geography, $7)
@@ -62,6 +91,7 @@ class Repository(Protocol):
         country: str | None,
         city: str | None,
         category: str | None,
+        kind: str | None = None,
         lat: float | None,
         lon: float | None,
         radius_m: float | None,
@@ -70,23 +100,20 @@ class Repository(Protocol):
     ) -> tuple[list[dict[str, Any]], int]: ...
 
     async def card(self, business_id: str) -> dict[str, Any] | None: ...
-
+    async def business_detail(self, business_id: str) -> dict[str, Any] | None: ...
+    async def xray_by_host(self, host: str) -> dict[str, Any]: ...
+    async def index_documents(self, limit: int = 1000) -> list[dict[str, Any]]: ...
     async def create_submission(
         self, payload: dict[str, Any], phone: str | None, business_id: str | None = None
     ) -> tuple[str, str]: ...
-
     async def business_exists(self, business_id: str) -> bool: ...
-
     async def categories(self) -> list[dict[str, Any]]: ...
-
     async def submissions_for_phone(self, phone: str) -> int: ...
-
     async def news(
         self, country: str | None, sector: str | None, limit: int
     ) -> list[dict[str, Any]]: ...
-
+    async def news_feeds(self) -> list[dict[str, Any]]: ...
     async def pulse(self) -> dict[str, Any]: ...
-
     async def list_jobs(
         self,
         *,
@@ -99,11 +126,8 @@ class Repository(Protocol):
         limit: int,
         offset: int,
     ) -> tuple[list[dict[str, Any]], int]: ...
-
     async def job(self, job_id: str) -> dict[str, Any] | None: ...
-
     async def create_job(self, fields: dict[str, Any]) -> str: ...
-
     async def create_application(self, job_id: str, fields: dict[str, Any]) -> str: ...
 
 
@@ -113,6 +137,16 @@ JOB_COLUMNS = """
     experience_min, apply_channel, apply_value, verification_state, is_live,
     expires_at, created_at
 """
+
+
+def _normalize_card(row: asyncpg.Record) -> dict[str, Any]:
+    item = dict(row)
+    if item.get("registry_checked_at") is not None:
+        item["registry_checked_at"] = item["registry_checked_at"].isoformat()
+    for numeric_key in ("freshness_days", "lat", "lon", "distance_m"):
+        if item.get(numeric_key) is not None:
+            item[numeric_key] = float(item[numeric_key])
+    return item
 
 
 class PostgresRepository:
@@ -126,24 +160,212 @@ class PostgresRepository:
         country: str | None,
         city: str | None,
         category: str | None,
+        kind: str | None = None,
         lat: float | None,
         lon: float | None,
         radius_m: float | None,
         limit: int,
         offset: int,
     ) -> tuple[list[dict[str, Any]], int]:
-        args = (q, country, city, category, lat, lon, radius_m)
         async with self._pool.acquire() as connection:
-            rows = await connection.fetch(SEARCH_SQL, *args, limit, offset)
-            total = await connection.fetchval(COUNT_SQL, *args)
-        return [dict(row) for row in rows], int(total or 0)
+            rows = await connection.fetch(
+                SEARCH_SQL, q, country, city, category, lat, lon, radius_m, limit, offset, kind
+            )
+            total = await connection.fetchval(
+                COUNT_SQL, q, country, city, category, lat, lon, radius_m, kind
+            )
+        return [_normalize_card(row) for row in rows], int(total or 0)
 
     async def card(self, business_id: str) -> dict[str, Any] | None:
         async with self._pool.acquire() as connection:
             row = await connection.fetchrow(
-                f"SELECT {CARD_COLUMNS} FROM business_cards c WHERE c.id = $1", business_id
+                f"""
+                SELECT {CARD_COLUMNS}
+                FROM business_cards c
+                JOIN businesses b ON b.id = c.id
+                WHERE c.id = $1::uuid
+                """,
+                business_id,
             )
-        return dict(row) if row else None
+        return _normalize_card(row) if row else None
+
+    async def business_detail(self, business_id: str) -> dict[str, Any] | None:
+        async with self._pool.acquire() as connection:
+            card_row = await connection.fetchrow(
+                f"""
+                SELECT {CARD_COLUMNS}, b.hours, b.hours_verified_at
+                FROM business_cards c
+                JOIN businesses b ON b.id = c.id
+                WHERE c.id = $1::uuid
+                """,
+                business_id,
+            )
+            if card_row is None:
+                return None
+            contacts = await connection.fetch(
+                """
+                SELECT type::text, value, display_value, trust::text, source, is_primary, last_verified_at
+                FROM business_contacts
+                WHERE business_id = $1::uuid
+                ORDER BY is_primary DESC, trust ASC
+                """,
+                business_id,
+            )
+            registries = await connection.fetch(
+                """
+                SELECT authority, identifier, identifier_class, status::text, source, checked_at, lookup_url
+                FROM registry_refs
+                WHERE business_id = $1::uuid
+                ORDER BY checked_at DESC NULLS LAST
+                """,
+                business_id,
+            )
+        card = _normalize_card(card_row)
+        hours = card.pop("hours", None)
+        hours_verified_at = card.pop("hours_verified_at", None)
+        return {
+            "card": card,
+            "contacts": [
+                {
+                    **dict(c),
+                    "last_verified_at": c["last_verified_at"].isoformat() if c["last_verified_at"] else None,
+                }
+                for c in contacts
+            ],
+            "registries": [
+                {
+                    **dict(r),
+                    "checked_at": r["checked_at"].isoformat() if r["checked_at"] else None,
+                }
+                for r in registries
+            ],
+            "hours": hours if isinstance(hours, dict) else None,
+            "hours_verified_at": hours_verified_at.isoformat() if hours_verified_at else None,
+        }
+
+    async def xray_by_host(self, host: str) -> dict[str, Any]:
+        root = host.removeprefix("www.")
+        async with self._pool.acquire() as connection:
+            biz = await connection.fetchrow(
+                f"""
+                SELECT {CARD_COLUMNS}
+                FROM business_cards c
+                JOIN businesses b ON b.id = c.id
+                WHERE lower(b.domain_root) = $1
+                   OR lower(b.website) ILIKE '%' || $1 || '%'
+                LIMIT 1
+                """,
+                root,
+            )
+            contacts: list[dict[str, Any]] = []
+            registries: list[dict[str, Any]] = []
+            business_card: dict[str, Any] | None = None
+            if biz is not None:
+                business_card = _normalize_card(biz)
+                c_rows = await connection.fetch(
+                    """
+                    SELECT type::text, value, trust::text, source, is_primary, last_verified_at
+                    FROM business_contacts WHERE business_id = $1 ORDER BY is_primary DESC
+                    """,
+                    biz["id"],
+                )
+                r_rows = await connection.fetch(
+                    """
+                    SELECT authority, identifier, status::text, source, checked_at, lookup_url
+                    FROM registry_refs WHERE business_id = $1 ORDER BY checked_at DESC NULLS LAST
+                    """,
+                    biz["id"],
+                )
+                contacts = [
+                    {
+                        **dict(c),
+                        "last_verified_at": c["last_verified_at"].isoformat() if c["last_verified_at"] else None,
+                    }
+                    for c in c_rows
+                ]
+                registries = [
+                    {
+                        **dict(r),
+                        "checked_at": r["checked_at"].isoformat() if r["checked_at"] else None,
+                    }
+                    for r in r_rows
+                ]
+
+            showcase_row = await connection.fetchrow(
+                """
+                SELECT sp.handle, sp.profile_type::text, sp.display_name, sp.headline,
+                       sp.country, sp.city, sp.verification_level::text, sp.availability,
+                       sd.domain, sd.verified_at
+                FROM showcase_domains sd
+                JOIN showcase_profiles sp ON sp.id = sd.profile_id
+                WHERE lower(sd.domain) = $1 AND sp.is_published
+                LIMIT 1
+                """,
+                root,
+            )
+            showcase = None
+            if showcase_row is not None:
+                showcase = {
+                    **dict(showcase_row),
+                    "verified_at": showcase_row["verified_at"].isoformat() if showcase_row["verified_at"] else None,
+                }
+
+            term = (business_card["name"].split()[0] if business_card else root.split(".")[0])
+            news_rows = await connection.fetch(
+                """
+                SELECT id, headline, source_name, canonical_url, published_at, country_tag, sector_tag
+                FROM news_items
+                WHERE headline ILIKE '%' || $1 || '%'
+                ORDER BY published_at DESC NULLS LAST
+                LIMIT 4
+                """,
+                term,
+            )
+        news = [
+            {
+                **dict(row),
+                "id": str(row["id"]),
+                "published_at": row["published_at"].isoformat() if row["published_at"] else None,
+            }
+            for row in news_rows
+        ]
+        return {
+            "host": root,
+            "found": bool(business_card or showcase),
+            "business": business_card,
+            "contacts": contacts,
+            "registries": registries,
+            "showcase": showcase,
+            "news": news,
+        }
+
+    async def index_documents(self, limit: int = 1000) -> list[dict[str, Any]]:
+        async with self._pool.acquire() as connection:
+            rows = await connection.fetch(
+                f"SELECT {CARD_COLUMNS} FROM business_cards c JOIN businesses b ON b.id = c.id LIMIT $1",
+                limit,
+            )
+        docs: list[dict[str, Any]] = []
+        for row in rows:
+            item = _normalize_card(row)
+            cat = get_category(item["category_id"]) if item.get("category_id") else None
+            aliases: list[str] = []
+            if cat:
+                for vals in cat.aliases.values():
+                    aliases.extend(vals)
+            level = VerificationLevel(item["verification_level"])
+            doc: dict[str, Any] = {
+                **item,
+                "id": str(item["id"]),
+                "category_name": cat.name if cat else item.get("category_id"),
+                "sector": cat.sector if cat else None,
+                "aliases": aliases,
+                "verification_rank": VERIFICATION_ORDER.get(level, 0),
+            }
+            if item.get("lat") is not None and item.get("lon") is not None:
+                doc["_geo"] = {"lat": float(item["lat"]), "lng": float(item["lon"])}
+            docs.append(doc)
+        return docs
 
     async def create_submission(
         self, payload: dict[str, Any], phone: str | None, business_id: str | None = None
@@ -215,9 +437,26 @@ class PostgresRepository:
             {
                 **dict(row),
                 "id": str(row["id"]),
-                "published_at": (
-                    row["published_at"].isoformat() if row["published_at"] is not None else None
-                ),
+                "published_at": row["published_at"].isoformat() if row["published_at"] else None,
+            }
+            for row in rows
+        ]
+
+    async def news_feeds(self) -> list[dict[str, Any]]:
+        async with self._pool.acquire() as connection:
+            rows = await connection.fetch(
+                """
+                SELECT url, name, country_tag, last_attempt_at, last_success_at,
+                       last_error, consecutive_failures, enabled
+                FROM news_feeds
+                ORDER BY name
+                """
+            )
+        return [
+            {
+                **dict(row),
+                "last_attempt_at": row["last_attempt_at"].isoformat() if row["last_attempt_at"] else None,
+                "last_success_at": row["last_success_at"].isoformat() if row["last_success_at"] else None,
             }
             for row in rows
         ]
@@ -270,7 +509,7 @@ class PostgresRepository:
                  OR employer_name ILIKE '%' || $1 || '%'
                  OR description ILIKE '%' || $1 || '%')
             AND ($2::text IS NULL OR country = $2)
-            AND ($3::text IS NULL OR city ILIKE $3)
+            AND ($3::text IS NULL OR city ILIKE '%' || $3 || '%')
             AND ($4::text IS NULL OR category_id = $4)
             AND ($5::text IS NULL OR job_type = $5::job_type)
             AND ($6::boolean IS NULL OR is_remote = $6)

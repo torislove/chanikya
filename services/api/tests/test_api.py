@@ -163,3 +163,28 @@ def test_stream_emits_start_card_and_done() -> None:
     assert "event: card" in text
     assert "event: done" in text
     assert '"source": "demo"' in text
+
+
+def test_xray_finds_domain_and_rejects_private_host() -> None:
+    ok = client().get("/xray", params={"host": "https://koramangala.example/about"})
+    assert ok.status_code == 200
+    assert ok.json()["found"] is True
+    assert ok.json()["business"]["name"] == "Koramangala Diagnostics"
+    assert client().get("/xray", params={"host": "127.0.0.1"}).status_code == 422
+
+
+def test_business_detail_returns_contacts_and_registries() -> None:
+    from fakes import CARD_ROW
+
+    response = client().get(f"/businesses/{CARD_ROW['id']}/detail")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["card"]["id"] == CARD_ROW["id"]
+    assert len(body["contacts"]) == 1
+    assert body["registries"][0]["authority"] == "gstin"
+
+
+def test_categories_include_all_pillars() -> None:
+    body = client().get("/categories").json()
+    assert body["count"] >= 80
+    assert len(body["pillars"]) >= 14

@@ -6,6 +6,7 @@ database, a Redis server or a live scraper.
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -30,26 +31,30 @@ from . import (
     routes_submit,
 )
 from .blocking import DEFAULT_BLOCKER
+from .config import settings as load_settings
+from .ratelimit import RateLimiter
+from .repository import PostgresRepository
+from .search_index import MeilisearchIndex, NullSearchIndex
+from .sse import DemoBridge, HttpScraperBridge
+
+logger = logging.getLogger(__name__)
 
 # services/api/src/api/main.py -> services/api -> services -> repo root
 SERVICE_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(__file__).resolve().parents[4]
 STATIC_DIR = SERVICE_ROOT / "static"
+WEB_DIST_DIR = REPO_ROOT / "apps" / "web" / "dist"
 BRAND_DIR = REPO_ROOT / "brand"
-from .config import settings as load_settings
-from .ratelimit import RateLimiter
-from .repository import PostgresRepository
-from .sse import DemoBridge, HttpScraperBridge
 
-# The app is same-origin only: no CDN, no third-party script, no remote font.
-# 'unsafe-inline' is limited to style attributes, which the shell uses for layout.
+# Same-origin + local MapLibre / OSM tile hosts only. No CDN scripts, no remote fonts.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
-    "img-src 'self' data:; "
+    "img-src 'self' data: blob: https://tiles.openfreemap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
     "style-src 'self' 'unsafe-inline'; "
     "script-src 'self'; "
-    "connect-src 'self'; "
-    "font-src 'self'; "
+    "worker-src 'self' blob:; "
+    "connect-src 'self' https://tiles.openfreemap.org https://*.openfreemap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
+    "font-src 'self' data:; "
     "object-src 'none'; "
     "base-uri 'none'; "
     "form-action 'self'; "
@@ -65,13 +70,7 @@ SECURITY_HEADERS = {
 
 
 class FreshStaticFiles(StaticFiles):
-    """Revalidate every asset.
-
-    A local build replaces JS in place, and Chromium will happily keep serving
-    the previous module from cache without a reload — which once showed users an
-    old screen after a visible rename. `no-cache` keeps the ETag benefit while
-    forcing the check.
-    """
+    """Revalidate every asset so local builds never serve stale bundles."""
 
     async def get_response(self, path: str, scope):  # type: ignore[override]
         response = await super().get_response(path, scope)
@@ -84,7 +83,6 @@ def create_app(**overrides: Any) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # Overrides win: tests inject fakes and no real connection is opened.
         owns_pool = getattr(app.state, "repository", None) is None
         owns_redis = getattr(app.state, "redis", None) is None
 
@@ -95,6 +93,18 @@ def create_app(**overrides: Any) -> FastAPI:
             app.state.redis = redis.from_url(config.redis_url, decode_responses=True)
         if getattr(app.state, "ratelimiter", None) is None:
             app.state.ratelimiter = RateLimiter(app.state.redis, config.search_rate_per_minute)
+        if getattr(app.state, "search_index", None) is None:
+            if config.meilisearch_url:
+                app.state.search_index = MeilisearchIndex(config.meilisearch_url, config.meilisearch_key)
+                if owns_pool and await app.state.search_index.health():
+                    try:
+                        await app.state.search_index.ensure_index()
+                        docs = await app.state.repository.index_documents(limit=2000)
+                        await app.state.search_index.index(docs)
+                    except Exception as exc:  # noqa: BLE001
+                        logger.info("startup search sync skipped: %s", exc)
+            else:
+                app.state.search_index = NullSearchIndex()
         if getattr(app.state, "bridge", None) is None:
             app.state.bridge = (
                 HttpScraperBridge(config.scraper_url)
@@ -109,7 +119,7 @@ def create_app(**overrides: Any) -> FastAPI:
             if owns_pool and getattr(app.state, "pool", None) is not None:
                 await app.state.pool.close()
 
-    app = FastAPI(title="Chanikya API", version="0.1.0", lifespan=lifespan, docs_url="/docs")
+    app = FastAPI(title="Chanikya API", version="0.2.0", lifespan=lifespan, docs_url="/docs")
     app.state.settings = config
     app.state.blocker = DEFAULT_BLOCKER
     for key, value in overrides.items():
@@ -127,7 +137,7 @@ def create_app(**overrides: Any) -> FastAPI:
         response = await call_next(request)
         for header, value in SECURITY_HEADERS.items():
             response.headers.setdefault(header, value)
-        if request.url.path.startswith(("/search", "/news", "/pulse", "/stream")):
+        if request.url.path.startswith(("/search", "/news", "/pulse", "/stream", "/xray")):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
@@ -150,9 +160,6 @@ def create_app(**overrides: Any) -> FastAPI:
     app.include_router(routes_gurukul.router)
     app.include_router(routes_jobs.router)
 
-    if STATIC_DIR.is_dir():
-        app.mount("/static", FreshStaticFiles(directory=STATIC_DIR), name="static")
-
     if BRAND_DIR.is_dir():
         app.mount("/brand", FreshStaticFiles(directory=BRAND_DIR), name="brand")
 
@@ -160,11 +167,17 @@ def create_app(**overrides: Any) -> FastAPI:
     media_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/media", StaticFiles(directory=media_dir), name="media")
 
-    if STATIC_DIR.is_dir():
+    if (WEB_DIST_DIR / "assets").is_dir():
+        app.mount("/assets", FreshStaticFiles(directory=WEB_DIST_DIR / "assets"), name="assets")
 
-        @app.get("/", include_in_schema=False)
-        async def index() -> FileResponse:
-            return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+    if STATIC_DIR.is_dir():
+        app.mount("/static", FreshStaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    async def index() -> FileResponse:
+        if (WEB_DIST_DIR / "index.html").is_file():
+            return FileResponse(WEB_DIST_DIR / "index.html", media_type="text/html")
+        return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
 
     return app
 

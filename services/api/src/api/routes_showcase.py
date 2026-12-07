@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import asyncpg
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field
 from shared_schemas.enums import normalize_country
@@ -89,6 +89,51 @@ async def _profile_or_404(request: Request, handle: str) -> asyncpg.Record:
     if row is None:
         raise HTTPException(status_code=404, detail="profile not found")
     return row
+
+
+@router.get("/showcase")
+async def list_showcase(
+    request: Request,
+    q: str | None = Query(default=None, max_length=120),
+    profile_type: str | None = Query(default=None, pattern="^(business|professional|student_researcher)$"),
+    country: str | None = Query(default=None, min_length=2, max_length=2),
+    limit: int = Query(default=24, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    pool = getattr(request.app.state, "pool", None)
+    if pool is None:
+        return {"total": 0, "count": 0, "profiles": []}
+    country_code = country.upper() if country else None
+    where = """
+        is_published
+        AND ($1::text IS NULL OR display_name ILIKE '%' || $1 || '%'
+             OR COALESCE(headline, '') ILIKE '%' || $1 || '%'
+             OR COALESCE(city, '') ILIKE '%' || $1 || '%'
+             OR array_to_string(skills, ' ') ILIKE '%' || $1 || '%')
+        AND ($2::text IS NULL OR profile_type::text = $2)
+        AND ($3::text IS NULL OR country = $3)
+    """
+    total = await pool.fetchval(f"SELECT count(*) FROM showcase_profiles WHERE {where}", q, profile_type, country_code)
+    rows = await pool.fetch(
+        f"""
+        SELECT handle, profile_type::text, display_name, headline, country, city,
+               verification_level::text, skills, availability, whatsapp_enabled, placement
+        FROM showcase_profiles
+        WHERE {where}
+        ORDER BY (verification_level <> 'self_listed') DESC, created_at DESC
+        LIMIT $4 OFFSET $5
+        """,
+        q,
+        profile_type,
+        country_code,
+        limit,
+        offset,
+    )
+    return {
+        "total": int(total or 0),
+        "count": len(rows),
+        "profiles": [dict(row) for row in rows],
+    }
 
 
 @router.post("/showcase", status_code=201)

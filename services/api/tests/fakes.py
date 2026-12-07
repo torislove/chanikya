@@ -51,6 +51,40 @@ class FakeRepository:
             return CARD_ROW
         return None
 
+    async def business_detail(self, business_id: str) -> dict[str, Any] | None:
+        if business_id != CARD_ROW["id"]:
+            return None
+        return {
+            "card": {**CARD_ROW, "lat": 12.9352, "lon": 77.6245, "website": "https://koramangala.example"},
+            "contacts": [
+                {"type": "phone", "value": "+919800000001", "trust": "direct_verified", "is_primary": True}
+            ],
+            "registries": [
+                {"authority": "gstin", "identifier": "29ABCDE1234F1Z5", "status": "active", "source": "gstn"}
+            ],
+            "hours": {"mon": "09:00-19:00"},
+            "hours_verified_at": "2026-12-01T09:00:00+00:00",
+        }
+
+    async def xray_by_host(self, host: str) -> dict[str, Any]:
+        if host == "koramangala.example":
+            return {
+                "host": host,
+                "found": True,
+                "business": {**CARD_ROW, "lat": 12.9352, "lon": 77.6245, "domain_root": host},
+                "contacts": [{"type": "phone", "value": "+919800000001", "trust": "direct_verified"}],
+                "registries": [{"authority": "gstin", "identifier": "29ABCDE1234F1Z5", "status": "active"}],
+                "showcase": None,
+                "news": [],
+            }
+        return {"host": host, "found": False, "business": None, "contacts": [], "registries": [], "showcase": None, "news": []}
+
+    async def index_documents(self, limit: int = 1000) -> list[dict[str, Any]]:
+        return [CARD_ROW]
+
+    async def news_feeds(self) -> list[dict[str, Any]]:
+        return []
+
     async def create_submission(
         self, payload: dict[str, Any], phone: str | None, business_id: str | None = None
     ) -> tuple[str, str]:

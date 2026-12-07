@@ -2,23 +2,34 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
 class Card(BaseModel):
     id: str
     name: str
+    name_local: str | None = None
     kind: str
     category_id: str | None = None
     country: str
     city: str | None = None
     suburb: str | None = None
     postcode: str | None = None
+    lat: float | None = None
+    lon: float | None = None
     verification_level: str
     primary_contact_type: str | None = None
     primary_contact: str | None = None
     primary_contact_trust: str | None = None
+    website: str | None = None
+    domain_root: str | None = None
+    description_owner: str | None = None
+    registry_authority: str | None = None
+    registry_identifier: str | None = None
     registry_status: str | None = None
+    registry_checked_at: str | None = None
     freshness_days: float | None = None
     distance_m: float | None = None
     live: bool = False
@@ -28,9 +39,28 @@ class Card(BaseModel):
 class SearchResponse(BaseModel):
     query: str | None = None
     mode: str = "auto"
+    engine: str = "postgres"
     total: int
     count: int
     cards: list[Card]
+
+
+class BusinessDetailResponse(BaseModel):
+    card: Card
+    contacts: list[dict[str, Any]] = Field(default_factory=list)
+    registries: list[dict[str, Any]] = Field(default_factory=list)
+    hours: dict[str, Any] | None = None
+    hours_verified_at: str | None = None
+
+
+class XRayResponse(BaseModel):
+    host: str
+    found: bool
+    business: Card | None = None
+    contacts: list[dict[str, Any]] = Field(default_factory=list)
+    registries: list[dict[str, Any]] = Field(default_factory=list)
+    showcase: dict[str, Any] | None = None
+    news: list[NewsItem] = Field(default_factory=list)
 
 
 class SubmissionAccepted(BaseModel):

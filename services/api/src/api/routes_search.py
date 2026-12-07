@@ -1,4 +1,4 @@
-"""Search, detail and export routes (Phase 2)."""
+"""Search, detail, X-Ray, and export routes."""
 
 from __future__ import annotations
 
@@ -7,8 +7,9 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
+from .blocking import host_of
 from .export import cards_to_csv, cards_to_vcards, safe_filename
-from .schemas import Card, SearchResponse
+from .schemas import BusinessDetailResponse, Card, NewsItem, SearchResponse, XRayResponse
 from .sse import sse_event
 
 router = APIRouter(tags=["search"])
@@ -20,17 +21,26 @@ def _card(row: dict[str, Any]) -> Card:
     return Card(
         id=str(row["id"]),
         name=row["name"],
+        name_local=row.get("name_local"),
         kind=row["kind"],
         category_id=row.get("category_id"),
         country=row["country"],
         city=row.get("city"),
         suburb=row.get("suburb"),
         postcode=row.get("postcode"),
+        lat=float(row["lat"]) if row.get("lat") is not None else None,
+        lon=float(row["lon"]) if row.get("lon") is not None else None,
         verification_level=row["verification_level"],
         primary_contact_type=row.get("primary_contact_type"),
         primary_contact=row.get("primary_contact"),
         primary_contact_trust=row.get("primary_contact_trust"),
+        website=row.get("website"),
+        domain_root=row.get("domain_root"),
+        description_owner=row.get("description_owner"),
+        registry_authority=row.get("registry_authority"),
+        registry_identifier=row.get("registry_identifier"),
         registry_status=row.get("registry_status"),
+        registry_checked_at=row.get("registry_checked_at"),
         freshness_days=(
             float(row["freshness_days"]) if row.get("freshness_days") is not None else None
         ),
@@ -58,6 +68,7 @@ async def search(
     country: str | None = Query(default=None, min_length=2, max_length=2),
     city: str | None = Query(default=None, max_length=80),
     category: str | None = Query(default=None, max_length=60),
+    kind: str | None = Query(default=None, pattern="^(business|practitioner|branch)$"),
     lat: float | None = Query(default=None, ge=-90, le=90),
     lon: float | None = Query(default=None, ge=-180, le=180),
     radius_m: float | None = Query(default=None, gt=0, le=50_000),
@@ -66,19 +77,56 @@ async def search(
     mode: str = Query(default="auto", pattern="^(auto|b2c|b2b)$"),
 ) -> SearchResponse:
     await _enforce_rate_limit(request)
-    rows, total = await request.app.state.repository.search(
-        q=q,
-        country=country.upper() if country else None,
-        city=city,
-        category=category,
-        lat=lat,
-        lon=lon,
-        radius_m=radius_m,
-        limit=limit,
-        offset=offset,
-    )
+    country_norm = country.upper() if country else None
+    engine = "postgres"
+    rows: list[dict[str, Any]] = []
+    total = 0
+
+    search_index = getattr(request.app.state, "search_index", None)
+    if search_index is not None and q:
+        meili = await search_index.query(
+            q,
+            country=country_norm,
+            city=city,
+            category=category,
+            kind=kind,
+            lat=lat,
+            lon=lon,
+            radius_m=radius_m,
+            limit=limit,
+            offset=offset,
+        )
+        if meili is not None and meili[1] > 0:
+            rows, total = meili
+            engine = "meilisearch"
+
+    if not rows:
+        rows, total = await request.app.state.repository.search(
+            q=q,
+            country=country_norm,
+            city=city,
+            category=category,
+            kind=kind,
+            lat=lat,
+            lon=lon,
+            radius_m=radius_m,
+            limit=limit,
+            offset=offset,
+        )
+
     cards = [_card(row) for row in rows]
-    return SearchResponse(query=q, mode=mode, total=total, count=len(cards), cards=cards)
+    return SearchResponse(query=q, mode=mode, engine=engine, total=total, count=len(cards), cards=cards)
+
+
+@router.post("/search/sync", tags=["search"])
+async def sync_search_index(request: Request) -> dict[str, Any]:
+    search_index = getattr(request.app.state, "search_index", None)
+    if search_index is None:
+        return {"synced": 0, "detail": "search index not configured"}
+    await search_index.ensure_index()
+    docs = await request.app.state.repository.index_documents(limit=2000)
+    await search_index.index(docs)
+    return {"synced": len(docs)}
 
 
 @router.get("/businesses/{business_id}", response_model=Card)
@@ -87,6 +135,41 @@ async def business(business_id: str, request: Request) -> Card:
     if row is None:
         raise HTTPException(status_code=404, detail="business not found")
     return _card(row)
+
+
+@router.get("/businesses/{business_id}/detail", response_model=BusinessDetailResponse)
+async def business_detail(business_id: str, request: Request) -> BusinessDetailResponse:
+    detail = await request.app.state.repository.business_detail(business_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="business not found")
+    return BusinessDetailResponse(
+        card=_card(detail["card"]),
+        contacts=detail["contacts"],
+        registries=detail["registries"],
+        hours=detail["hours"],
+        hours_verified_at=detail["hours_verified_at"],
+    )
+
+
+@router.get("/xray", response_model=XRayResponse)
+@router.get("/api/v1/xray", response_model=XRayResponse, include_in_schema=False)
+async def xray(
+    request: Request,
+    host: str = Query(min_length=3, max_length=253),
+) -> XRayResponse:
+    parsed = host_of(host)
+    if parsed is None:
+        raise HTTPException(status_code=422, detail="invalid or private host")
+    data = await request.app.state.repository.xray_by_host(parsed)
+    return XRayResponse(
+        host=data["host"],
+        found=data["found"],
+        business=_card(data["business"]) if data.get("business") else None,
+        contacts=data.get("contacts", []),
+        registries=data.get("registries", []),
+        showcase=data.get("showcase"),
+        news=[NewsItem(**item) for item in data.get("news", [])],
+    )
 
 
 async def _export_cards(request: Request, q: str | None, country: str | None) -> list[Card]:
