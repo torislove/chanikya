@@ -44,7 +44,7 @@ export function BulkMatrixTable({ profile, items, waDigits, onInquire }: BulkMat
         cell: ({ row }) => {
           const item = row.original;
           return (
-            <div className="flex items-center gap-3 min-w-[14rem]">
+            <div className="flex items-center gap-2.5 min-w-[11rem]">
               {item.image_url && (
                 <img src={item.image_url} alt={item.title} className="h-11 w-11 rounded-lg object-cover border border-[var(--border-subtle)] shrink-0" />
               )}
@@ -111,11 +111,11 @@ export function BulkMatrixTable({ profile, items, waDigits, onInquire }: BulkMat
           const tray = toTray(profile, item);
           const compared = isCompared(item.id);
           return (
-            <div className="flex items-center gap-1.5 justify-end">
+            <div className="flex flex-wrap items-center gap-1 justify-end">
               <button
                 type="button"
                 onClick={() => toggleCompare(tray)}
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                className={`rounded-full border px-2 py-1 text-[10px] font-semibold cursor-pointer ${
                   compared ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)]" : "border-[var(--border-subtle)] text-[var(--ink-secondary)]"
                 }`}
               >
@@ -125,7 +125,7 @@ export function BulkMatrixTable({ profile, items, waDigits, onInquire }: BulkMat
               <button
                 type="button"
                 onClick={() => addToCart(tray)}
-                className="rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--gold-ink)] cursor-pointer"
+                className="rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-bold text-[var(--gold-ink)] cursor-pointer"
               >
                 <ShoppingBag className="h-3 w-3 inline me-1" /> + Quote
               </button>
@@ -134,7 +134,7 @@ export function BulkMatrixTable({ profile, items, waDigits, onInquire }: BulkMat
                   href={`https://wa.me/${waDigits}?text=${encodeURIComponent(`Hi ${profile.trade_name}, bulk container RFQ for "${item.title}" (MOQ ${item.moq}).`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-full bg-[var(--ok)] px-2.5 py-1 text-[11px] font-semibold text-white"
+                  className="rounded-full bg-[var(--ok)] px-2.5 py-1 text-[10px] font-semibold text-white"
                 >
                   <MessageCircle className="h-3 w-3 inline" />
                 </a>
@@ -142,7 +142,7 @@ export function BulkMatrixTable({ profile, items, waDigits, onInquire }: BulkMat
               <button
                 type="button"
                 onClick={() => onInquire(item)}
-                className="rounded-full bg-[var(--accent)] px-3 py-1 text-[11px] font-bold text-[var(--accent-ink)] cursor-pointer"
+                className="rounded-full bg-[var(--accent)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-ink)] cursor-pointer"
               >
                 RFQ
               </button>
@@ -167,7 +167,7 @@ export function BulkMatrixTable({ profile, items, waDigits, onInquire }: BulkMat
           {table.getHeaderGroups().map((hg) => (
             <tr key={hg.id}>
               {hg.headers.map((header) => (
-                <th key={header.id} className="px-4 py-3 font-bold text-[var(--gold-ink)] whitespace-nowrap">
+                <th key={header.id} className="px-3 py-3 font-bold text-[var(--gold-ink)] whitespace-nowrap">
                   {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                 </th>
               ))}
@@ -178,7 +178,7 @@ export function BulkMatrixTable({ profile, items, waDigits, onInquire }: BulkMat
           {table.getRowModel().rows.map((row) => (
             <tr key={row.id} className="hover:bg-[var(--bg-hover)]">
               {row.getVisibleCells().map((cell) => (
-                <td key={cell.id} className="px-4 py-3">
+                <td key={cell.id} className="px-3 py-3">
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </td>
               ))}
