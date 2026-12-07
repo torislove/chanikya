@@ -204,7 +204,7 @@ export function ModeBarAboveSearch({
           <img
             src="/brand/chanikya-emblem.svg"
             alt="Chanikya"
-            className="h-7 w-7 object-contain"
+            className="h-8 w-8 object-contain"
           />
         </span>
         <input

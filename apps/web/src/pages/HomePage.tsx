@@ -100,33 +100,35 @@ export function HomePage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-12 pt-8 text-center sm:pt-12">
-      <div className="w-full space-y-6">
-        <header className="space-y-3">
+    <div className="mx-auto flex min-h-[calc(100vh-116px)] max-w-5xl flex-col items-center justify-center px-4 py-8 text-center">
+      <div className="mx-auto flex w-full flex-col items-center space-y-6 text-center">
+        <header className="flex flex-col items-center space-y-3 text-center">
           <img
             src="/brand/chanikya-emblem.svg"
             alt="Chanikya"
-            className="animate-float-subtle mx-auto h-16 w-16 object-contain sm:h-20 sm:w-20"
+            className="animate-float-subtle mx-auto h-24 w-24 object-contain sm:h-28 sm:w-28"
           />
-          <div className="space-y-1">
+          <div className="space-y-1.5 text-center">
             <h1 className="font-heading text-4xl font-bold leading-tight tracking-tight sm:text-6xl">
               {t("home_headline", "Your world of business.")}
             </h1>
-            <p className="mx-auto max-w-xl text-sm text-[var(--ink-muted)]">
+            <p className="mx-auto max-w-2xl text-sm text-[var(--ink-muted)]">
               {t("home_sub", "Search, discover, connect and accomplish.")}
             </p>
           </div>
         </header>
 
-        <div className="space-y-3.5">
-          <ModeBarAboveSearch
-            key={mode}
-            query={query}
-            onQueryChange={setQuery}
-            onSubmit={(text) => handleSearchSubmit(text, mode)}
-            allowSuggestion={(item) => mode === "all" || item.kind === "correction" || item.kind === SUGGESTION_KIND[mode]}
-            placeholder={t("search_placeholder", "Search anything or ask AI…")}
-          />
+        <div className="mx-auto flex w-full flex-col items-center space-y-3.5 text-center">
+          <div className="mx-auto w-full max-w-2xl">
+            <ModeBarAboveSearch
+              key={mode}
+              query={query}
+              onQueryChange={setQuery}
+              onSubmit={(text) => handleSearchSubmit(text, mode)}
+              allowSuggestion={(item) => mode === "all" || item.kind === "correction" || item.kind === SUGGESTION_KIND[mode]}
+              placeholder={t("search_placeholder", "Search anything or ask AI…")}
+            />
+          </div>
           <SearchModes mode={mode} onChange={setMode} />
 
           {/* Clean Primary Action Capsules */}
@@ -161,7 +163,7 @@ export function HomePage() {
           </div>
 
           {/* Quick Category & Hub Pills */}
-          <div className="flex flex-wrap items-center justify-center gap-1.5">
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-1.5">
             {QUICK_CATEGORIES.map((cat) => (
               <button
                 key={cat.label}
@@ -176,7 +178,7 @@ export function HomePage() {
         </div>
 
         {/* Small Liquid Glass Capsules — Click Any Capsule to Open Big */}
-        <section aria-label="Chanikya Liquid Glass Quick Access" className="mx-auto max-w-4xl space-y-3 pt-2">
+        <section aria-label="Chanikya Liquid Glass Quick Access" className="mx-auto flex w-full max-w-4xl flex-col items-center space-y-3.5 pt-2 text-center">
           <div className="space-y-1.5">
             <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--gold-ink)]">
               For Buyers &amp; Clients · Tap any Liquid Glass capsule to open
