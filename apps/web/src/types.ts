@@ -50,6 +50,9 @@ export interface BusinessCard {
   website?: string | null;
   domain_root?: string | null;
   description_owner?: string | null;
+  photo_url?: string | null;
+  rating?: number | null;
+  reviews_count?: number | null;
   registry_authority?: string | null;
   registry_identifier?: string | null;
   registry_status?: string | null;
@@ -675,4 +678,18 @@ export interface GlanceItem {
   url?: string;
   actionLabel?: string;
   onAction?: () => void;
+}
+
+export interface AllCategoryItem {
+  id: string;
+  name: string;
+  sector: string;
+  query: string;
+  aliases: string[];
+}
+
+export interface AllCategoriesResponse {
+  country: string;
+  count: number;
+  categories: AllCategoryItem[];
 }

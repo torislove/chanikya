@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Bookmark, Building2, Clock, ExternalLink, MapPin, Phone, ShieldAlert, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
@@ -53,8 +54,8 @@ export function BusinessDrawer({ businessId, onClose }: BusinessDrawerProps) {
   const card = detail?.card;
   const saved = card ? vault.businesses.some((b) => b.id === card.id) : false;
 
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/55 backdrop-blur-xs" onClick={onClose}>
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex justify-end bg-black/55 backdrop-blur-xs" onClick={onClose}>
       <div
         role="dialog"
         aria-label="Business evidence drawer"
@@ -245,6 +246,7 @@ export function BusinessDrawer({ businessId, onClose }: BusinessDrawerProps) {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

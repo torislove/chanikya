@@ -25,7 +25,7 @@ class Bridge(Protocol):
 
 
 class HttpScraperBridge:
-    def __init__(self, base_url: str, timeout: float = 30.0) -> None:
+    def __init__(self, base_url: str, timeout: float = 90.0) -> None:
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
 
@@ -43,7 +43,7 @@ class HttpScraperBridge:
                 if not raw:
                     continue
                 try:
-                    yield {"source": "scraper", "live": True, **json.loads(raw)}
+                    yield {"live": True, **json.loads(raw)}
                 except json.JSONDecodeError:
                     continue
 

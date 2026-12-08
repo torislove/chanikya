@@ -54,11 +54,24 @@ export function AddBusinessPage() {
     if (idx === -1) return "";
     return new URLSearchParams(window.location.hash.slice(idx + 1)).get("name") || "";
   }, []);
+  const prefillCity = useMemo(() => {
+    const idx = window.location.hash.indexOf("?");
+    if (idx === -1) return "";
+    return new URLSearchParams(window.location.hash.slice(idx + 1)).get("city") || "";
+  }, []);
+  const prefillArchetype = useMemo(() => {
+    const idx = window.location.hash.indexOf("?");
+    if (idx === -1) return "business" as const;
+    const raw = new URLSearchParams(window.location.hash.slice(idx + 1)).get("archetype");
+    return raw === "freelancer_pro" || raw === "branch" ? raw : ("business" as const);
+  }, []);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [step1, setStep1] = useState<Step1CoreState>({
     ...INITIAL_STEP1_STATE,
+    archetype: prefillArchetype,
     tradeName: prefillName,
+    ...(prefillCity ? { city: prefillCity } : {}),
   });
   const [step2, setStep2] = useState<Step2RoleState>(INITIAL_STEP2_STATE);
   const [step3, setStep3] = useState<Step3State>({

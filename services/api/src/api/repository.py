@@ -17,7 +17,10 @@ CARD_COLUMNS = """
     c.lat, c.lon, c.verification_level, c.primary_contact_type, c.primary_contact,
     c.primary_contact_trust, c.registry_authority, c.registry_identifier,
     c.registry_status, c.registry_checked_at, c.freshness_days,
-    b.website, b.domain_root, b.description_owner
+    b.website, b.domain_root, b.description_owner,
+    (SELECT sr.payload->>'photo_url' FROM seeded_records sr WHERE sr.business_id = b.id ORDER BY sr.fetched_at DESC LIMIT 1) AS photo_url,
+    (SELECT NULLIF(sr.payload->>'rating', '')::float8 FROM seeded_records sr WHERE sr.business_id = b.id ORDER BY sr.fetched_at DESC LIMIT 1) AS rating,
+    (SELECT NULLIF(sr.payload->>'reviews_count', '')::int FROM seeded_records sr WHERE sr.business_id = b.id ORDER BY sr.fetched_at DESC LIMIT 1) AS reviews_count
 """
 
 DISTANCE = """
@@ -144,7 +147,7 @@ def _normalize_card(row: asyncpg.Record) -> dict[str, Any]:
     item = dict(row)
     if item.get("registry_checked_at") is not None:
         item["registry_checked_at"] = item["registry_checked_at"].isoformat()
-    for numeric_key in ("freshness_days", "lat", "lon", "distance_m"):
+    for numeric_key in ("freshness_days", "lat", "lon", "distance_m", "rating"):
         if item.get(numeric_key) is not None:
             item[numeric_key] = float(item[numeric_key])
     return item

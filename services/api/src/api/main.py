@@ -27,6 +27,7 @@ from . import (
     routes_catalog,
     routes_circles,
     routes_dashboard,
+    routes_discovery,
     routes_domains,
     routes_geo,
     routes_groups,
@@ -62,7 +63,7 @@ BRAND_DIR = REPO_ROOT / "brand"
 # Same-origin + local MapLibre / OSM tile hosts only. No CDN scripts, no remote fonts.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
-    "img-src 'self' data: blob: https://tiles.openfreemap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
+    "img-src 'self' data: blob: https:; "
     "media-src 'self' blob:; "
     "style-src 'self' 'unsafe-inline'; "
     "script-src 'self'; "
@@ -170,6 +171,7 @@ def create_app(**overrides: Any) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(routes_omni.router)
+    app.include_router(routes_discovery.router)
     app.include_router(routes_admin.router)
     app.include_router(routes_business_site.router)
     app.include_router(routes_business_media.router)

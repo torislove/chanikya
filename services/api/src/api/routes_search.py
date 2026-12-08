@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -9,13 +10,15 @@ from fastapi.responses import StreamingResponse
 
 from .blocking import host_of
 from .export import cards_to_csv, cards_to_vcards, safe_filename
+from .omni import parse_omni_query
+from .routes_discovery import persist_live_business
 from .schemas import BusinessDetailResponse, Card, SearchResponse, XRayResponse
 from .sse import sse_event
 from .suggest import correct_query
 
 router = APIRouter(tags=["search"])
 
-MAX_LIMIT = 50
+MAX_LIMIT = 200
 
 
 def _card(row: dict[str, Any]) -> Card:
@@ -38,6 +41,9 @@ def _card(row: dict[str, Any]) -> Card:
         website=row.get("website"),
         domain_root=row.get("domain_root"),
         description_owner=row.get("description_owner"),
+        photo_url=row.get("photo_url"),
+        rating=float(row["rating"]) if row.get("rating") is not None else None,
+        reviews_count=int(row["reviews_count"]) if row.get("reviews_count") is not None else None,
         registry_authority=row.get("registry_authority"),
         registry_identifier=row.get("registry_identifier"),
         registry_status=row.get("registry_status"),
@@ -144,6 +150,10 @@ async def sync_search_index(request: Request) -> dict[str, Any]:
 
 @router.get("/businesses/{business_id}", response_model=Card)
 async def business(business_id: str, request: Request) -> Card:
+    try:
+        uuid.UUID(business_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="business not found") from None
     row = await request.app.state.repository.card(business_id)
     if row is None:
         raise HTTPException(status_code=404, detail="business not found")
@@ -152,6 +162,10 @@ async def business(business_id: str, request: Request) -> Card:
 
 @router.get("/businesses/{business_id}/detail", response_model=BusinessDetailResponse)
 async def business_detail(business_id: str, request: Request) -> BusinessDetailResponse:
+    try:
+        uuid.UUID(business_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="business not found") from None
     detail = await request.app.state.repository.business_detail(business_id)
     if detail is None:
         raise HTTPException(status_code=404, detail="business not found")
@@ -227,18 +241,30 @@ async def stream(
     q: str = Query(min_length=2, max_length=120),
     country: str | None = Query(default=None, min_length=2, max_length=2),
 ) -> StreamingResponse:
-    """Live Refresh over SSE. Always ends with a `done` event carrying the count."""
+    """Live Discovery over SSE — streams cards cleanly and persists valid entries to Postgres."""
     bridge = request.app.state.bridge
+    pool = getattr(request.app.state, "pool", None)
+    search_index = getattr(request.app.state, "search_index", None)
+    fallback_cat = parse_omni_query(q, country).category_id
 
     async def generate() -> Any:
         sent = 0
         yield sse_event("start", {"query": q, "country": country})
         try:
             async for item in bridge.stream(q, country.upper() if country else None):
+                if item.get("event") != "notice":
+                    saved_id = await persist_live_business(
+                        pool,
+                        item,
+                        search_index=search_index,
+                        fallback_category_id=fallback_cat,
+                    )
+                    if saved_id:
+                        item["id"] = saved_id
                 sent += 1
                 yield sse_event("card", item)
         except Exception as exc:  # noqa: BLE001 - report, never hang the client
-            yield sse_event("error", {"detail": f"live refresh failed: {type(exc).__name__}"})
+            yield sse_event("error", {"detail": f"live discovery unavailable: {type(exc).__name__}"})
         yield sse_event("done", {"count": sent})
 
     return StreamingResponse(

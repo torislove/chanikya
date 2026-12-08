@@ -35,6 +35,7 @@ const COUNTRIES = [
 
 const NAV_LINKS = [
   { route: "/search", key: "nav_businesses", fallback: "Businesses" },
+  { route: "/categories", key: "nav_categories", fallback: "Categories" },
   { route: "/sites", key: "nav_sites", fallback: "Websites & Stores" },
   { route: "/feed", key: "nav_sabha", fallback: "Chanikya Sabha" },
   { route: "/showcase", key: "nav_launchpad", fallback: "Launchpad" },

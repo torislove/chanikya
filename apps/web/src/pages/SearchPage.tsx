@@ -1,28 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Bookmark,
-  Columns3,
-  ExternalLink,
-  LayoutGrid,
-  Map as MapIcon,
-  MessageCircle,
-  Phone,
-  Radio,
-  Search,
-  Sparkles,
-  Table2,
-} from "lucide-react";
+import { Bookmark, RefreshCw, Search } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import {
-  TrustBadge,
-  VerificationBadge,
-  contactHref,
-  formatCountry,
-  formatDistance,
-  formatFreshness,
-} from "../components/Badges";
-import { MapPanel } from "../components/MapPanel";
+  BusinessDiscoveryCard,
+  ChanikyaZoneLoader,
+  MissingBusinessCallout,
+} from "../components/BusinessDiscoveryCard";
 import { BusinessDrawer } from "../components/BusinessDrawer";
 import type { BusinessCard, CategoryItem, PillarItem, SearchMode } from "../types";
 
@@ -39,8 +23,6 @@ export function SearchPage() {
   const [category, setCategory] = useState(params.get("category") || "");
   const [kind, setKind] = useState(params.get("kind") || "");
   const [mode, setMode] = useState<SearchMode>((params.get("mode") as SearchMode) || "auto");
-  const [showMap, setShowMap] = useState(true);
-  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
 
   const [pillars, setPillars] = useState<PillarItem[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -107,39 +89,33 @@ export function SearchPage() {
     return () => window.clearTimeout(timer);
   }, [runSearch]);
 
-  const startLiveRefresh = () => {
+  const startZoneSearch = () => {
     const term = q.trim() || category || city;
     if (term.length < 2) {
-      setLiveStatus("Enter at least 2 characters to stream live results.");
+      setLiveStatus("Enter at least 2 characters to search.");
       return;
     }
     setLiveCards([]);
-    setLiveStatus("Connecting to live refresh bridge…");
+    setLiveStatus("Searching Chanikya…");
     const url = `/stream?q=${encodeURIComponent(term)}${filterCountry ? `&country=${encodeURIComponent(filterCountry)}` : ""}`;
     const source = new EventSource(url);
-    let count = 0;
 
     source.addEventListener("card", (ev) => {
       try {
-        const parsed = JSON.parse(ev.data) as BusinessCard & { event?: string; detail?: string };
-        if (parsed.event === "notice") {
-          setLiveStatus(parsed.detail || "Streaming…");
-          return;
-        }
-        count += 1;
+        const parsed = JSON.parse(ev.data) as BusinessCard & { event?: string };
+        if (parsed.event === "notice") return;
         setLiveCards((prev) => [...prev, parsed]);
-        setLiveStatus(`Streamed ${count} fresh ${count === 1 ? "record" : "records"}…`);
       } catch {
         // ignore malformed chunk
       }
     });
     source.addEventListener("done", () => {
-      setLiveStatus(`Live refresh finished (${count} received).`);
+      setLiveStatus(null);
       source.close();
     });
     source.onerror = () => {
       source.close();
-      if (!count) setLiveStatus("Live refresh ended without additional results.");
+      setLiveStatus(null);
     };
   };
 
@@ -189,19 +165,10 @@ export function SearchPage() {
           </button>
           <button
             type="button"
-            onClick={startLiveRefresh}
+            onClick={startZoneSearch}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--accent)] cursor-pointer"
           >
-            <Radio className="h-3.5 w-3.5" /> Live Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowMap(!showMap)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium cursor-pointer ${
-              showMap ? "border-[var(--border-gold)] text-[var(--accent)]" : "border-[var(--border-subtle)] text-[var(--ink-secondary)]"
-            }`}
-          >
-            <MapIcon className="h-3.5 w-3.5" /> {showMap ? "Hide Map" : "Show Map"}
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh Results
           </button>
         </div>
 
@@ -289,28 +256,6 @@ export function SearchPage() {
         </div>
         {total > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-0.5">
-              <button
-                type="button"
-                aria-pressed={viewMode === "cards"}
-                onClick={() => setViewMode("cards")}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
-                  viewMode === "cards" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-muted)]"
-                }`}
-              >
-                <LayoutGrid className="h-3 w-3" /> Cards
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === "table"}
-                onClick={() => setViewMode("table")}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
-                  viewMode === "table" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-muted)]"
-                }`}
-              >
-                <Table2 className="h-3 w-3" /> Spec Table
-              </button>
-            </div>
             <button
               type="button"
               onClick={() => saveManyBusinesses(cards)}
@@ -329,12 +274,7 @@ export function SearchPage() {
         )}
       </div>
 
-      {liveStatus && (
-        <div className="rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs text-[var(--ink-primary)]">
-          <Sparkles className="mr-1.5 inline h-3.5 w-3.5 text-[var(--accent)]" />
-          {liveStatus}
-        </div>
-      )}
+      <ChanikyaZoneLoader status={liveStatus} />
 
       {correctedQuery && (
         <div className="rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-4 py-2 text-xs">
@@ -351,221 +291,72 @@ export function SearchPage() {
 
       {error && <div className="rounded-xl border border-[var(--bad)] bg-[var(--bad-soft)] p-3 text-xs text-[var(--bad)]">{error}</div>}
 
-      {/* Split Discovery Grid */}
-      <div className={showMap ? "grid gap-4 lg:grid-cols-[1.45fr_1fr]" : ""}>
-        <div className="space-y-3">
+      {/* Full-Width Liquid Glass Card Grid */}
+      <div className="space-y-3">
           {loading && !cards.length ? (
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-8 text-center text-xs text-[var(--ink-muted)]">
-              Searching index…
+              <img
+                src="/brand/chanikya-loader.svg"
+                alt="Searching"
+                className="mx-auto mb-2 h-9 w-9 animate-spin"
+                style={{ animationDuration: "2.4s" }}
+              />
+              Searching local listings…
             </div>
           ) : displayedCards.length === 0 && liveCards.length === 0 ? (
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-8 text-center space-y-2">
-              <p className="text-sm font-medium">No indexed businesses match that filter yet.</p>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Widen your city/category filter, trigger Live Refresh, or add the business yourself.
-              </p>
-            </div>
-          ) : viewMode === "table" ? (
-            <div className="overflow-x-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]">
-              <table className="w-full text-start text-xs">
-                <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--gold-ink)]">
-                  <tr>
-                    <th className="px-3.5 py-2.5 font-bold">Business</th>
-                    <th className="px-3.5 py-2.5 font-bold">Location</th>
-                    <th className="px-3.5 py-2.5 font-bold">Verified Contact</th>
-                    <th className="px-3.5 py-2.5 font-bold">Trust / Proof</th>
-                    <th className="px-3.5 py-2.5 font-bold text-end">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {[...liveCards, ...displayedCards].map((card, i) => {
-                    const saved = vault.businesses.some((b) => b.id === card.id);
-                    const waHref =
-                      card.primary_contact && (card.primary_contact_type === "phone" || card.primary_contact_type === "whatsapp")
-                        ? `https://wa.me/${card.primary_contact.replace(/[^0-9]/g, "")}`
-                        : null;
-                    return (
-                      <tr key={`${card.id}-tbl-${i}`} onMouseEnter={() => setSelectedId(card.id)} className="hover:bg-[var(--bg-hover)]">
-                        <td className="px-3.5 py-2.5">
-                          <button type="button" onClick={() => setDrawerId(card.id)} className="font-semibold text-[var(--ink-primary)] hover:underline cursor-pointer text-start">
-                            {card.name}
-                          </button>
-                        </td>
-                        <td className="px-3.5 py-2.5 text-[var(--ink-muted)]">
-                          {[card.city, formatCountry(card.country)].filter(Boolean).join(", ")}
-                        </td>
-                        <td className="px-3.5 py-2.5 font-mono-tabular">
-                          {card.primary_contact || "—"}
-                        </td>
-                        <td className="px-3.5 py-2.5">
-                          <VerificationBadge level={card.verification_level} />
-                        </td>
-                        <td className="px-3.5 py-2.5">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {waHref && (
-                              <a href={waHref} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[var(--ok)] px-2.5 py-1 text-[10px] font-semibold text-white">
-                                WhatsApp
-                              </a>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => toggleSaveBusiness(card)}
-                              className="rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[10px] font-semibold cursor-pointer"
-                            >
-                              {saved ? "Saved" : "Save"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDrawerId(card.id)}
-                              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[10px] font-bold text-[var(--accent-ink)] cursor-pointer"
-                            >
-                              <Columns3 className="h-3 w-3" /> Details
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-8 text-center space-y-2">
+                <p className="text-sm font-medium">No indexed businesses match that filter yet.</p>
+                <p className="text-xs text-[var(--ink-muted)]">
+                  Widen your city/category filter, refresh results, or add the missing listing free in 60 seconds.
+                </p>
+              </div>
+              <MissingBusinessCallout
+                query={q}
+                city={city}
+                onAddBusiness={(name, targetCity, archetype) => {
+                  const qp = new URLSearchParams();
+                  if (name) qp.set("name", name);
+                  if (targetCity) qp.set("city", targetCity);
+                  if (archetype && archetype !== "business") qp.set("archetype", archetype);
+                  navigate(`/add?${qp.toString()}`);
+                }}
+              />
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {[...liveCards, ...displayedCards].map((card, i) => {
-                const fresh = formatFreshness(card.freshness_days);
-                const saved = vault.businesses.some((b) => b.id === card.id);
-                const phoneHref = contactHref(card.primary_contact_type, card.primary_contact);
-                const waHref =
-                  card.primary_contact && (card.primary_contact_type === "phone" || card.primary_contact_type === "whatsapp")
-                    ? `https://wa.me/${card.primary_contact.replace(/[^0-9]/g, "")}`
-                    : null;
-
-                return (
-                  <article
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[...liveCards, ...displayedCards].map((card, i) => (
+                  <BusinessDiscoveryCard
                     key={`${card.id}-${i}`}
-                    onMouseEnter={() => setSelectedId(card.id)}
-                    className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 transition ${
-                      selectedId === card.id
-                        ? "border-[var(--border-gold)] bg-[var(--bg-elevated)]/80"
-                        : "border-[var(--border-subtle)] bg-[var(--bg-panel)] hover:border-[var(--border-strong)]"
-                    }`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setDrawerId(card.id)}
-                          className="text-left text-sm font-semibold text-[var(--ink-primary)] hover:text-[var(--accent)] cursor-pointer"
-                        >
-                          {card.name}
-                        </button>
-                        <VerificationBadge level={card.verification_level} />
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-                        <span>{[card.suburb, card.city, formatCountry(card.country)].filter(Boolean).join(", ")}</span>
-                        {card.distance_m != null && <span className="font-mono-tabular">· {formatDistance(card.distance_m)}</span>}
-                      </div>
-
-                      {card.primary_contact ? (
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono-tabular text-xs font-medium text-[var(--ink-primary)]">{card.primary_contact}</span>
-                          <TrustBadge trust={card.primary_contact_trust} />
-                        </div>
-                      ) : (
-                        <div className="text-xs text-[var(--ink-muted)]">No direct contact recorded</div>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className={fresh.stale ? "text-[var(--warn)]" : "text-[var(--ok)]"}>{fresh.text}</span>
-                        {card.registry_status && (
-                          <span className="rounded border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--ink-secondary)]">
-                            {card.registry_authority || "registry"}: {card.registry_status}
-                          </span>
-                        )}
-                        {card.live && (
-                          <span className="rounded border border-[var(--border-gold)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--accent)]">
-                            live stream
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* 1-Click Actions */}
-                    <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2.5 text-[11px]">
-                      {phoneHref && (
-                        <a
-                          href={phoneHref}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
-                        >
-                          <Phone className="h-3 w-3 text-[var(--ok)]" /> Call
-                        </a>
-                      )}
-                      {waHref && (
-                        <a
-                          href={waHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
-                        >
-                          <MessageCircle className="h-3 w-3 text-[var(--ok)]" /> WhatsApp
-                        </a>
-                      )}
-                      {card.website && (
-                        <a
-                          href={card.website}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                        >
-                          <ExternalLink className="h-3 w-3" /> Web
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => toggleSaveBusiness(card)}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium cursor-pointer ${
-                          saved ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bg-elevated)] text-[var(--ink-secondary)]"
-                        }`}
-                      >
-                        <Bookmark className="h-3 w-3" /> {saved ? "Saved" : "Save"}
-                      </button>
-                      {card.domain_root && (
-                        <button
-                          type="button"
-                          onClick={() => openXrayFor(card.domain_root!)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 font-medium text-[var(--accent)] cursor-pointer"
-                        >
-                          X-Ray
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setDrawerId(card.id)}
-                        className="ml-auto text-[var(--accent)] font-medium hover:underline cursor-pointer"
-                      >
-                        Evidence →
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+                    card={card}
+                    selected={selectedId === card.id}
+                    saved={vault.businesses.some((b) => b.id === card.id)}
+                    onSelect={() => setSelectedId(card.id)}
+                    onOpenDetails={() => setDrawerId(card.id)}
+                    onToggleSave={() => toggleSaveBusiness(card)}
+                    onOpenXray={openXrayFor}
+                    onClaimBusiness={(c) => {
+                      const qp = new URLSearchParams({ name: c.name });
+                      if (c.city || city) qp.set("city", c.city || city);
+                      navigate(`/add?${qp.toString()}`);
+                    }}
+                  />
+                ))}
+              </div>
+              <MissingBusinessCallout
+                query={q}
+                city={city}
+                onAddBusiness={(name, targetCity, archetype) => {
+                  const qp = new URLSearchParams();
+                  if (name) qp.set("name", name);
+                  if (targetCity) qp.set("city", targetCity);
+                  if (archetype && archetype !== "business") qp.set("archetype", archetype);
+                  navigate(`/add?${qp.toString()}`);
+                }}
+              />
             </div>
           )}
-        </div>
-
-        {showMap && (
-          <div className="lg:sticky lg:top-4 lg:h-[calc(100vh-220px)]">
-            <MapPanel
-              cards={[...liveCards, ...displayedCards]}
-              selectedId={selectedId}
-              onSelect={(id) => {
-                setSelectedId(id);
-                setDrawerId(id);
-              }}
-            />
-          </div>
-        )}
       </div>
 
       <BusinessDrawer businessId={drawerId} onClose={() => setDrawerId(null)} />

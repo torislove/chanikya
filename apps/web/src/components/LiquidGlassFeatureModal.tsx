@@ -134,7 +134,7 @@ export function LiquidGlassFeatureModal({
         {sheetId === "dock_discover" && (
           <div className="space-y-4">
             <p className="text-sm text-[var(--ink-secondary)]">
-              Equal-floor fair ranking across local units, specialists, and global enterprises. Bookmark businesses directly inside Chanikya Folders with private sticky notes — zero CSV scraping.
+              Equal-floor fair ranking across local units, specialists, and global enterprises. Bookmark businesses directly inside Chanikya Folders with private sticky notes — private &amp; ad-free.
             </p>
             <div>
               <div className="text-xs font-bold text-[var(--ink-primary)] mb-2">Popular Verified Searches</div>
@@ -164,6 +164,16 @@ export function LiquidGlassFeatureModal({
                 className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-4 py-2 text-xs font-bold text-[var(--gold-ink)] cursor-pointer"
               >
                 <Bookmark className="h-3.5 w-3.5" /> Open Saved Folders →
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigate("/categories");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-bold text-[var(--ink-primary)] hover:border-[var(--border-gold)] cursor-pointer"
+              >
+                All Categories →
               </button>
               <button
                 type="button"

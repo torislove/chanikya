@@ -37,7 +37,18 @@ CITY_COUNTRY: dict[str, tuple[str, str]] = {
     "kochi": ("Kochi", "IN"),
     "coimbatore": ("Coimbatore", "IN"),
     "guntur": ("Guntur", "IN"),
+    "chilakaluripet": ("Chilakaluripet", "IN"),
+    "tenali": ("Tenali", "IN"),
+    "narasaraopet": ("Narasaraopet", "IN"),
+    "palnadu": ("Palnadu", "IN"),
+    "bapatla": ("Bapatla", "IN"),
+    "sattenapalle": ("Sattenapalle", "IN"),
     "vijayawada": ("Vijayawada", "IN"),
+    "khammam": ("Khammam", "IN"),
+    "karimnagar": ("Karimnagar", "IN"),
+    "nizamabad": ("Nizamabad", "IN"),
+    "salem": ("Salem", "IN"),
+    "hubballi": ("Hubballi", "IN"),
     "visakhapatnam": ("Visakhapatnam", "IN"),
     "vizag": ("Visakhapatnam", "IN"),
     "tirupati": ("Tirupati", "IN"),
@@ -115,6 +126,7 @@ JOB_CUES = frozenset({
 STOPWORDS = frozenset({
     "in", "at", "near", "around", "for", "with", "best", "top", "find",
     "the", "a", "an", "and", "or", "me", "nearby", "businesses", "business",
+    "district", "dist", "zilla",
 })
 
 
@@ -286,7 +298,7 @@ async def run_omni_fanout(
                 lat=lat,
                 lon=lon,
                 radius_m=radius_m,
-                limit=16,
+                limit=200,
                 offset=0,
             )
             if res is not None and res[1] > 0:
@@ -300,7 +312,7 @@ async def run_omni_fanout(
             lat=lat,
             lon=lon,
             radius_m=radius_m,
-            limit=16,
+            limit=200,
             offset=0,
         )
         return rows, total, "postgres"
@@ -321,20 +333,24 @@ async def run_omni_fanout(
     async def fetch_showcase() -> list[dict[str, Any]]:
         if pool is None:
             return []
-        term = (search_q or parsed.effective_query).lstrip("@")
+        term = (search_q or parsed.category_name or parsed.effective_query).lstrip("@").strip()
         rows = await pool.fetch(
             """
             SELECT handle, profile_type::text, display_name, headline, country, city,
                    verification_level::text, skills, availability, whatsapp_enabled
             FROM showcase_profiles
             WHERE is_published
-              AND (handle ILIKE '%' || $1 || '%'
+              AND ($2::text IS NULL OR country = $2)
+              AND ($3::text IS NULL OR COALESCE(city, '') ILIKE '%' || $3 || '%')
+              AND ($1 = '' OR handle ILIKE '%' || $1 || '%'
                    OR display_name ILIKE '%' || $1 || '%'
                    OR COALESCE(headline, '') ILIKE '%' || $1 || '%'
                    OR array_to_string(skills, ' ') ILIKE '%' || $1 || '%')
-            LIMIT 6
+            LIMIT 24
             """,
             term,
+            parsed.country,
+            parsed.city,
         )
         return [dict(r) for r in rows]
 

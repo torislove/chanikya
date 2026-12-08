@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Query, Request
 
 from .jobs import is_expired, lane_for_job, summary_line
 from .omni import run_omni_fanout
+from .routes_discovery import _discovery_url
 from .routes_search import _card
 from .suggest import build_suggestions
 
 router = APIRouter(tags=["omni"])
+logger = logging.getLogger(__name__)
 
 
 def _clean_job(row: dict[str, Any]) -> dict[str, Any]:
@@ -34,13 +38,48 @@ async def suggest(
     country: str | None = Query(default=None, max_length=3),
     limit: int = Query(default=8, ge=1, le=12),
 ) -> dict[str, Any]:
-    return await build_suggestions(
+    base = await build_suggestions(
         q=q,
         country=country,
         repository=request.app.state.repository,
         pool=getattr(request.app.state, "pool", None),
         limit=limit,
     )
+    if len(q.strip()) >= 2:
+        try:
+            async with httpx.AsyncClient(timeout=0.45) as client:
+                r = await client.get(
+                    f"{_discovery_url()}/api/v1/suggest",
+                    params={"q": q.strip(), "country": (country or "IN").upper(), "limit": limit},
+                )
+            if r.status_code == 200:
+                ext = r.json()
+                seen = {s["text"].lower() for s in base["suggestions"]}
+                loc = ext.get("location")
+                norm_q = ext.get("normalizedQuery") or q.strip()
+                cat = ext.get("category")
+                if loc and norm_q:
+                    cand = f"{norm_q} in {loc}"
+                    if cand.lower() not in seen:
+                        seen.add(cand.lower())
+                        base["suggestions"].append({
+                            "text": cand,
+                            "kind": "business",
+                            "subtitle": f"Live Multi-Engine · {cat or loc}",
+                        })
+                for item in (ext.get("categories") or [])[:2]:
+                    label = str(item.get("label") or item.get("name") or "").strip()
+                    if label and label.lower() not in seen:
+                        seen.add(label.lower())
+                        base["suggestions"].append({
+                            "text": f"{label} in {loc}" if loc else label,
+                            "kind": "category",
+                            "subtitle": "Directory Category",
+                        })
+                base["suggestions"] = base["suggestions"][:limit]
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("discovery suggest fallback: %s", exc)
+    return base
 
 
 @router.get("/omni")

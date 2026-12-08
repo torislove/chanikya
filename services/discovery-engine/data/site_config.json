@@ -1,0 +1,836 @@
+{
+  "popups": [
+    {
+      "id": "pop_auto_extension_center",
+      "title": "Install Scraper.co.in Browser Accelerator",
+      "message": "Boost your scraping speed for free using your PC RAM with our official Microsoft Edge & Firefox extension — or skip extensions completely with Premium Server Access.",
+      "badgeText": "AUTO-DETECTED BROWSER",
+      "ctaLabel": "Install Extension Free",
+      "ctaUrl": "auto-extension",
+      "secondaryCtaLabel": "Skip Extension → Premium Server Access",
+      "secondaryCtaUrl": "/pricing",
+      "format": "modal",
+      "theme": "emerald",
+      "edition": "all",
+      "targetPages": [
+        "/",
+        "/command"
+      ],
+      "delaySec": 1.5,
+      "frequency": "session",
+      "active": true,
+      "priority": 10,
+      "createdAt": "2026-12-01T00:00:00.000Z"
+    }
+  ],
+  "pricing": {
+    "pricingVersion": 5,
+    "strictQuotaMode": false,
+    "paidPlansComingSoon": true,
+    "freeQuota": {
+      "clientScrapes": 5,
+      "masterScrapes": 1
+    },
+    "offerBanner": {
+      "enabled": false,
+      "headline": "",
+      "discountPct": 0,
+      "couponCode": "",
+      "expiresAt": "",
+      "ctaLabel": "View Pricing",
+      "ctaUrl": "/pricing"
+    },
+    "promoCodes": [
+      {
+        "id": "prm_welcome20",
+        "code": "WELCOME20",
+        "headline": "20% Off All Plans & Packs",
+        "country": "ALL",
+        "discountPct": 20,
+        "bonusClientScrapes": 0,
+        "bonusMasterScrapes": 0,
+        "expiresAt": "",
+        "active": true,
+        "usedCount": 0,
+        "redeemedBy": []
+      },
+      {
+        "id": "prm_boost1",
+        "code": "BOOST1",
+        "headline": "+1 Bonus Client City Scrape Free",
+        "country": "ALL",
+        "discountPct": 10,
+        "bonusClientScrapes": 1,
+        "bonusMasterScrapes": 0,
+        "expiresAt": "",
+        "active": true,
+        "usedCount": 0,
+        "redeemedBy": []
+      }
+    ],
+    "plans": [
+      {
+        "id": "starter",
+        "name": "Free Starter",
+        "cadence": "Free forever · 5 Client + 1 Master",
+        "blurb": "Strictly 5 free Client city scrapes + 1 free Master scrape — no 15-day timer",
+        "active": true,
+        "popular": false,
+        "scrapesLabel": "5 Client + 1 Master scrape",
+        "points": [
+          "5 free Client city scrapes (unlimited leads inside)",
+          "1 free Master District/County scrape included",
+          "Upgrade anytime or redeem a 5-country promo code"
+        ],
+        "extensionPolicy": {
+          "maxLanes": 4,
+          "allowClient": true,
+          "allowMaster": true
+        },
+        "prices": {
+          "IN": 0,
+          "US": 0,
+          "GB": 0,
+          "AU": 0,
+          "AE": 0
+        }
+      },
+      {
+        "id": "pro",
+        "name": "Pro Growth",
+        "cadence": "/ month",
+        "blurb": "40 Full Scrapes / mo — unlimited leads inside each scrape",
+        "active": true,
+        "popular": true,
+        "scrapesLabel": "40 Full Scrapes / mo",
+        "points": [
+          "40 full city/territory scrapes (never per lead)",
+          "Client + Master unlocked simultaneously",
+          "Email + Phone + WhatsApp + 10 User-RAM lanes"
+        ],
+        "extensionPolicy": {
+          "maxLanes": 10,
+          "allowClient": true,
+          "allowMaster": true
+        },
+        "prices": {
+          "IN": 3999,
+          "US": 69,
+          "GB": 55,
+          "AU": 105,
+          "AE": 249
+        }
+      },
+      {
+        "id": "enterprise",
+        "name": "Enterprise Master",
+        "cadence": "/ month",
+        "blurb": "150 Full Scrapes / mo — state-wide scale with zero per-lead tax",
+        "active": true,
+        "popular": false,
+        "scrapesLabel": "150 Full Scrapes / mo",
+        "points": [
+          "150 full city/state scrapes (unlimited leads)",
+          "Client + Master simultaneously (5 Sovereign Countries)",
+          "Developer API v1 + up to 16 User-RAM lanes"
+        ],
+        "extensionPolicy": {
+          "maxLanes": 16,
+          "allowClient": true,
+          "allowMaster": true
+        },
+        "prices": {
+          "IN": 9999,
+          "US": 179,
+          "GB": 139,
+          "AU": 269,
+          "AE": 649
+        }
+      },
+      {
+        "id": "premium_server",
+        "name": "Premium Server Access",
+        "cadence": "/ month",
+        "blurb": "500 Full Scrapes / mo — zero extension needed, Dedicated Server RAM",
+        "active": true,
+        "popular": false,
+        "noExtensionRequired": true,
+        "scrapesLabel": "500 Full Scrapes / mo",
+        "points": [
+          "500 full scrapes/mo — zero browser extension required",
+          "Client + Master simultaneously on Dedicated Server RAM",
+          "Zero-queue priority multi-engine speed + 120 req/min API v1"
+        ],
+        "extensionPolicy": {
+          "maxLanes": 24,
+          "allowClient": true,
+          "allowMaster": true,
+          "bypassExtensionGate": true
+        },
+        "prices": {
+          "IN": 19999,
+          "US": 349,
+          "GB": 279,
+          "AU": 529,
+          "AE": 1299
+        }
+      }
+    ],
+    "timePasses": [
+      {
+        "id": "pass_1h",
+        "name": "1-Hour Power Pass",
+        "windowLabel": "Valid for 1 hour",
+        "scrapes": 5,
+        "badge": "INSTANT SPRINT",
+        "blurb": "5 full city/district scrapes — unlimited leads inside each",
+        "points": [
+          "5 full scrapes (never charged per lead)",
+          "Client + Master unlocked simultaneously",
+          "All Phone + Email + WhatsApp + CSV exports"
+        ],
+        "prices": {
+          "IN": 399,
+          "US": 12,
+          "GB": 9,
+          "AU": 18,
+          "AE": 45
+        }
+      },
+      {
+        "id": "pass_5h",
+        "name": "5-Hour Sprint Pass",
+        "windowLabel": "Valid for 5 hours",
+        "scrapes": 20,
+        "badge": "MOST POPULAR",
+        "popular": true,
+        "blurb": "20 full scrapes in a 5-hour power window — zero per-lead cap",
+        "points": [
+          "20 full city/district scrapes (unlimited leads)",
+          "Client + Master unlocked simultaneously",
+          "Up to 16 User-RAM lanes + instant exports"
+        ],
+        "prices": {
+          "IN": 999,
+          "US": 29,
+          "GB": 23,
+          "AU": 44,
+          "AE": 109
+        }
+      },
+      {
+        "id": "pass_1w",
+        "name": "1-Week Growth Pass",
+        "windowLabel": "Valid for 7 days",
+        "scrapes": 80,
+        "badge": "FULL WEEK",
+        "blurb": "80 full scrapes across 7 days for campaigns & agencies",
+        "points": [
+          "80 full city/state scrapes (unlimited leads)",
+          "Client + Master unlocked simultaneously",
+          "Priority enrichment + full territory exports"
+        ],
+        "prices": {
+          "IN": 2499,
+          "US": 59,
+          "GB": 47,
+          "AU": 89,
+          "AE": 219
+        }
+      }
+    ],
+    "payPerScrapePacks": [
+      {
+        "id": "pack_5_scrapes",
+        "name": "5 Scrapes Pack",
+        "scrapes": 5,
+        "badge": "NEVER EXPIRES",
+        "blurb": "Pay per scrape, never per lead — Client + Master together",
+        "points": [
+          "5 full city/territory scrapes (unlimited leads each)",
+          "Client + Master unlocked simultaneously",
+          "Phone + Email + WhatsApp included · Never expires"
+        ],
+        "prices": {
+          "IN": 1199,
+          "US": 29,
+          "GB": 23,
+          "AU": 44,
+          "AE": 109
+        }
+      },
+      {
+        "id": "pack_20_scrapes",
+        "name": "20 Scrapes Pack",
+        "scrapes": 20,
+        "badge": "BEST VALUE",
+        "popular": true,
+        "blurb": "20 full scrapes — save 90%+ vs per-lead competitors",
+        "points": [
+          "20 full city/district scrapes (unlimited leads each)",
+          "Client + Master unlocked simultaneously",
+          "Priority enrichment + CSV/JSON exports · Never expires"
+        ],
+        "prices": {
+          "IN": 3499,
+          "US": 89,
+          "GB": 71,
+          "AU": 135,
+          "AE": 329
+        }
+      },
+      {
+        "id": "pack_100_scrapes",
+        "name": "100 Agency Scrapes Pack",
+        "scrapes": 100,
+        "badge": "AGENCY BULK",
+        "blurb": "Lowest cost per scrape for outbound teams & agencies",
+        "points": [
+          "100 full city/state scrapes (unlimited leads each)",
+          "Client + Master simultaneously + Developer API v1",
+          "Priority server compute lane · Never expires"
+        ],
+        "prices": {
+          "IN": 11999,
+          "US": 299,
+          "GB": 239,
+          "AU": 449,
+          "AE": 1099
+        }
+      }
+    ],
+    "apiPlans": [
+      {
+        "id": "api_builder",
+        "name": "API Builder (Client)",
+        "cadence": "/ month",
+        "scrapes": 50,
+        "rateLimitPerMin": 30,
+        "concurrentJobs": 3,
+        "badge": "CLIENT API",
+        "prices": {
+          "IN": 4999,
+          "US": 69,
+          "GB": 55,
+          "AU": 105,
+          "AE": 249
+        }
+      },
+      {
+        "id": "api_scale",
+        "name": "API Scale (Client + Master)",
+        "cadence": "/ month",
+        "scrapes": 150,
+        "rateLimitPerMin": 90,
+        "concurrentJobs": 8,
+        "badge": "POPULAR",
+        "popular": true,
+        "prices": {
+          "IN": 14999,
+          "US": 199,
+          "GB": 159,
+          "AU": 299,
+          "AE": 729
+        }
+      },
+      {
+        "id": "api_enterprise",
+        "name": "API Enterprise Fleet",
+        "cadence": "/ month",
+        "scrapes": 620,
+        "rateLimitPerMin": 240,
+        "concurrentJobs": 20,
+        "badge": "ENTERPRISE API",
+        "prices": {
+          "IN": 39999,
+          "US": 499,
+          "GB": 399,
+          "AU": 749,
+          "AE": 1849
+        }
+      }
+    ]
+  },
+  "extensions": {
+    "directServerMode": false,
+    "latestVersion": "3.3.1",
+    "liveEdgeVersion": "1.3.0",
+    "reviewEdgeVersion": "3.0.1",
+    "edgeUrl": "https://microsoftedge.microsoft.com/addons/detail/gcmknikiliglejekhghkdplkjgkjjkdm",
+    "edgeProductId": "dfab289c-6f96-484c-814f-6c4be2d2ab93",
+    "edgeStoreId": "0RDCKFNCZHD2",
+    "edgeCrxId": "gcmknikiliglejekhghkdplkjgkjjkdm",
+    "firefoxUrl": "",
+    "chromeUrl": "",
+    "releaseNotes": "Cockpit hardware telemetry, zero-recon transport, and real-time server policy governance."
+  },
+  "apiProgram": {
+    "enabled": true,
+    "publicDocsEnabled": true,
+    "interestRequests": [
+      {
+        "id": "apireq_mx7td3u8_6f59d3",
+        "name": "Arjun QA",
+        "email": "arjunqa@example.com",
+        "company": "QA Verification App",
+        "useCase": "",
+        "expectedVolume": "10k - 50k leads/mo",
+        "editionScope": "both",
+        "status": "approved",
+        "issuedKeyId": "key_mx7tgitk_c335b2",
+        "keyPrefix": "sk_live_19bfb5d1",
+        "approvedAt": "2026-12-03T17:16:10.200Z",
+        "createdAt": "2026-12-03T17:13:30.800Z"
+      },
+      {
+        "id": "apireq_mx7shlni_28a41d",
+        "name": "Kiran QA",
+        "email": "kiranqa@example.com",
+        "company": "QA Test Corp",
+        "useCase": "Automated QA verification for Client + Master API key approval flow",
+        "expectedVolume": "10k - 50k leads/mo",
+        "editionScope": "both",
+        "status": "approved",
+        "issuedKeyId": "key_mx7slg10_69bd39",
+        "keyPrefix": "sk_live_7f04c88c",
+        "approvedAt": "2026-12-03T16:52:00.229Z",
+        "createdAt": "2026-12-03T16:49:00.894Z"
+      }
+    ],
+    "apiKeys": [
+      {
+        "id": "key_mx8zwxrp_09a713",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "admin",
+        "apiTier": "enterprise",
+        "scrapeCreditsTotal": null,
+        "scrapeCreditsRemaining": null,
+        "scrapesUsed": 0,
+        "keyPrefix": "sk_live_4de9c192",
+        "keyHash": "7e8e929719187b5d2190480aaf973e7b1794f5c334414374f777b3af8eadedc0",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-04T13:04:39.925Z",
+        "lastUsedAt": "2026-12-04T13:04:39.927Z"
+      },
+      {
+        "id": "key_mx8ya13r_dee46a",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "admin",
+        "apiTier": "enterprise",
+        "scrapeCreditsTotal": null,
+        "scrapeCreditsRemaining": null,
+        "scrapesUsed": 0,
+        "keyPrefix": "sk_live_c6ed773e",
+        "keyHash": "63531bc1545183248630aa92f91eedceb2f8d83db59ecad21f8a1d720d8f189f",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-04T12:18:51.543Z",
+        "lastUsedAt": "2026-12-04T12:18:51.543Z"
+      },
+      {
+        "id": "key_mx8y3ttp_87bd75",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "admin",
+        "apiTier": "enterprise",
+        "scrapeCreditsTotal": null,
+        "scrapeCreditsRemaining": null,
+        "scrapesUsed": 0,
+        "keyPrefix": "sk_live_f70031b1",
+        "keyHash": "1282f2ffeafb5c2dda8808e1e65f397531d02d7d700d4c9d60cb2dba3001c1fd",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-04T12:14:02.173Z",
+        "lastUsedAt": "2026-12-04T12:14:02.174Z"
+      },
+      {
+        "id": "key_mx8wykfo_0323fb",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "admin",
+        "apiTier": "enterprise",
+        "scrapeCreditsTotal": null,
+        "scrapeCreditsRemaining": null,
+        "scrapesUsed": 0,
+        "keyPrefix": "sk_live_57c5c5f9",
+        "keyHash": "0891d04622dfb47e2b9b49f5ea5b4c1ad146146fff4998f2e3c370dda750ab04",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-04T11:41:57.108Z",
+        "lastUsedAt": "2026-12-04T11:41:57.109Z"
+      },
+      {
+        "id": "key_mx89p4xn_c52e42",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "admin",
+        "apiTier": "enterprise",
+        "scrapeCreditsTotal": null,
+        "scrapeCreditsRemaining": null,
+        "scrapesUsed": 0,
+        "keyPrefix": "sk_live_0a2ea48d",
+        "keyHash": "b515177e47e8f7d4865719cb39c7ca4076c79c282480aedd64d6a49cd54c15dd",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-04T00:50:45.948Z",
+        "lastUsedAt": "2026-12-04T00:50:45.949Z"
+      },
+      {
+        "id": "key_mx89o2n6_917aa9",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "admin",
+        "apiTier": "enterprise",
+        "scrapeCreditsTotal": null,
+        "scrapeCreditsRemaining": null,
+        "scrapesUsed": 0,
+        "keyPrefix": "sk_live_75735669",
+        "keyHash": "04e660ec1dbb6437ca03a341568c414a77211ed21795ee6722ef907c94df1ba0",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-04T00:49:56.322Z",
+        "lastUsedAt": "2026-12-04T00:49:56.322Z"
+      },
+      {
+        "id": "key_mx81x7z5_6533ce",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "admin",
+        "apiTier": "enterprise",
+        "scrapeCreditsTotal": null,
+        "scrapeCreditsRemaining": null,
+        "scrapesUsed": 0,
+        "keyPrefix": "sk_live_899fad8b",
+        "keyHash": "6cffe0a287bb85e315736834e8ab0914fc73556d044b16bda3188e26d8f9b457",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-03T21:13:06.209Z",
+        "lastUsedAt": "2026-12-03T21:13:06.210Z"
+      },
+      {
+        "id": "key_mx7tvixw_1c64b6",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "admin",
+        "keyPrefix": "sk_live_e4be6644",
+        "keyHash": "5415b8fd35e04f67866deec1320fbe56595156ff14a50f521b4b31dbd3920ab0",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-03T17:27:50.180Z",
+        "lastUsedAt": "2026-12-03T17:27:50.181Z"
+      },
+      {
+        "id": "key_mx7tgitk_c335b2",
+        "label": "QA Verification App (Arjun QA)",
+        "ownerEmail": "arjunqa@example.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "apireq_mx7td3u8_6f59d3",
+        "createdBy": "admin",
+        "keyPrefix": "sk_live_19bfb5d1",
+        "keyHash": "a1129070879f6fd6783527fc03c6d955b3f9eda7d7e649c83f8a8c0b0d2623a1",
+        "rateLimitPerMin": 60,
+        "active": true,
+        "usageCount": 0,
+        "createdAt": "2026-12-03T17:16:10.184Z",
+        "lastUsedAt": ""
+      },
+      {
+        "id": "key_mx7tbe6s_9d7d7b",
+        "label": "E2E Verify Key",
+        "ownerEmail": "local@scraper.co.in",
+        "ownerUserId": "local_dev_owner",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "self",
+        "keyPrefix": "sk_live_57bdd0fa",
+        "keyHash": "434be99d14a240e490875af81991ba35d8c192526293fcfb292c2640a64bf5f5",
+        "rateLimitPerMin": 30,
+        "active": true,
+        "usageCount": 1,
+        "createdAt": "2026-12-03T17:12:10.900Z",
+        "lastUsedAt": "2026-12-03T17:12:50.297Z"
+      },
+      {
+        "id": "key_mx7sqjt0_eb319e",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "admin",
+        "keyPrefix": "sk_live_f754eb93",
+        "keyHash": "011925165e07672eedb254ec1559c8e78f56cce67179a949b5abdcc6bfe0122d",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-03T16:55:58.404Z",
+        "lastUsedAt": "2026-12-03T16:55:58.405Z"
+      },
+      {
+        "id": "key_mx7slg10_69bd39",
+        "label": "QA Test Corp (Kiran QA)",
+        "ownerEmail": "kiranqa@example.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "apireq_mx7shlni_28a41d",
+        "createdBy": "admin",
+        "keyPrefix": "sk_live_7f04c88c",
+        "keyHash": "40dc788d038ef2355989e8657a7780326e57c836ded53a08f715be0ff7993960",
+        "rateLimitPerMin": 60,
+        "active": true,
+        "usageCount": 0,
+        "createdAt": "2026-12-03T16:52:00.228Z",
+        "lastUsedAt": ""
+      },
+      {
+        "id": "key_mx7sg827_c08a9c",
+        "label": "QA Workspace Key",
+        "ownerEmail": "local@scraper.co.in",
+        "ownerUserId": "local_dev_owner",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "self",
+        "keyPrefix": "sk_live_b0de3d97",
+        "keyHash": "cdbd5209134e4a514213575ae0b3cea3a535ba897dc449c18deaaa88998320f4",
+        "rateLimitPerMin": 30,
+        "active": true,
+        "usageCount": 1,
+        "createdAt": "2026-12-03T16:47:56.623Z",
+        "lastUsedAt": "2026-12-03T16:48:31.370Z"
+      },
+      {
+        "id": "key_mx7s2t6g_5ef1cb",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "ownerUserId": "",
+        "editionScope": "both",
+        "requestId": "",
+        "createdBy": "admin",
+        "keyPrefix": "sk_live_55c60bc0",
+        "keyHash": "339701f8809052fc7fbb5b06b244e647e994b1e79b4f406b80b4f33eb8378dd7",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-03T16:37:30.808Z",
+        "lastUsedAt": "2026-12-03T16:37:30.809Z"
+      },
+      {
+        "id": "key_mx7rsi8b_dc347f",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_cce13051",
+        "keyHash": "18e1fd99b81504fd3f5c36eca0612f5ba69de286ab5c7348ad9c758cdad0a611",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-03T16:29:30.059Z",
+        "lastUsedAt": "2026-12-03T16:29:30.060Z"
+      },
+      {
+        "id": "key_mx7mjctc_95915c",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_83deced9",
+        "keyHash": "09801dbefa05bdfe3acca137b59becae11f7044cb257224aa9e795f1ccf5673d",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-03T14:02:25.056Z",
+        "lastUsedAt": "2026-12-03T14:02:25.057Z"
+      },
+      {
+        "id": "key_mx7mg202_724231",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_529a60f7",
+        "keyHash": "c0ecefbf6b077ec890f23401a4be14a4c4eb85a0d746bb74badd541dcdaef1a0",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-03T13:59:51.074Z",
+        "lastUsedAt": "2026-12-03T13:59:51.075Z"
+      },
+      {
+        "id": "key_mx4k30x3_5a8aba",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_8eb13fee",
+        "keyHash": "b67552a5fea49b8cb86194e029a1b53a62a2b61c43c8a1b79c1acbab5c5e1c68",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T10:30:25.383Z",
+        "lastUsedAt": "2026-12-01T10:30:25.384Z"
+      },
+      {
+        "id": "key_mx4hk8rz_324990",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_b94f3fd1",
+        "keyHash": "ec538c8b8a25778db983e2be903bd880f49e541647569e53f7ed067e5042db75",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T09:19:49.871Z",
+        "lastUsedAt": "2026-12-01T09:19:49.872Z"
+      },
+      {
+        "id": "key_mx4gu3ru_20e7a8",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_6d5031ed",
+        "keyHash": "6a6bbd85f4537d211828a624a856ce3ab8558c8ee06d49bf1fd38dc54ba5caf1",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T08:59:30.330Z",
+        "lastUsedAt": "2026-12-01T08:59:30.331Z"
+      },
+      {
+        "id": "key_mx4gfyty_f466ae",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_8e62a56a",
+        "keyHash": "0a2a1680e643cf0c5287b4742a77c9728de335939c274e0ad13413826a6c92f4",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T08:48:30.742Z",
+        "lastUsedAt": "2026-12-01T08:48:30.743Z"
+      },
+      {
+        "id": "key_mx4g742z_2a87e6",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_120bb8f9",
+        "keyHash": "c398d69c02be00e3624145232945f77b417daa43e0456a62243d3114a39901c3",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T08:41:37.643Z",
+        "lastUsedAt": "2026-12-01T08:41:37.645Z"
+      },
+      {
+        "id": "key_mx4fub6x_eb6638",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_b319dcf1",
+        "keyHash": "11d864ab18a159a4aa42b5faa0013ccaa7981b77752943c726601f819915be5d",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T08:31:40.329Z",
+        "lastUsedAt": "2026-12-01T08:31:40.330Z"
+      },
+      {
+        "id": "key_mx4fjkpi_bc1429",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_4df18628",
+        "keyHash": "4b878f621b9e38e91df9276846298031952594bdeb83b3f453859dfa8b998f29",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T08:23:19.446Z",
+        "lastUsedAt": "2026-12-01T08:23:19.447Z"
+      },
+      {
+        "id": "key_mx4fibwo_500960",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_835b571b",
+        "keyHash": "23110a2c60322db01c1b01b98609e745f608203347994637832fd1970f524727",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T08:22:21.385Z",
+        "lastUsedAt": "2026-12-01T08:22:21.385Z"
+      },
+      {
+        "id": "key_mx4f7wpw_8b33aa",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_e165b0d0",
+        "keyHash": "7bf68e8dc03b70d4ee6dc9303ad52016b8198ec1a3df5ebe7aa652dcece11642",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T08:14:15.140Z",
+        "lastUsedAt": "2026-12-01T08:14:15.141Z"
+      },
+      {
+        "id": "key_mx4exd5d_3e8baa",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_83cc8588",
+        "keyHash": "dbddda939e16d7328ea90532e2ffaa539456dc841b7ceb676507ba0fcb81c9f0",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T08:06:03.217Z",
+        "lastUsedAt": "2026-12-01T08:06:03.218Z"
+      },
+      {
+        "id": "key_mx4emq7f_956522",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_810cf42e",
+        "keyHash": "216ebb5f881532a06d286237d6266c01e2cd14f06884c56669dad81f42d96118",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T07:57:46.923Z",
+        "lastUsedAt": "2026-12-01T07:57:46.924Z"
+      },
+      {
+        "id": "key_mx4dvij6_1807ed",
+        "label": "TestKey",
+        "ownerEmail": "dev@test.com",
+        "keyPrefix": "sk_live_b41d6855",
+        "keyHash": "0f7e65905618ece45545d89492e645744baf5288d9deaeb0a287eb1ecce78d70",
+        "rateLimitPerMin": 5,
+        "active": false,
+        "usageCount": 5,
+        "createdAt": "2026-12-01T07:36:37.267Z",
+        "lastUsedAt": "2026-12-01T07:36:37.268Z"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-05T16:09:24.449Z"
+}

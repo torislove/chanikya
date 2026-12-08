@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, Globe, Loader2, RefreshCw, Send } from "lucide-react";
+import { Activity, Globe, Loader2, Radio, RefreshCw, Send } from "lucide-react";
 import { adminFetch } from "../api/adminClient";
 
 interface AdminOverview {
@@ -36,6 +36,10 @@ export function OverviewOpsPanel({ serverUrl }: { serverUrl: string }) {
     ),
   );
   const [ingestResult, setIngestResult] = useState<string | null>(null);
+  const [warmQuery, setWarmQuery] = useState("paint shops in chilakaluripet");
+  const [warmCountry, setWarmCountry] = useState("IN");
+  const [warming, setWarming] = useState(false);
+  const [warmResult, setWarmResult] = useState<string | null>(null);
 
   const loadOverview = async () => {
     setLoading(true);
@@ -68,6 +72,30 @@ export function OverviewOpsPanel({ serverUrl }: { serverUrl: string }) {
       void loadOverview();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ingest failed.");
+    }
+  };
+
+  const submitWarmup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!warmQuery.trim()) return;
+    setWarming(true);
+    setWarmResult(null);
+    setError(null);
+    try {
+      const res = await adminFetch<{ query: string; country: string; fetched: number; saved: number }>(
+        serverUrl,
+        "/api/v1/admin/discovery/warm",
+        {
+          method: "POST",
+          body: JSON.stringify({ query: warmQuery.trim(), country: warmCountry.trim().toUpperCase() || "IN" }),
+        },
+      );
+      setWarmResult(`Server warmed "${res.query}" (${res.country}): fetched ${res.fetched} cards, persisted ${res.saved} to Postgres.`);
+      void loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Discovery warmup failed.");
+    } finally {
+      setWarming(false);
     }
   };
 
@@ -130,6 +158,41 @@ export function OverviewOpsPanel({ serverUrl }: { serverUrl: string }) {
           </div>
         </>
       )}
+
+      <form onSubmit={submitWarmup} className="rounded-xl border border-amber-200 bg-white p-5 space-y-3">
+        <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+          <Radio className="h-4 w-4 text-amber-600" /> Live Town &amp; Category Server Warmup
+        </div>
+        <p className="text-xs text-slate-500">
+          Pre-populate any city, Indian town/mandal, or shop category directly into Chanikya’s Postgres database (PII-screened automatically).
+        </p>
+        <div className="grid gap-2.5 sm:grid-cols-[1fr_110px_auto]">
+          <input
+            value={warmQuery}
+            onChange={(e) => setWarmQuery(e.target.value)}
+            placeholder="e.g., jc paints in chilakaluripet or dentists in guntur"
+            aria-label="Warmup city or category query"
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800"
+          />
+          <input
+            value={warmCountry}
+            maxLength={2}
+            onChange={(e) => setWarmCountry(e.target.value.toUpperCase())}
+            placeholder="IN"
+            aria-label="Warmup country code"
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs uppercase text-slate-800"
+          />
+          <button
+            type="submit"
+            disabled={warming}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 cursor-pointer disabled:opacity-60"
+          >
+            {warming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radio className="h-3.5 w-3.5" />}
+            Warm Town Server
+          </button>
+        </div>
+        {warmResult && <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">{warmResult}</div>}
+      </form>
 
       <form onSubmit={submitIngest} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
         <div className="text-sm font-bold text-slate-900">Manual Seeded Record Ingest (Strict PII Refusal Enforced)</div>

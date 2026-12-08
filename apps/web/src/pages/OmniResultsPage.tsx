@@ -1,35 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Bookmark,
-  Briefcase,
-  Building2,
-  Megaphone,
-  MessageCircle,
-  Phone,
-  Store,
-  Users,
-} from "lucide-react";
+import { Briefcase, Building2, Megaphone, Store, Users } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
-import {
-  TrustBadge,
-  VerificationBadge,
-  contactHref,
-  formatCountry,
-  formatDistance,
-  formatFreshness,
-} from "../components/Badges";
+import { VerificationBadge, formatCountry } from "../components/Badges";
 import { BrowseStatus } from "../components/BrowseStatus";
+import {
+  BusinessDiscoveryCard,
+  ChanikyaZoneLoader,
+  MissingBusinessCallout,
+} from "../components/BusinessDiscoveryCard";
 import { BusinessDrawer } from "../components/BusinessDrawer";
-import { MapPanel } from "../components/MapPanel";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
-import type { OmniResponse } from "../types";
+import {
+  cacheKey,
+  classifySearchIntent,
+  readUserRamCache,
+  writeUserRamCache,
+} from "../utils/userRamSearchCache";
+import type { BusinessCard, OmniResponse } from "../types";
 
 type ResultTab = "all" | "business" | "sites" | "feed" | "groups" | "jobs" | "showcase" | "products" | "news";
 
 const RESULT_TABS: Array<{ id: ResultTab; label: string }> = [
   { id: "all", label: "All" },
-  { id: "business", label: "Businesses & Map" },
+  { id: "business", label: "Businesses" },
   { id: "sites", label: "Websites & Stores" },
   { id: "showcase", label: "People" },
   { id: "products", label: "Products" },
@@ -58,6 +52,9 @@ export function OmniResultsPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerId, setDrawerId] = useState<string | null>(null);
+  const [liveCards, setLiveCards] = useState<BusinessCard[]>([]);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const [showAlternatives, setShowAlternatives] = useState(false);
 
   useEffect(() => {
     setQueryInput(qParam);
@@ -68,11 +65,25 @@ export function OmniResultsPage() {
     setError(null);
     setSelectedId(null);
     setDrawerId(null);
+    setLiveCards([]);
+    setLiveStatus(null);
+    setShowAlternatives(false);
     if (!qParam.trim()) {
       setLoading(false);
       return;
     }
+
+    const ramKey = cacheKey(qParam, country, exactParam);
+    const cached = attempt === 0 ? readUserRamCache(ramKey) : null;
+    if (cached) {
+      setData(cached.omni);
+      setLiveCards(cached.liveCards);
+      setLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
+    let liveSource: EventSource | null = null;
     setLoading(true);
     const searchParams = {
       q: qParam.trim(),
@@ -85,7 +96,46 @@ export function OmniResultsPage() {
     };
 
     api.omni(searchParams, controller.signal).then((results) => {
-      if (!controller.signal.aborted) setData(results);
+      if (controller.signal.aborted) return;
+      setData(results);
+      writeUserRamCache(ramKey, results, []);
+      const effectiveStreamQ = (results.parsed.effective_query || qParam).trim();
+      const intentInfo = classifySearchIntent(effectiveStreamQ, results.parsed.category_name, results.parsed.city);
+      const hasExactHit =
+        intentInfo.nameTokens.length > 0 &&
+        results.businesses.cards.some((c) => intentInfo.nameTokens.every((w) => c.name.toLowerCase().includes(w)));
+      const needsStream =
+        effectiveStreamQ.length >= 3 &&
+        ((intentInfo.isSpecificBusiness && !hasExactHit) ||
+          (!intentInfo.isSpecificBusiness && results.businesses.cards.length < 15));
+
+      if (needsStream) {
+        const cc = results.parsed.country || (country !== "ALL" ? country : "");
+        const streamUrl = `/stream?q=${encodeURIComponent(effectiveStreamQ)}${cc ? `&country=${encodeURIComponent(cc)}` : ""}`;
+        setLiveStatus("Searching Chanikya…");
+        liveSource = new EventSource(streamUrl);
+        let collected: BusinessCard[] = [];
+        liveSource.addEventListener("card", (ev) => {
+          try {
+            const payload = JSON.parse(ev.data) as BusinessCard & { event?: string };
+            if (payload.event === "notice") return;
+            collected = [...collected, payload];
+            setLiveCards(collected);
+            writeUserRamCache(ramKey, results, collected);
+          } catch {
+            // ignore malformed stream frame
+          }
+        });
+        liveSource.addEventListener("done", () => {
+          writeUserRamCache(ramKey, results, collected);
+          setLiveStatus(null);
+          liveSource?.close();
+        });
+        liveSource.onerror = () => {
+          liveSource?.close();
+          setLiveStatus(null);
+        };
+      }
     }).catch((err) => {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Could not load search results.");
     }).finally(() => {
@@ -94,6 +144,7 @@ export function OmniResultsPage() {
 
     return () => {
       controller.abort();
+      liveSource?.close();
     };
   }, [qParam, exactParam, country, latParam, lonParam, radiusParam, attempt]);
 
@@ -111,7 +162,23 @@ export function OmniResultsPage() {
   };
 
   const parsed = data?.parsed;
-  const cards = data?.businesses.cards || [];
+  const indexedCards = useMemo(() => data?.businesses.cards || [], [data]);
+  const cards = useMemo(() => {
+    const effective = data?.parsed.effective_query || qParam;
+    const info = classifySearchIntent(effective, data?.parsed.category_name, data?.parsed.city);
+    const qWords = info.nameTokens;
+    const seen = new Set(indexedCards.map((c) => `${c.name.toLowerCase().trim()}::${(c.city || "").toLowerCase().trim()}`));
+    const extra = liveCards.filter((c) => {
+      const k = `${c.name.toLowerCase().trim()}::${(c.city || "").toLowerCase().trim()}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    const combined = [...indexedCards, ...extra];
+    if (qWords.length === 0) return combined;
+    const isExact = (name: string) => qWords.every((w) => name.toLowerCase().includes(w));
+    return [...combined].sort((a, b) => Number(isExact(b.name)) - Number(isExact(a.name)));
+  }, [indexedCards, liveCards, qParam]);
   const sites = data?.sites || [];
   const storeItems = data?.store_items || [];
   const posts = data?.posts || [];
@@ -131,6 +198,27 @@ export function OmniResultsPage() {
     feed: posts.length,
     groups: groups.length,
     jobs: jobs.length,
+  };
+  const intentInfo = useMemo(
+    () => classifySearchIntent(data?.parsed.effective_query || qParam, data?.parsed.category_name, data?.parsed.city),
+    [qParam, data?.parsed.effective_query, data?.parsed.category_name, data?.parsed.city],
+  );
+  const exactMatches = useMemo(
+    () =>
+      intentInfo.isSpecificBusiness && intentInfo.nameTokens.length > 0
+        ? cards.filter((c) => intentInfo.nameTokens.every((w) => c.name.toLowerCase().includes(w)))
+        : [],
+    [cards, intentInfo],
+  );
+  const visibleBusinessCards =
+    intentInfo.isSpecificBusiness && exactMatches.length > 0 && !showAlternatives ? exactMatches : cards;
+
+  const navigateToAdd = (name: string, targetCity?: string, archetype: "business" | "freelancer_pro" = "business") => {
+    const qp = new URLSearchParams();
+    if (name) qp.set("name", name);
+    if (targetCity) qp.set("city", targetCity);
+    if (archetype !== "business") qp.set("archetype", archetype);
+    navigate(`/add?${qp.toString()}`);
   };
 
   return (
@@ -161,7 +249,7 @@ export function OmniResultsPage() {
           onClick={() => navigate(`/search?q=${encodeURIComponent(parsed?.effective_query || qParam)}`)}
           className="ml-auto pb-2.5 text-xs font-medium text-[var(--brand-gold)] whitespace-nowrap hover:underline cursor-pointer"
         >
-          Map &amp; Saved Filters →
+          Saved Filters →
         </button>
       </div>
 
@@ -183,8 +271,13 @@ export function OmniResultsPage() {
 
       {loading && (
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-8 text-center text-xs text-[var(--ink-muted)]">
-          <img src="/brand/chanikya-loader.svg" alt="Searching" className="mx-auto mb-2 h-10 w-10" />
-          Searching businesses, websites, storefronts, social posts, groups, and jobs…
+          <img
+            src="/brand/chanikya-loader.svg"
+            alt="Searching"
+            className="mx-auto mb-2 h-10 w-10 animate-spin"
+            style={{ animationDuration: "2.4s" }}
+          />
+          Searching Chanikya…
         </div>
       )}
 
@@ -203,8 +296,20 @@ export function OmniResultsPage() {
         </section>
       )}
 
-      {!loading && data && resultCounts[tab] === 0 && (
-        <BrowseStatus message={tab === "all" ? "No results found. Try a different search." : "No matches in this category."} />
+      <ChanikyaZoneLoader status={liveStatus} />
+
+      {!loading && data && resultCounts[tab] === 0 && !liveStatus && (
+        <div className="space-y-4">
+          <BrowseStatus message={tab === "all" ? "No indexed businesses matched directly yet." : "No matches in this category."} />
+          {(tab === "all" || tab === "business") && (
+            <MissingBusinessCallout
+              query={qParam}
+              city={parsed?.city}
+              specificBusiness={intentInfo.isSpecificBusiness}
+              onAddBusiness={navigateToAdd}
+            />
+          )}
+        </div>
       )}
 
       {!loading && (tab === "all" || tab === "showcase") && people.length > 0 && (
@@ -272,77 +377,49 @@ export function OmniResultsPage() {
         </section>
       )}
 
-      {/* Businesses & Map */}
-      {!loading && (tab === "all" || tab === "business") && cards.length > 0 && (
-        <section className="grid gap-4 lg:grid-cols-[1.45fr_1fr]">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 font-heading font-bold">
-                <Building2 className="h-4 w-4 text-[var(--brand-gold)]" /> Verified Directory Businesses ({data?.businesses.total})
-              </span>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {cards.map((card) => {
-                const fresh = formatFreshness(card.freshness_days);
-                const saved = vault.businesses.some((b) => b.id === card.id);
-                const phoneHref = contactHref(card.primary_contact_type, card.primary_contact);
-                const waHref =
-                  card.primary_contact && (card.primary_contact_type === "phone" || card.primary_contact_type === "whatsapp")
-                    ? `https://wa.me/${card.primary_contact.replace(/[^0-9]/g, "")}`
-                    : null;
-                return (
-                  <article
-                    key={card.id}
-                    onMouseEnter={() => setSelectedId(card.id)}
-                    className="flex flex-col justify-between gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 hover:border-[var(--border-gold)] transition"
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <button type="button" onClick={() => setDrawerId(card.id)} className="text-left text-sm font-semibold hover:underline cursor-pointer">
-                          {card.name}
-                        </button>
-                        <VerificationBadge level={card.verification_level} />
-                      </div>
-                      <div className="text-xs text-[var(--ink-muted)]">
-                        {[card.suburb, card.city, formatCountry(card.country)].filter(Boolean).join(", ")}
-                        {card.distance_m != null && <span className="font-mono-tabular"> · {formatDistance(card.distance_m)}</span>}
-                      </div>
-                      {card.primary_contact && (
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono-tabular text-xs font-medium">{card.primary_contact}</span>
-                          <TrustBadge trust={card.primary_contact_trust} />
-                        </div>
-                      )}
-                      <div className={`text-[11px] ${fresh.stale ? "text-[var(--warn)]" : "text-[var(--ok)]"}`}>{fresh.text}</div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2 text-[11px]">
-                      {phoneHref && (
-                        <a href={phoneHref} className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium">
-                          <Phone className="h-3 w-3 text-[var(--ok)]" /> Call
-                        </a>
-                      )}
-                      {waHref && (
-                        <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium">
-                          <MessageCircle className="h-3 w-3 text-[var(--ok)]" /> WhatsApp
-                        </a>
-                      )}
-                      <button type="button" onClick={() => toggleSaveBusiness(card)} className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 cursor-pointer">
-                        <Bookmark className="h-3 w-3" /> {saved ? "Saved" : "Save"}
-                      </button>
-                      <button type="button" onClick={() => setDrawerId(card.id)} className="ml-auto font-medium text-[var(--brand-gold)] hover:underline cursor-pointer">
-                        Details →
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+      {/* Verified Businesses Full Card Grid */}
+      {(tab === "all" || tab === "business") && visibleBusinessCards.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-heading font-bold">
+              <Building2 className="h-4 w-4 text-[var(--brand-gold)]" />{" "}
+              {intentInfo.isSpecificBusiness && exactMatches.length > 0 && !showAlternatives
+                ? `Exact Business Match (${visibleBusinessCards.length})`
+                : `Verified Businesses & Professionals (${visibleBusinessCards.length})`}
+            </span>
+            {intentInfo.isSpecificBusiness && exactMatches.length > 0 && cards.length > exactMatches.length && (
+              <button
+                type="button"
+                onClick={() => setShowAlternatives((v) => !v)}
+                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1 text-[11px] font-medium text-[var(--brand-gold)] hover:border-[var(--border-gold)] cursor-pointer"
+              >
+                {showAlternatives
+                  ? "Show exact match only"
+                  : `See nearby businesses in ${parsed?.city || "this area"} (${cards.length - exactMatches.length}) ↓`}
+              </button>
+            )}
           </div>
-
-          <div className="lg:sticky lg:top-4 lg:h-[420px]">
-            <MapPanel cards={cards} selectedId={selectedId} onSelect={(id) => { setSelectedId(id); setDrawerId(id); }} />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleBusinessCards.map((card) => (
+              <BusinessDiscoveryCard
+                key={card.id}
+                card={card}
+                selected={selectedId === card.id}
+                saved={vault.businesses.some((b) => b.id === card.id)}
+                onSelect={() => setSelectedId(card.id)}
+                onOpenDetails={() => setDrawerId(card.id)}
+                onToggleSave={() => toggleSaveBusiness(card)}
+                onOpenXray={openXrayFor}
+                onClaimBusiness={(c) => navigateToAdd(c.name, c.city || parsed?.city || undefined)}
+              />
+            ))}
           </div>
+          <MissingBusinessCallout
+            query={qParam}
+            city={parsed?.city}
+            specificBusiness={intentInfo.isSpecificBusiness}
+            onAddBusiness={navigateToAdd}
+          />
         </section>
       )}
 

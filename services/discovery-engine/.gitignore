@@ -1,0 +1,6 @@
+node_modules/
+db/*.sqlite*
+db/geonames_*.json
+db/geo_cache*
+db/master_geo_cache*
+.env

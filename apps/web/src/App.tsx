@@ -10,6 +10,7 @@ import { TradeTrayDrawer } from "./components/TradeTrayDrawer";
 import { HomePage } from "./pages/HomePage";
 
 const OmniResultsPage = lazy(() => import("./pages/OmniResultsPage").then((m) => ({ default: m.OmniResultsPage })));
+const CategoriesPage = lazy(() => import("./pages/CategoriesPage").then((m) => ({ default: m.CategoriesPage })));
 const SearchPage = lazy(() => import("./pages/SearchPage").then((m) => ({ default: m.SearchPage })));
 const BusinessSitesPage = lazy(() => import("./pages/BusinessSitesPage").then((m) => ({ default: m.BusinessSitesPage })));
 const BusinessWebsitePage = lazy(() => import("./pages/BusinessWebsitePage").then((m) => ({ default: m.BusinessWebsitePage })));
@@ -27,6 +28,7 @@ function renderRoute(route: string) {
   const path = route.split("?")[0] || "/";
   if (path === "/") return <HomePage />;
   if (path === "/omni") return <OmniResultsPage />;
+  if (path === "/categories") return <CategoriesPage />;
   if (path === "/search") return <SearchPage />;
   if (path === "/sites") return <BusinessSitesPage />;
   if (path.startsWith("/b/")) return <BusinessWebsitePage key={path} slug={decodeURIComponent(path.slice(3))} />;

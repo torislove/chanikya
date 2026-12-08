@@ -1,4 +1,5 @@
 import type {
+  AllCategoriesResponse,
   BlockingStatus,
   BusinessDetail,
   BusinessGroup,
@@ -519,4 +520,6 @@ export const api = {
       "/blocking/check",
       { url, preset },
     ),
+  allCategories: (params?: { country?: string; q?: string }) =>
+    request<AllCategoriesResponse>("/api/v1/categories/all", { params }),
 };

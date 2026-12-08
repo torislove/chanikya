@@ -26,6 +26,9 @@ class Card(BaseModel):
     website: str | None = None
     domain_root: str | None = None
     description_owner: str | None = None
+    photo_url: str | None = None
+    rating: float | None = None
+    reviews_count: int | None = None
     registry_authority: str | None = None
     registry_identifier: str | None = None
     registry_status: str | None = None

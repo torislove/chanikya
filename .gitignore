@@ -17,3 +17,5 @@ Thumbs.db
 *.dump
 *.sql.gz
 data/raw/
+*.tsbuildinfo
+services/api/media/sabha/videos/*.mp4
