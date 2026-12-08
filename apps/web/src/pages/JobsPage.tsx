@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MapPin, Plus, ShieldCheck, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
@@ -30,6 +31,7 @@ function salaryLabel(job: JobItem) {
 }
 
 export function JobsPage() {
+  const { t } = useTranslation();
   const { activeTab, country, navigate } = useAppState();
   const initialQ = new URLSearchParams(activeTab.route.split("?")[1] || "").get("q") || "";
   const [boardTab, setBoardTab] = useState<"jobs" | "bounties">("jobs");
@@ -131,7 +133,7 @@ export function JobsPage() {
             Jobs &amp; Internships
           </div>
           <h1 className="mt-1 font-heading text-2xl font-bold">
-            Local Trades, Pro Roles &amp; Apprenticeships — 100% Fee-Free Direct Hiring
+            {t("jobs_hero_title", "Local Jobs & Skilled Openings (0% Fee)")}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">

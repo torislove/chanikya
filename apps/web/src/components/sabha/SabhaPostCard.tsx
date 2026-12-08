@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
-import useEmblaCarousel from "embla-carousel-react";
+import { useState } from "react";
 import Lightbox from "yet-another-react-lightbox";
 import "yet-another-react-lightbox/styles.css";
 import {
   Building2,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Columns3,
   Expand,
+  ExternalLink,
   Heart,
   MessageCircle,
   Share2,
@@ -23,6 +21,7 @@ import {
 import { useTradeTray } from "../../context/TradeTrayContext";
 import { VerificationBadge, formatCountry } from "../Badges";
 import type { BusinessPost } from "../../types";
+import { SabhaShareKitModal } from "./SabhaShareKitModal";
 
 interface SabhaPostCardProps {
   post: BusinessPost;
@@ -51,29 +50,17 @@ export function SabhaPostCard({
   onStartVideoCall,
   onNavigate,
 }: SabhaPostCardProps) {
-  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   const [slideIdx, setSlideIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [shareKitOpen, setShareKitOpen] = useState(false);
   const { toggleCompare, isCompared, addToCart } = useTradeTray();
 
-  const photos = (post.media_urls && post.media_urls.length > 0)
+  const photos = (post.media_urls && post.media_urls.length > 0
     ? post.media_urls
     : post.photo_url
       ? [post.photo_url]
-      : [];
-
-  const onSelect = useCallback(() => {
-    if (!emblaApi) return;
-    setSlideIdx(emblaApi.selectedScrollSnap());
-  }, [emblaApi]);
-
-  useEffect(() => {
-    if (!emblaApi) return;
-    emblaApi.on("select", onSelect);
-    return () => {
-      emblaApi.off("select", onSelect);
-    };
-  }, [emblaApi, onSelect]);
+      : []
+  ).slice(0, 3);
 
   const waDigits = (post.whatsapp || post.phone || "").replace(/[^0-9]/g, "");
   const waHref = waDigits
@@ -153,33 +140,45 @@ export function SabhaPostCard({
           {post.body}
         </p>
 
-        {post.video_url && (
-          <div className="overflow-hidden rounded-xl border border-[var(--border-gold)] bg-black">
-            <video src={post.video_url} controls playsInline preload="metadata" className="w-full max-h-96 object-contain" />
-          </div>
+        {post.external_url && (
+          <a
+            href={post.external_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-1 text-xs font-semibold text-[var(--gold-ink)] hover:opacity-90"
+          >
+            <ExternalLink className="h-3.5 w-3.5" /> Visit Website / Order Directly →
+          </a>
         )}
 
         {photos.length > 0 && (
-          <div className="relative group overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-            <div ref={emblaRef} className="overflow-hidden">
-              <div className="flex">
-                {photos.map((src, idx) => (
-                  <button
-                    key={`${src}-${idx}`}
-                    type="button"
-                    aria-label={`Open full screen view of ${post.title} (${idx + 1} of ${photos.length})`}
-                    onClick={() => {
-                      setSlideIdx(idx);
-                      setLightboxOpen(true);
-                    }}
-                    className="relative min-w-full shrink-0 cursor-zoom-in block"
-                  >
-                    <img src={src} alt={`${post.title} ${idx + 1}`} className="w-full max-h-96 object-cover" loading="lazy" />
-                  </button>
-                ))}
-              </div>
+          <div className="relative overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+            <div
+              className={
+                photos.length === 1
+                  ? "grid grid-cols-1"
+                  : photos.length === 2
+                    ? "grid grid-cols-2 gap-1"
+                    : "grid grid-cols-2 gap-1"
+              }
+            >
+              {photos.map((src, idx) => (
+                <button
+                  key={`${src}-${idx}`}
+                  type="button"
+                  aria-label={`Open full screen view of ${post.title} (${idx + 1} of ${photos.length})`}
+                  onClick={() => {
+                    setSlideIdx(idx);
+                    setLightboxOpen(true);
+                  }}
+                  className={`relative block overflow-hidden cursor-zoom-in ${
+                    photos.length === 3 && idx === 0 ? "col-span-2 h-64 sm:h-72" : "h-52 sm:h-60"
+                  } w-full`}
+                >
+                  <img src={src} alt={`${post.title} ${idx + 1}`} className="h-full w-full object-cover hover:scale-[1.01] transition" loading="lazy" />
+                </button>
+              ))}
             </div>
-
             <button
               type="button"
               aria-label="Expand gallery"
@@ -188,30 +187,6 @@ export function SabhaPostCard({
             >
               <Expand className="h-3.5 w-3.5" />
             </button>
-
-            {photos.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Previous photo"
-                  onClick={() => emblaApi?.scrollPrev()}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-full bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next photo"
-                  onClick={() => emblaApi?.scrollNext()}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-black/70 p-1.5 text-white hover:bg-black cursor-pointer"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-                <span className="absolute bottom-2.5 right-3 rounded-full bg-black/70 px-2.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-white">
-                  {slideIdx + 1} / {photos.length}
-                </span>
-              </>
-            )}
           </div>
         )}
       </div>
@@ -344,6 +319,13 @@ export function SabhaPostCard({
         >
           <Share2 aria-hidden="true" className="h-3.5 w-3.5" /> Share
         </button>
+        <button
+          type="button"
+          onClick={() => setShareKitOpen(true)}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] px-3 py-1.5 font-semibold text-[var(--ink-secondary)] hover:border-[var(--border-gold)] cursor-pointer"
+        >
+          <ExternalLink className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Embed &amp; Card
+        </button>
         {showDiscussionButton && (
           <button
             type="button"
@@ -382,6 +364,8 @@ export function SabhaPostCard({
           slides={(photos.length > 0 ? photos : [linked?.image_url || ""]).filter(Boolean).map((src) => ({ src }))}
         />
       )}
+
+      {shareKitOpen && <SabhaShareKitModal post={post} onClose={() => setShareKitOpen(false)} />}
     </article>
   );
 }

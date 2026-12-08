@@ -36,11 +36,14 @@ from . import (
     routes_omni,
     routes_pods_bounties,
     routes_rtc,
+    routes_sabha_seo,
     routes_sabha_social,
     routes_search,
     routes_showcase,
     routes_social,
     routes_submit,
+    routes_varta,
+    routes_varta_seo,
     routes_verify,
 )
 from .blocking import DEFAULT_BLOCKER
@@ -182,7 +185,10 @@ def create_app(**overrides: Any) -> FastAPI:
     app.include_router(routes_circles.router)
     app.include_router(routes_rtc.router)
     app.include_router(routes_sabha_social.router)
+    app.include_router(routes_sabha_seo.router)
     app.include_router(routes_social.router)
+    app.include_router(routes_varta.router)
+    app.include_router(routes_varta_seo.router)
     app.include_router(routes_groups.router)
     app.include_router(routes_search.router)
     app.include_router(routes_submit.router)

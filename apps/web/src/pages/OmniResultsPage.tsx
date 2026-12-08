@@ -21,6 +21,7 @@ import {
   readUserRamCache,
   writeUserRamCache,
 } from "../utils/userRamSearchCache";
+import { buildOnboardingUrl } from "../utils/onboardingPrefill";
 import type { BusinessCard, OmniResponse } from "../types";
 
 type ResultTab = "all" | "business" | "sites" | "feed" | "groups" | "jobs" | "showcase" | "products" | "news";
@@ -31,7 +32,7 @@ const RESULT_TABS: Array<{ id: ResultTab; label: string }> = [
   { id: "sites", label: "Websites & Stores" },
   { id: "showcase", label: "People" },
   { id: "products", label: "Products" },
-  { id: "news", label: "Company news" },
+  { id: "news", label: "Chanikya Vārtā (News)" },
   { id: "feed", label: "Chanikya Sabha" },
   { id: "groups", label: "Groups" },
   { id: "jobs", label: "Jobs" },
@@ -308,11 +309,16 @@ export function OmniResultsPage() {
   };
 
   const navigateToAdd = (name: string, targetCity?: string, archetype: "business" | "freelancer_pro" = "business") => {
-    const qp = new URLSearchParams();
-    if (name) qp.set("name", name);
-    if (targetCity) qp.set("city", targetCity);
-    if (archetype !== "business") qp.set("archetype", archetype);
-    navigate(`/add?${qp.toString()}`);
+    navigate(
+      buildOnboardingUrl({
+        name,
+        city: targetCity || parsed?.city,
+        country: parsed?.country || (country !== "ALL" ? country : undefined),
+        category: parsed?.category_name,
+        query: parsed?.effective_query || qParam,
+        archetype,
+      }),
+    );
   };
 
   return (
@@ -552,7 +558,16 @@ export function OmniResultsPage() {
                   onOpenDetails={() => setDrawerId(card.id)}
                   onToggleSave={() => toggleSaveBusiness(card)}
                   onOpenXray={openXrayFor}
-                  onClaimBusiness={(c) => navigateToAdd(c.name, c.city || parsed?.city || undefined)}
+                  onClaimBusiness={(c) =>
+                    navigate(
+                      buildOnboardingUrl({
+                        card: c,
+                        query: parsed?.effective_query || qParam,
+                        category: parsed?.category_name,
+                        city: c.city || parsed?.city,
+                      }),
+                    )
+                  }
                 />
               ))}
             </div>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Bookmark,
   ChevronLeft,
@@ -60,11 +61,12 @@ export function CommerceLaneBar({
   verifiedOnly: boolean;
   onToggleVerifiedOnly: () => void;
 }) {
+  const { t } = useTranslation();
   const pills: Array<{ id: CommerceLane; label: string; count: number }> = [
-    { id: "all", label: "All Results", count: counts.all },
-    { id: "b2c", label: "Local & Consumer (B2C)", count: counts.b2c },
-    { id: "b2b", label: "Suppliers & Labs (B2B)", count: counts.b2b },
-    { id: "pro", label: "Doctors & Specialists", count: counts.pro },
+    { id: "all", label: t("lane_all"), count: counts.all },
+    { id: "b2c", label: t("lane_b2c"), count: counts.b2c },
+    { id: "b2b", label: t("lane_b2b"), count: counts.b2b },
+    { id: "pro", label: t("lane_pro"), count: counts.pro },
   ];
 
   return (
@@ -98,7 +100,7 @@ export function CommerceLaneBar({
             : "border border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
         }`}
       >
-        <ShieldCheck className="h-3.5 w-3.5" /> Direct Contact Only
+        <ShieldCheck className="h-3.5 w-3.5" /> {t("lane_direct_only")}
       </button>
     </div>
   );
@@ -119,6 +121,7 @@ export function PaginationBar({
   onPageChange: (nextPage: number) => void;
   onToggleShowAll?: () => void;
 }) {
+  const { t } = useTranslation();
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   if (totalItems <= pageSize && !showingAll) return null;
 
@@ -149,7 +152,7 @@ export function PaginationBar({
               onClick={() => onPageChange(page - 1)}
               className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 font-medium hover:border-[var(--border-gold)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             >
-              <ChevronLeft className="h-3.5 w-3.5" /> Prev
+              <ChevronLeft className="h-3.5 w-3.5" /> {t("btn_prev")}
             </button>
             {startPage > 1 && (
               <>
@@ -196,7 +199,7 @@ export function PaginationBar({
               onClick={() => onPageChange(page + 1)}
               className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 font-medium hover:border-[var(--border-gold)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             >
-              Next <ChevronRight className="h-3.5 w-3.5" />
+              {t("btn_next")} <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </>
         )}
@@ -206,7 +209,7 @@ export function PaginationBar({
             onClick={onToggleShowAll}
             className="rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1 font-semibold text-[var(--gold-ink)] hover:opacity-90 cursor-pointer"
           >
-            {showingAll ? `Paginate (${pageSize}/page)` : `View All (${totalItems})`}
+            {showingAll ? `Paginate (${pageSize}/page)` : `${t("btn_view_all")} (${totalItems})`}
           </button>
         )}
       </div>
@@ -235,6 +238,7 @@ export function BusinessDiscoveryCard({
   onOpenXray,
   onClaimBusiness,
 }: CardProps) {
+  const { t } = useTranslation();
   const [imgFailed, setImgFailed] = useState(false);
   const fresh = formatFreshness(card.freshness_days);
   const lane = inferCommerceLane(card);
@@ -353,7 +357,7 @@ export function BusinessDiscoveryCard({
             href={phoneHref}
             className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium hover:border-[var(--ok)]"
           >
-            <Phone className="h-3 w-3 text-[var(--ok)]" /> Call
+            <Phone className="h-3 w-3 text-[var(--ok)]" /> {t("btn_call")}
           </a>
         )}
         {waHref && (
@@ -390,15 +394,15 @@ export function BusinessDiscoveryCard({
           onClick={onToggleSave}
           className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium hover:border-[var(--border-gold)] cursor-pointer"
         >
-          <Bookmark className="h-3 w-3" /> {saved ? "Saved" : "Save"}
+          <Bookmark className="h-3 w-3" /> {saved ? t("btn_saved") : t("btn_save")}
         </button>
-        {onClaimBusiness && card.live && (
+        {onClaimBusiness && (
           <button
             type="button"
             onClick={() => onClaimBusiness(card)}
             className="inline-flex items-center gap-1 rounded-full border border-[var(--border-gold)] px-2.5 py-1 font-medium text-[var(--gold-ink)] hover:bg-[var(--accent-soft)] cursor-pointer"
           >
-            <ShieldCheck className="h-3 w-3" /> Claim
+            <ShieldCheck className="h-3 w-3" /> {t("btn_claim")}
           </button>
         )}
         <button
@@ -406,7 +410,7 @@ export function BusinessDiscoveryCard({
           onClick={onOpenDetails}
           className="ml-auto font-semibold text-[var(--brand-gold)] hover:underline cursor-pointer"
         >
-          Details →
+          {t("btn_details")} →
         </button>
       </div>
     </article>

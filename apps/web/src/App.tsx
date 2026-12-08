@@ -15,6 +15,7 @@ const SearchPage = lazy(() => import("./pages/SearchPage").then((m) => ({ defaul
 const BusinessSitesPage = lazy(() => import("./pages/BusinessSitesPage").then((m) => ({ default: m.BusinessSitesPage })));
 const BusinessWebsitePage = lazy(() => import("./pages/BusinessWebsitePage").then((m) => ({ default: m.BusinessWebsitePage })));
 const BusinessFeedPage = lazy(() => import("./pages/BusinessFeedPage").then((m) => ({ default: m.BusinessFeedPage })));
+const VartaPage = lazy(() => import("./pages/VartaPage").then((m) => ({ default: m.VartaPage })));
 const BusinessGroupsPage = lazy(() => import("./pages/BusinessGroupsPage").then((m) => ({ default: m.BusinessGroupsPage })));
 const JobsPage = lazy(() => import("./pages/JobsPage").then((m) => ({ default: m.JobsPage })));
 const ShowcasePage = lazy(() => import("./pages/ShowcasePage").then((m) => ({ default: m.ShowcasePage })));
@@ -33,6 +34,7 @@ function renderRoute(route: string) {
   if (path === "/sites") return <BusinessSitesPage />;
   if (path.startsWith("/b/")) return <BusinessWebsitePage key={path} slug={decodeURIComponent(path.slice(3))} />;
   if (path === "/feed") return <BusinessFeedPage />;
+  if (path === "/varta") return <VartaPage />;
   if (path === "/groups") return <BusinessGroupsPage />;
   if (path.startsWith("/groups/")) return <BusinessGroupsPage initialSlug={decodeURIComponent(path.slice(8))} />;
   if (path === "/jobs") return <JobsPage />;
@@ -57,7 +59,7 @@ function WorkspaceBody() {
           className="chanikya-left-backdrop-svg"
         />
       </div>
-      <div className="relative z-10 flex-1 min-w-0 overflow-y-auto">
+      <div className="flex-1 min-w-0 overflow-y-auto">
         <Suspense fallback={<div className="p-8 text-center text-xs text-[var(--ink-muted)]">Loading…</div>}>
           {renderRoute(activeTab.route)}
         </Suspense>

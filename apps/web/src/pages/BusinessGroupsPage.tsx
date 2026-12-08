@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, MapPin, MessageCircle, Plus, Send, UserPlus, Users, Video, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
+import { useTranslation } from "react-i18next";
 import { VerificationBadge, formatCountry } from "../components/Badges";
 import { getSubscriberId } from "../components/site/templateConfigs";
 import { AddToCircleModal } from "../components/sabha/CirclesPanel";
@@ -11,6 +12,7 @@ import type { BusinessGroup, BusinessSiteProfile, ChanikyaCircle, GroupMember, G
 
 export function BusinessGroupsPage({ initialSlug }: { initialSlug?: string }) {
   const { country, navigate } = useAppState();
+  const { t } = useTranslation();
   const [groups, setGroups] = useState<BusinessGroup[]>([]);
   const [sites, setSites] = useState<BusinessSiteProfile[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug || null);
@@ -297,7 +299,7 @@ export function BusinessGroupsPage({ initialSlug }: { initialSlug?: string }) {
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-gold)]">
             <Users className="h-4 w-4" /> City &amp; Industry Business Communities
           </div>
-          <h1 className="mt-1 font-heading text-2xl font-bold">Join verified local &amp; global trade groups</h1>
+          <h1 className="mt-1 font-heading text-2xl font-bold">{t("groups_hero_title")}</h1>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
             Connect with genuine businesses and professionals in your city or industry for B2B sourcing, referrals, and collaboration.
           </p>

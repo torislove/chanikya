@@ -3,19 +3,36 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
 from pydantic import BaseModel, ConfigDict, Field
 from shared_schemas.refusals import assert_no_identity_numbers
 
 from .listing_owner import owner_digest, publishing_profile, read_owner_token, signed_in_account
 from .routes_business_media import MEDIA_ROOT, _sanitize_image
+from .routes_sabha_seo import ping_sabha_post_and_syndication
+from .routes_varta_seo import _public_base
+from .url_importer import import_external_page_for_sabha
 
 router = APIRouter(tags=["business_social"])
 REQUIRED_POST_PHOTO = File(...)
-MAX_VIDEO_BYTES = 35 * 1024 * 1024  # 35 MB short product reel
+
+
+class UrlImportIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(min_length=5, max_length=500)
 
 
 class BusinessPostIn(BaseModel):
@@ -30,12 +47,27 @@ class BusinessPostIn(BaseModel):
     price_hint: str | None = Field(default=None, max_length=60)
     moq_hint: str | None = Field(default=None, max_length=60)
     photo_url: str | None = Field(default=None, max_length=500)
-    media_urls: list[str] = Field(default_factory=list, max_length=8)
+    media_urls: list[str] = Field(default_factory=list, max_length=3)
     video_url: str | None = Field(default=None, max_length=500)
     promo_badge: str | None = Field(default=None, max_length=60)
     category_name: str | None = Field(default=None, max_length=120)
     linked_item_id: str | None = Field(default=None, max_length=64)
+    external_url: str | None = Field(default=None, max_length=500)
+    varta_order_id: str | None = Field(default=None, max_length=64)
+    article_kind: Literal["news", "event", "press_release", "product_launch"] | None = None
+    event_date: str | None = Field(default=None, max_length=60)
+    event_venue: str | None = Field(default=None, max_length=160)
+    article_slug: str | None = Field(default=None, max_length=120)
+    seo_title: str | None = Field(default=None, max_length=120)
+    seo_description: str | None = Field(default=None, max_length=260)
+    seo_keywords: list[str] = Field(default_factory=list, max_length=12)
     genuineness_confirmed: bool = False
+
+
+@router.post("/api/v1/feed/import-url")
+async def import_external_url(payload: UrlImportIn) -> dict[str, Any]:
+    """Import title, description, price & up to 3 compressed WebP photos from an owner's website URL."""
+    return await import_external_page_for_sabha(payload.url, MEDIA_ROOT)
 
 
 @router.get("/api/v1/feed/publishing-profiles")
@@ -64,6 +96,7 @@ async def publishing_profiles(request: Request) -> dict[str, Any]:
             WHERE ($1::text IS NOT NULL AND publishing_owner_digest = $1)
                OR ($2::text = 'phone' AND phone_verified = true AND phone = $3)
                OR ($2::text = 'email' AND email_verified = true AND lower(email) = lower($3))
+               OR ($2::text = 'google' AND lower(email) = lower($3))
             ORDER BY trade_name, slug
             """,
             digest,
@@ -90,30 +123,13 @@ async def upload_sabha_photo(
     return {"photo_url": f"/media/sabha/{fname}"}
 
 
-@router.post("/api/v1/feed/upload-video", status_code=201)
-async def upload_sabha_video(
-    request: Request,
-    profile_slug: str = Form(min_length=3, max_length=49),
-    file: UploadFile = REQUIRED_POST_PHOTO,
-) -> dict[str, str]:
-    """Upload a short business/product video reel (MP4 or WEBM, max 35 MB)."""
-    await publishing_profile(request, profile_slug)
-    raw = await file.read()
-    if len(raw) > MAX_VIDEO_BYTES:
-        raise HTTPException(status_code=413, detail="Video exceeds 35 MB limit.")
-    ct = (file.content_type or "").lower()
-    fname_low = (file.filename or "").lower()
-    if ct == "video/webm" or fname_low.endswith(".webm"):
-        ext = ".webm"
-    elif ct in {"video/mp4", "video/quicktime"} or fname_low.endswith((".mp4", ".mov")):
-        ext = ".mp4"
-    else:
-        raise HTTPException(status_code=422, detail="Upload an MP4 or WEBM video file.")
-    folder = (MEDIA_ROOT / "sabha" / "videos").resolve()
-    folder.mkdir(parents=True, exist_ok=True)
-    fname = f"{uuid.uuid4().hex}{ext}"
-    (folder / fname).write_bytes(raw)
-    return {"video_url": f"/media/sabha/videos/{fname}"}
+@router.post("/api/v1/feed/upload-video", status_code=410)
+async def upload_sabha_video() -> dict[str, str]:
+    """Video reels are retired — Chanikya Sabha uses up to 3 compressed photos per post."""
+    raise HTTPException(
+        status_code=410,
+        detail="Video uploads are disabled in Chanikya Sabha. Upload up to 3 crisp WebP photos per post instead.",
+    )
 
 
 @router.get("/api/v1/feed")
@@ -139,7 +155,8 @@ async def list_feed(
         """
         SELECT post.id, post.post_type, post.title, post.body, post.city, post.country,
                post.tags, post.price_hint, post.moq_hint, post.photo_url, post.video_url,
-               post.media_urls, post.promo_badge, post.linked_item_id,
+               post.media_urls, post.promo_badge, post.linked_item_id, post.external_url,
+               post.article_slug, post.seo_title, post.seo_description, post.seo_keywords,
                COALESCE(post.category_name, bp.category) AS category_name,
                post.shared_by_label, post.like_count, post.share_count, post.created_at,
                bp.slug AS profile_slug, bp.trade_name, bp.business_type, bp.category,
@@ -152,6 +169,7 @@ async def list_feed(
         JOIN business_profiles bp ON bp.id = post.profile_id
         LEFT JOIN store_items si ON si.id = post.linked_item_id
         WHERE ($1::text IS NULL OR post.post_type = $1)
+          AND ($1::text IS NOT NULL OR $9::uuid IS NOT NULL OR post.post_type <> 'company_news')
           AND ($2::text IS NULL OR post.country = $2)
           AND ($3::text IS NULL OR COALESCE(post.city, bp.city) ILIKE '%' || $3 || '%')
           AND ($4::text IS NULL OR post.title ILIKE '%' || $4 || '%'
@@ -223,7 +241,7 @@ async def list_feed(
 
 
 @router.post("/api/v1/feed", status_code=201)
-async def create_post(payload: BusinessPostIn, request: Request) -> dict[str, Any]:
+async def create_post(payload: BusinessPostIn, request: Request, background_tasks: BackgroundTasks) -> dict[str, Any]:
     if not payload.genuineness_confirmed:
         raise HTTPException(
             status_code=422,
@@ -242,22 +260,71 @@ async def create_post(payload: BusinessPostIn, request: Request) -> dict[str, An
 
     pool, profile = await publishing_profile(request, payload.profile_slug)
 
+    is_varta = payload.post_type == "company_news"
+    if not is_varta:
+        membership = str(profile.get("sabha_membership_status") or "approved")
+        if membership == "rejected":
+            reason = profile.get("membership_review_note") or "Please update your proofs or details and request review."
+            raise HTTPException(status_code=403, detail=f"Chanikya membership needs updates before posting: {reason}")
+        if membership != "approved":
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Your free Chanikya Membership is awaiting Admin approval (within 24 hours). "
+                    "Meanwhile you can watch Sabha, join Circles & Communities, pitch projects, and customize your free website!"
+                ),
+            )
+    varta_order_uuid: str | None = None
+    if is_varta:
+        if not payload.varta_order_id or not payload.varta_order_id.strip():
+            raise HTTPException(
+                status_code=402,
+                detail="Chanikya Vārtā (News & Event Articles) requires the ₹199 publishing pass. Sabha offers & B2B trade posts remain free.",
+            )
+        order_row = await pool.fetchrow(
+            """
+            SELECT id, payment_status, post_id
+            FROM varta_news_orders
+            WHERE id = $1::uuid AND profile_id = $2
+            """,
+            payload.varta_order_id.strip(),
+            profile["id"],
+        )
+        if order_row is None or order_row["payment_status"] != "paid" or order_row["post_id"] is not None:
+            raise HTTPException(
+                status_code=402,
+                detail="Invalid or already-used INR 199 Chanikya Vārtā order receipt.",
+            )
+        varta_order_uuid = str(order_row["id"])
+
     clean_tags = [t.strip().lower()[:30] for t in payload.tags if t.strip()][:8]
-    clean_media = [u.strip()[:500] for u in payload.media_urls if u and u.strip()][:8]
+    clean_media = [u.strip()[:500] for u in payload.media_urls if u and u.strip()][:3]
     photo_url = payload.photo_url.strip()[:500] if payload.photo_url and payload.photo_url.strip() else (clean_media[0] if clean_media else None)
-    video_url = payload.video_url.strip()[:500] if payload.video_url and payload.video_url.strip() else None
-    promo_badge = payload.promo_badge.strip()[:60] if payload.promo_badge and payload.promo_badge.strip() else None
+    video_url = None
+    ext_url = payload.external_url.strip()[:500] if payload.external_url and payload.external_url.strip().startswith(("http://", "https://")) else None
+    promo_badge = payload.promo_badge.strip()[:60] if payload.promo_badge and payload.promo_badge.strip() else ("Vārtā Dispatch" if is_varta else None)
     cat_name = payload.category_name.strip()[:120] if payload.category_name and payload.category_name.strip() else profile.get("category")
+    raw_slug_base = (payload.article_slug or payload.title or "sabha-offer").lower().strip()
+    clean_slug_base = re.sub(r"[^a-z0-9]+", "-", raw_slug_base).strip("-")[:64] or "sabha-offer"
+    post_slug = f"{clean_slug_base}-{uuid.uuid4().hex[:6]}"
+    seo_title = (payload.seo_title or payload.title).strip()[:120]
+    seo_desc = (payload.seo_description or payload.body[:160]).strip()[:260]
+    seo_kw = list(dict.fromkeys(k.strip().lower()[:40] for k in (payload.seo_keywords or clean_tags) if k and k.strip()))[:12]
+
     row = await pool.fetchrow(
         """
         INSERT INTO business_posts (
             profile_id, post_type, title, body, city, country, tags,
             price_hint, moq_hint, photo_url, media_urls, video_url, promo_badge,
-            category_name, linked_item_id, genuineness_confirmed
+            category_name, linked_item_id, external_url, genuineness_confirmed,
+            is_varta_paid, varta_order_id, article_kind, event_date, event_venue,
+            article_slug, seo_title, seo_description, seo_keywords
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15::uuid,true)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15::uuid,$16,true,$17,$18::uuid,$19,$20,$21,$22,$23,$24,$25)
         RETURNING id, post_type, title, body, city, country, tags, price_hint, moq_hint,
-                  photo_url, media_urls, video_url, promo_badge, category_name, linked_item_id, like_count, created_at
+                  photo_url, media_urls, video_url, promo_badge, category_name, linked_item_id,
+                  external_url, article_slug, seo_title, seo_description, seo_keywords,
+                  like_count, is_varta_paid, article_kind, event_date, event_venue, created_at
         """,
         profile["id"],
         payload.post_type,
@@ -274,16 +341,48 @@ async def create_post(payload: BusinessPostIn, request: Request) -> dict[str, An
         promo_badge,
         cat_name,
         payload.linked_item_id or None,
+        ext_url,
+        is_varta,
+        varta_order_uuid,
+        payload.article_kind or ("news" if is_varta else None),
+        payload.event_date.strip() if payload.event_date else None,
+        payload.event_venue.strip() if payload.event_venue else None,
+        post_slug,
+        seo_title,
+        seo_desc,
+        seo_kw,
     )
+    if varta_order_uuid:
+        await pool.execute(
+            "UPDATE varta_news_orders SET post_id = $2 WHERE id = $1::uuid",
+            varta_order_uuid,
+            row["id"],
+        )
+    post_out = {
+        **dict(row),
+        "id": str(row["id"]),
+        "created_at": row["created_at"].isoformat(),
+        "article_slug": dict(row).get("article_slug") or post_slug,
+        "seo_title": dict(row).get("seo_title") or seo_title,
+        "seo_description": dict(row).get("seo_description") or seo_desc,
+        "seo_keywords": list(dict(row).get("seo_keywords") or seo_kw),
+        "profile_slug": profile["slug"],
+        "trade_name": profile["trade_name"],
+        "city": dict(row).get("city") or profile["city"],
+        "country": dict(row).get("country") or profile["country"],
+        "category_name": dict(row).get("category_name") or cat_name,
+    }
+    base = _public_base(request)
+    if not is_varta:
+        background_tasks.add_task(ping_sabha_post_and_syndication, post_out, base)
     return {
-        "post": {
-            **dict(row),
-            "id": str(row["id"]),
-            "created_at": row["created_at"].isoformat(),
-            "profile_slug": profile["slug"],
-            "trade_name": profile["trade_name"],
-        },
-        "detail": "Published to Chanikya Sabha (Verified Business Social Network).",
+        "post": post_out,
+        "permalink": f"{base}/sabha/{post_out['article_slug']}" if not is_varta else f"{base}/varta/{post_out['article_slug']}",
+        "detail": (
+            "Published to Chanikya Vārtā (वार्ता · Verified News & Events)."
+            if is_varta
+            else "Published free to Chanikya Sabha with Google/Discover SEO link!"
+        ),
     }
 
 

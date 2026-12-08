@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Bookmark, Building2, Clock, ExternalLink, MapPin, Phone, ShieldAlert, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
+import { buildOnboardingUrl } from "../utils/onboardingPrefill";
 import type { BusinessDetail } from "../types";
 import {
   TrustBadge,
@@ -235,7 +236,7 @@ export function BusinessDrawer({ businessId, onClose }: BusinessDrawerProps) {
                   type="button"
                   onClick={() => {
                     onClose();
-                    navigate(`/add?name=${encodeURIComponent(card.name)}&country=${encodeURIComponent(card.country)}&business_id=${encodeURIComponent(card.id)}`);
+                    navigate(buildOnboardingUrl({ card }));
                   }}
                   className="rounded-xl bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
                 >

@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowRight, CheckCircle2, Globe, MapPin, Plus, ShieldCheck, Store, X } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { VerificationBadge, formatCountry } from "../components/Badges";
 import { BrowseStatus } from "../components/BrowseStatus";
+import { TemplateGallery } from "../components/site/TemplateGallery";
 import { useBrowseResults } from "../api/useBrowseResults";
 
 const BUSINESS_TYPES = [
@@ -19,6 +21,7 @@ const BUSINESS_TYPES = [
 ];
 
 export function BusinessSitesPage() {
+  const { t } = useTranslation();
   const { activeTab, country, navigate } = useAppState();
   const params = useMemo(() => new URLSearchParams(activeTab.route.split("?")[1] || ""), [activeTab.route]);
 
@@ -96,8 +99,11 @@ export function BusinessSitesPage() {
             <Store className="h-4 w-4" /> Free Hosted Websites &amp; Online Storefronts
           </div>
           <h1 className="mt-1 font-heading text-2xl font-bold">
-            Websites for every business &amp; professional — free forever
+            {t("sites_hero_title", "Free Business Websites & Online Stores")}
           </h1>
+          <p className="mt-1 text-xs text-[var(--ink-muted)]">
+            {t("sites_hero_explain", "Every business gets a free page with WhatsApp quote cart, photos & product import.")}
+          </p>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
             Get a fast hosted website, online catalog, direct WhatsApp/B2B quote buttons, and an embeddable widget for your external site.
           </p>
@@ -111,6 +117,13 @@ export function BusinessSitesPage() {
           {showBuilder ? "Close Builder" : "Build Free Website & Store"}
         </button>
       </div>
+
+      {!showBuilder && (
+        <TemplateGallery
+          compact
+          onSelectTemplate={(key) => navigate(`/add?template=${encodeURIComponent(key)}`)}
+        />
+      )}
 
       {/* Create Free Business / Professional Website Form */}
       {showBuilder && (

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   ArrowRight,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
+import { inferBusinessModelFromCategory } from "../utils/onboardingPrefill";
 import type { CategoryItem } from "../types";
 import { getCountryConfig } from "../components/listing/countryConfigs";
 import {
@@ -43,37 +45,58 @@ const STEPS = [
 ] as const;
 
 export function AddBusinessPage() {
+  const { t } = useTranslation();
   const { navigate } = useAppState();
-  const claimBusinessId = useMemo(() => {
+  const routeParams = useMemo(() => {
     const idx = window.location.hash.indexOf("?");
-    if (idx === -1) return null;
-    return new URLSearchParams(window.location.hash.slice(idx + 1)).get("claim");
+    return idx === -1 ? new URLSearchParams() : new URLSearchParams(window.location.hash.slice(idx + 1));
   }, []);
-  const prefillName = useMemo(() => {
-    const idx = window.location.hash.indexOf("?");
-    if (idx === -1) return "";
-    return new URLSearchParams(window.location.hash.slice(idx + 1)).get("name") || "";
-  }, []);
-  const prefillCity = useMemo(() => {
-    const idx = window.location.hash.indexOf("?");
-    if (idx === -1) return "";
-    return new URLSearchParams(window.location.hash.slice(idx + 1)).get("city") || "";
-  }, []);
+
+  const claimBusinessId = routeParams.get("claim") || routeParams.get("business_id");
+  const prefillName = routeParams.get("name") || "";
+  const prefillCity = routeParams.get("city") || "";
+  const prefillCountry = (routeParams.get("country") || "").toUpperCase();
+  const prefillCategory = routeParams.get("category") || "";
+  const prefillQuery = routeParams.get("q") || "";
+  const prefillSuburb = routeParams.get("suburb") || "";
+  const prefillAddress = routeParams.get("address") || "";
+  const prefillPhone = routeParams.get("phone") || "";
+  const prefillEmail = routeParams.get("email") || "";
+  const prefillWebsite = routeParams.get("website") || "";
+  const prefillTemplate = routeParams.get("template") || "";
+  const prefillLat = routeParams.get("lat") ? Number(routeParams.get("lat")) : null;
+  const prefillLon = routeParams.get("lon") ? Number(routeParams.get("lon")) : null;
   const prefillArchetype = useMemo(() => {
-    const idx = window.location.hash.indexOf("?");
-    if (idx === -1) return "business" as const;
-    const raw = new URLSearchParams(window.location.hash.slice(idx + 1)).get("archetype");
+    const raw = routeParams.get("archetype");
     return raw === "freelancer_pro" || raw === "branch" ? raw : ("business" as const);
-  }, []);
+  }, [routeParams]);
+
+  const initialCategoryText =
+    prefillCategory ||
+    prefillQuery
+      .replace(/\b(?:in|at|near|around|for)\s+.*$/i, "")
+      .trim();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [step1, setStep1] = useState<Step1CoreState>({
     ...INITIAL_STEP1_STATE,
     archetype: prefillArchetype,
     tradeName: prefillName,
+    ...(prefillCountry.length === 2 ? { country: ["IN", "US", "GB", "AU", "AE"].includes(prefillCountry) ? prefillCountry : "WW", customCountry: ["IN", "US", "GB", "AU", "AE"].includes(prefillCountry) ? "" : prefillCountry } : {}),
     ...(prefillCity ? { city: prefillCity } : {}),
+    ...(prefillSuburb ? { suburb: prefillSuburb } : {}),
+    ...(prefillAddress ? { addressLine: prefillAddress } : {}),
+    ...(prefillPhone ? { phone: prefillPhone } : {}),
+    ...(prefillEmail ? { email: prefillEmail } : {}),
+    ...(prefillWebsite ? { externalWebsite: prefillWebsite } : {}),
+    ...(prefillLat != null && Number.isFinite(prefillLat) ? { lat: prefillLat } : {}),
+    ...(prefillLon != null && Number.isFinite(prefillLon) ? { lon: prefillLon } : {}),
+    ...(initialCategoryText ? { categoryQuery: initialCategoryText, selectedCategory: prefillCategory || initialCategoryText } : {}),
   });
-  const [step2, setStep2] = useState<Step2RoleState>(INITIAL_STEP2_STATE);
+  const [step2, setStep2] = useState<Step2RoleState>({
+    ...INITIAL_STEP2_STATE,
+    business_type: inferBusinessModelFromCategory(initialCategoryText),
+  });
   const [step3, setStep3] = useState<Step3State>({
     country_verification: {},
     photos: [],
@@ -107,10 +130,41 @@ export function AddBusinessPage() {
 
   useEffect(() => {
     api
-      .categories({ q: step1.categoryQuery || undefined })
-      .then((res) => setCategories(res.categories.slice(0, 12)))
+      .allCategories({ q: step1.categoryQuery || undefined, country: effectiveCountry })
+      .then((res) =>
+        setCategories(
+          (res.categories || []).slice(0, 12).map((c) => ({
+            id: c.id,
+            name: c.name,
+            sector: c.sector,
+            businesses: 0,
+            aliases: c.aliases,
+            naics: [],
+          })),
+        ),
+      )
+      .catch(() =>
+        api
+          .categories({ q: step1.categoryQuery || undefined })
+          .then((res) => setCategories(res.categories.slice(0, 12)))
+          .catch(() => undefined),
+      );
+  }, [step1.categoryQuery, effectiveCountry]);
+
+  useEffect(() => {
+    if (!initialCategoryText) return;
+    api
+      .resolveCategory(initialCategoryText, effectiveCountry)
+      .then((res) => {
+        if (res.category_id) {
+          setStep1((prev) => ({
+            ...prev,
+            selectedCategory: prev.selectedCategory || initialCategoryText,
+          }));
+        }
+      })
       .catch(() => undefined);
-  }, [step1.categoryQuery]);
+  }, []);
 
   const validateStep1 = (): string | null => {
     if (step1.tradeName.trim().length < 2) return "Please enter your business or practitioner name.";
@@ -146,6 +200,23 @@ export function AddBusinessPage() {
     }
     if (!step3.genuineness_accepted) {
       setError("Please check the Mandatory Genuineness Declaration before publishing.");
+      return;
+    }
+
+    const filledReg = Object.entries(step3.country_verification).find(
+      ([k, v]) => k !== "languages" && k !== "gst_registered" && v && v.trim().length > 0,
+    );
+
+    if (
+      step1.archetype === "freelancer_pro" &&
+      step3.proofs.length === 0 &&
+      !step2.council_license_id.trim() &&
+      step2.portfolio.length === 0 &&
+      !filledReg
+    ) {
+      setError(
+        "Individuals & practitioners must attach at least one proof of work (certificate, work link, portfolio project, or practice license ID) before publishing.",
+      );
       return;
     }
 
@@ -185,9 +256,7 @@ export function AddBusinessPage() {
               emergency_24x7: step2.emergency_24x7,
             };
 
-    const filledReg = Object.entries(step3.country_verification).find(
-      ([k, v]) => k !== "languages" && k !== "gst_registered" && v && v.trim().length > 0,
-    );
+    const hasProofAttachments = step3.proofs.length > 0;
 
     try {
       const created = await api.createSite({
@@ -231,8 +300,10 @@ export function AddBusinessPage() {
           Object.entries(step3.social_links).filter(([, v]) => v && v.trim()),
         ),
         business_id: claimBusinessId || null,
+        template_key: prefillTemplate || null,
         phone_verification_token: step1.phoneVerificationToken || null,
         email_verification_token: step1.emailVerificationToken || null,
+        has_pending_work_proofs: hasProofAttachments,
         genuineness_accepted: true,
       });
 
@@ -425,14 +496,80 @@ export function AddBusinessPage() {
       <div className="space-y-2">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-gold/40 bg-gold/10 text-gold text-xs font-semibold">
           <Sparkles className="w-3.5 h-3.5" />
-          Free Forever · 5 Launch Countries (IN · US · UK · AU · UAE) + Worldwide
+          Free Forever · All Countries · 1-Click Website &amp; Photos
         </div>
         <h1 className="font-heading text-2xl sm:text-3xl font-bold text-ink">
-          Add Your Business, Practice or Branch &amp; Launch Your Free Website
+          {t("onboarding_title", "Create Your Free Business Website & Listing")}
         </h1>
         <p className="text-sm text-ink-dim">
-          Drop your exact location pin, showcase up to <strong>50 photos</strong> (now or anytime later), attach any commercial business proofs, and go live with zero ad auctions or middlemen.
+          {t(
+            "onboarding_explain",
+            "Start from what you searched — categories auto-fill, up to 50 photos upload compressed, and Admin verifies legal & website records across all countries.",
+          )}
         </p>
+
+        {/* 1-Click Beginner Sample Loaders */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+          <span className="font-semibold text-ink-dim">Try Beginner Example:</span>
+          {[
+            {
+              label: "Dental Hospital",
+              patch1: {
+                archetype: "business" as const,
+                tradeName: "Guntur Smile & Implant Hospital",
+                city: "Guntur",
+                suburb: "Brodipet",
+                categoryQuery: "Dental Hospitals",
+                selectedCategory: "Dentists",
+                tagline: "Root Canal, Dental Implants & Family Smile Care",
+                phone: "+91 863 224 5500",
+                externalWebsite: "https://example.com",
+              },
+              patch2: { business_type: "service_provider", council_license_id: "" },
+            },
+            {
+              label: "Specialist Doctor (With Proof)",
+              patch1: {
+                archetype: "freelancer_pro" as const,
+                tradeName: "Dr. Kavya Rao (MDS)",
+                city: "Guntur",
+                suburb: "Arundelpet",
+                categoryQuery: "Orthodontists",
+                selectedCategory: "Orthodontists",
+                tagline: "Clear Aligners & Braces Specialist · 9 Years Exp",
+                phone: "+91 98490 12399",
+                externalWebsite: "https://example.com",
+              },
+              patch2: { business_type: "freelancer", council_license_id: "DCI-AP-99881", pro_headline: "MDS Orthodontist & Smile Specialist" },
+            },
+            {
+              label: "Paint / Hardware Store",
+              patch1: {
+                archetype: "business" as const,
+                tradeName: "JC Paints & Coatings",
+                city: "Chilakaluripet",
+                suburb: "Main Road",
+                categoryQuery: "Paint Shops",
+                selectedCategory: "Hardware & Paint Dealers",
+                tagline: "Interior Emulsions, Industrial Coatings & Waterproofing",
+                phone: "+91 98480 44556",
+              },
+              patch2: { business_type: "retail_b2c", council_license_id: "" },
+            },
+          ].map((ex) => (
+            <button
+              key={ex.label}
+              type="button"
+              onClick={() => {
+                setStep1((prev) => ({ ...prev, ...ex.patch1 }));
+                setStep2((prev) => ({ ...prev, ...ex.patch2 }));
+              }}
+              className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1 font-semibold text-gold hover:bg-gold/20 cursor-pointer"
+            >
+              + {ex.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="rounded-2xl border border-border bg-surface p-4 space-y-2.5">
@@ -532,6 +669,7 @@ export function AddBusinessPage() {
 
         {step === 3 && (
           <ListingStep3Verify
+            archetype={step1.archetype}
             countryConfig={countryConfig}
             state={step3}
             onChange={(patch) => setStep3((prev) => ({ ...prev, ...patch }))}

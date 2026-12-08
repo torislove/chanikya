@@ -237,6 +237,7 @@ export interface ShowcaseSummary {
   category_tag?: string | null;
   live_url?: string | null;
   pitch_summary?: string | null;
+  cover_url?: string | null;
   upvotes?: number;
   help_signal?: HelpSignal;
   help_topic?: string | null;
@@ -262,6 +263,7 @@ export interface ShowcaseProfile {
   category_tag?: string | null;
   live_url?: string | null;
   pitch_summary?: string | null;
+  cover_url?: string | null;
   upvotes?: number;
   help_signal?: HelpSignal;
   help_topic?: string | null;
@@ -473,6 +475,7 @@ export interface BusinessPost {
   external_website?: string | null;
   post_type: "company_news" | "b2b_trade" | "b2c_offer";
   title: string;
+  subtitle?: string | null;
   body: string;
   city?: string | null;
   country: string;
@@ -480,11 +483,39 @@ export interface BusinessPost {
   price_hint?: string | null;
   moq_hint?: string | null;
   photo_url?: string | null;
+  cover_image_url?: string | null;
   media_urls?: string[];
+  summary_bullets?: string[];
+  author_name?: string | null;
+  reading_time_min?: number;
+  cta_label?: string | null;
   video_url?: string | null;
   promo_badge?: string | null;
   linked_item_id?: string | null;
   linked_item?: LinkedProductSnapshot | null;
+  external_url?: string | null;
+  article_kind?: string | null;
+  event_date?: string | null;
+  event_venue?: string | null;
+  is_varta_paid?: boolean;
+  article_slug?: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  seo_keywords?: string[];
+  og_image_url?: string | null;
+  canonical_url?: string | null;
+  expires_at?: string | null;
+  days_left?: number | null;
+  expired?: boolean;
+  renewed_count?: number;
+  meta_tags?: {
+    title?: string | null;
+    description?: string | null;
+    keywords?: string[];
+    og_image?: string | null;
+    canonical_url?: string | null;
+    slug?: string;
+  };
   category_name?: string | null;
   shared_by_label?: string | null;
   like_count?: number;
@@ -585,12 +616,28 @@ export interface OmniResponse {
   xray?: XRayResult | null;
 }
 
+export interface LinkedBusinessSummary {
+  slug: string;
+  trade_name: string;
+  category: string;
+  city: string;
+  country: string;
+  logo_url?: string | null;
+  template_key?: WebsiteTemplateKey | null;
+  verification_level?: string;
+  sabha_membership_status?: "pending" | "approved" | "rejected";
+  membership_applied_at?: string | null;
+  membership_review_note?: string | null;
+}
+
 export interface ChanikyaAccount {
   id: string;
   display_name: string;
   role_type: "buyer" | "business" | "professional";
-  channel: "phone" | "email";
+  channel: "phone" | "email" | "google";
   contact_target: string;
+  email?: string | null;
+  avatar_url?: string | null;
   interests: string[];
   created_at?: string;
 }

@@ -448,20 +448,12 @@ def test_chanikya_circles_members_and_stories_and_video_posts() -> None:
     assert story.status_code == 201
     assert len(c.get("/api/v1/stories").json()["stories"]) == 1
 
-    bad_vid = c.post(
-        "/api/v1/feed/upload-video",
-        data={"profile_slug": "guntur-cnc-works"},
-        files={"file": ("notes.txt", b"not a video", "text/plain")},
-    )
-    assert bad_vid.status_code == 422
-
-    ok_vid = c.post(
+    retired_vid = c.post(
         "/api/v1/feed/upload-video",
         data={"profile_slug": "guntur-cnc-works"},
         files={"file": ("demo.mp4", b"\x00\x00\x00\x18ftypmp42", "video/mp4")},
     )
-    assert ok_vid.status_code == 201
-    video_url = ok_vid.json()["video_url"]
+    assert retired_vid.status_code == 410
 
     post = c.post(
         "/api/v1/feed",
@@ -469,15 +461,14 @@ def test_chanikya_circles_members_and_stories_and_video_posts() -> None:
             "profile_slug": "guntur-cnc-works",
             "post_type": "b2b_trade",
             "title": "SS316 Precision Bushings Batch",
-            "body": "Fresh machining run ready with full micron inspection report and video demo.",
-            "video_url": video_url,
+            "body": "Fresh machining run ready with full micron inspection report and crisp photos.",
             "media_urls": ["/media/sabha/p1.webp", "/media/sabha/p2.webp"],
             "promo_badge": "Factory Direct",
             "genuineness_confirmed": True,
         },
     )
     assert post.status_code == 201
-    assert post.json()["post"]["video_url"] == video_url
+    assert post.json()["post"]["video_url"] is None
     assert post.json()["post"]["promo_badge"] == "Factory Direct"
 
 

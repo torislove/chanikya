@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Any, Literal
 
+import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -38,6 +40,121 @@ class InterestsUpdateIn(BaseModel):
 
     interests: list[str] = Field(default_factory=list, max_length=24)
     subscriber_id: str | None = Field(default=None, max_length=80)
+
+
+class GoogleLoginIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    credential: str = Field(min_length=20, max_length=4096)
+    role_type: Literal["buyer", "business", "professional"] = "business"
+
+
+def _configured_google_client_ids() -> list[str]:
+    raw = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    return [cid.strip() for cid in raw.split(",") if cid.strip()]
+
+
+async def verify_google_id_token(id_token: str) -> dict[str, Any]:
+    """Verify Google OAuth ID token against Google's tokeninfo endpoint."""
+    client_ids = _configured_google_client_ids()
+    if not client_ids:
+        raise HTTPException(status_code=503, detail="Google Sign-In is not configured on this server.")
+    async with httpx.AsyncClient(timeout=6.0) as client:
+        res = await client.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": id_token},
+        )
+    if not res.is_success:
+        raise HTTPException(status_code=401, detail="Invalid or expired Google Sign-In token.")
+    data = res.json()
+    if str(data.get("aud") or "") not in client_ids:
+        raise HTTPException(status_code=401, detail="Google Sign-In token audience mismatch.")
+    if str(data.get("email_verified") or "").lower() != "true" or not data.get("email"):
+        raise HTTPException(status_code=401, detail="Google account email must be verified.")
+    return data
+
+
+@router.get("/api/v1/auth/providers")
+async def auth_providers() -> dict[str, Any]:
+    client_ids = _configured_google_client_ids()
+    return {
+        "google_enabled": bool(client_ids),
+        "google_client_id": client_ids[0] if client_ids else None,
+        "otp_enabled": True,
+    }
+
+
+@router.post("/api/v1/auth/google")
+async def google_login(payload: GoogleLoginIn, request: Request, response: Response) -> dict[str, Any]:
+    """Verify Google ID token and sign in or create persistent Chanikya account cleanly."""
+    info = await verify_google_id_token(payload.credential)
+    email = str(info["email"]).strip().lower()
+    sub = str(info.get("sub") or email)[:160]
+    name = str(info.get("name") or email.split("@", 1)[0]).strip()[:120] or "Chanikya Member"
+    avatar_url = str(info.get("picture") or "")[:500] or None
+
+    pool = _pool_or_503(request)
+    row = await pool.fetchrow(
+        """
+        INSERT INTO chanikya_accounts (
+            display_name, role_type, channel, contact_target, google_sub, email, avatar_url, last_seen_at
+        )
+        VALUES ($1, $2, 'google', $3, $4, $3, $5, now())
+        ON CONFLICT (contact_target) DO UPDATE
+        SET display_name = EXCLUDED.display_name,
+            google_sub = COALESCE(EXCLUDED.google_sub, chanikya_accounts.google_sub),
+            email = COALESCE(EXCLUDED.email, chanikya_accounts.email),
+            avatar_url = COALESCE(EXCLUDED.avatar_url, chanikya_accounts.avatar_url),
+            last_seen_at = now()
+        RETURNING *
+        """,
+        name,
+        payload.role_type,
+        email,
+        sub,
+        avatar_url,
+    )
+    account = _serialize_account(row)
+    response.set_cookie(
+        SESSION_COOKIE,
+        sign_account_id(account["id"]),
+        max_age=180 * 24 * 60 * 60,
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="lax",
+    )
+    linked_sites = await _fetch_linked_sites(pool, "google", email, None)
+    return {
+        "signed_in": True,
+        "account": account,
+        "linked_businesses": linked_sites,
+        "detail": f"Signed in with Google as {account['display_name']}!",
+    }
+
+
+async def _fetch_linked_sites(pool: Any, channel: str | None, target: str | None, digest: str | None) -> list[dict[str, Any]]:
+    rows = await pool.fetch(
+        """
+        SELECT slug, trade_name, category, city, country, logo_url, template_key,
+               verification_level, sabha_membership_status, membership_applied_at, membership_review_note
+        FROM business_profiles
+        WHERE ($1 = 'phone' AND phone = $2 AND phone_verified = true)
+           OR ($1 IN ('email', 'google') AND lower(email) = lower($2))
+           OR ($3::text IS NOT NULL AND publishing_owner_digest = $3)
+        ORDER BY created_at DESC
+        LIMIT 12
+        """,
+        channel or "",
+        target or "",
+        digest,
+    )
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        if d.get("membership_applied_at") and hasattr(d["membership_applied_at"], "isoformat"):
+            d["membership_applied_at"] = d["membership_applied_at"].isoformat()
+        out.append(d)
+    return out
 
 
 def _serialize_account(row: Any) -> dict[str, Any]:
@@ -99,22 +216,11 @@ async def otp_login(payload: OtpLoginIn, request: Request, response: Response) -
         samesite="lax",
     )
 
-    linked_sites = await pool.fetch(
-        """
-        SELECT slug, trade_name, category, city, country, logo_url
-        FROM business_profiles
-        WHERE ($1 = 'phone' AND phone = $2 AND phone_verified = true)
-           OR ($1 = 'email' AND lower(email) = lower($2) AND email_verified = true)
-        ORDER BY created_at DESC
-        LIMIT 12
-        """,
-        payload.channel,
-        norm,
-    )
+    linked_sites = await _fetch_linked_sites(pool, payload.channel, norm, None)
     return {
         "signed_in": True,
         "account": account,
-        "linked_businesses": [dict(s) for s in linked_sites],
+        "linked_businesses": linked_sites,
         "detail": f"Welcome back, {account['display_name']}!",
     }
 
@@ -136,38 +242,19 @@ async def auth_me(request: Request) -> dict[str, Any]:
         if row:
             account = _serialize_account(row)
 
-    linked_rows: list[Any] = []
-    if account:
-        linked_rows = await pool.fetch(
-            """
-            SELECT slug, trade_name, category, city, country, logo_url
-            FROM business_profiles
-            WHERE ($1 = 'phone' AND phone = $2 AND phone_verified = true)
-               OR ($1 = 'email' AND lower(email) = lower($2) AND email_verified = true)
-               OR ($3::text IS NOT NULL AND publishing_owner_digest = $3)
-            ORDER BY created_at DESC
-            LIMIT 12
-            """,
-            account["channel"],
-            account["contact_target"],
-            digest,
-        )
-    elif digest:
-        linked_rows = await pool.fetch(
-            """
-            SELECT slug, trade_name, category, city, country, logo_url
-            FROM business_profiles
-            WHERE publishing_owner_digest = $1
-            ORDER BY created_at DESC
-            LIMIT 12
-            """,
+    linked_rows: list[dict[str, Any]] = []
+    if account or digest:
+        linked_rows = await _fetch_linked_sites(
+            pool,
+            account["channel"] if account else None,
+            account["contact_target"] if account else None,
             digest,
         )
 
     return {
         "signed_in": account is not None,
         "account": account,
-        "linked_businesses": [dict(r) for r in linked_rows],
+        "linked_businesses": linked_rows,
     }
 
 

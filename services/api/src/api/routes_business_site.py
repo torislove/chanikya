@@ -5,12 +5,12 @@ from __future__ import annotations
 import json
 import logging
 import re
+import uuid
 from typing import Any, Literal
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
-from shared_schemas.categories import resolve_category
 from shared_schemas.enums import normalize_country
 from shared_schemas.phones import normalize_phone
 from shared_schemas.refusals import assert_no_identity_numbers
@@ -22,6 +22,11 @@ from .listing_owner import (
     publishing_profile,
     read_owner_token,
     remember_owner,
+)
+from .onboarding_sync import (
+    persist_inline_proofs,
+    upsert_directory_listing,
+    validate_individual_work_proof,
 )
 from .routes_verify import verify_contact_token
 from .slug_guard import RESERVED_SLUGS
@@ -135,6 +140,8 @@ class BusinessSiteIn(BaseModel):
     ] | None = None
     phone_verification_token: str | None = Field(default=None, max_length=80)
     email_verification_token: str | None = Field(default=None, max_length=80)
+    work_proofs: list[dict[str, str]] = Field(default_factory=list, max_length=12)
+    has_pending_work_proofs: bool = False
     genuineness_accepted: bool = False
 
 
@@ -174,7 +181,7 @@ def _serialize_profile(row: Any) -> dict[str, Any]:
     for private_field in ("publishing_owner_digest", "claim_code_digest", "claim_expires_at"):
         data.pop(private_field, None)
     data["id"] = str(data["id"])
-    for ts in ("genuineness_accepted_at", "created_at", "updated_at"):
+    for ts in ("genuineness_accepted_at", "membership_applied_at", "membership_decided_at", "created_at", "updated_at"):
         if data.get(ts) is not None and hasattr(data[ts], "isoformat"):
             data[ts] = data[ts].isoformat()
     for jf in ("operating_hours", "extended_details", "country_verification", "social_links", "studio_config"):
@@ -265,6 +272,14 @@ async def create_site(payload: BusinessSiteIn, request: Request, response: Respo
         payload.extended_details,
         payload.country_verification,
         payload.social_links,
+        payload.work_proofs,
+    )
+    validate_individual_work_proof(
+        payload.entity_archetype,
+        payload.extended_details,
+        payload.country_verification,
+        payload.work_proofs,
+        payload.has_pending_work_proofs,
     )
 
     phone = normalize_phone(payload.phone, country) if payload.phone else None
@@ -275,6 +290,12 @@ async def create_site(payload: BusinessSiteIn, request: Request, response: Respo
 
     pool = _pool_or_503(request)
     token = read_owner_token(request) or new_owner_token()
+    claimed_biz_uuid: uuid.UUID | None = None
+    if payload.business_id:
+        try:
+            claimed_biz_uuid = uuid.UUID(str(payload.business_id))
+        except ValueError:
+            claimed_biz_uuid = None
     try:
         row = await pool.fetchrow(
             """
@@ -285,11 +306,13 @@ async def create_site(payload: BusinessSiteIn, request: Request, response: Respo
                 registry_authority, registry_id, operating_hours, payment_methods,
                 entity_archetype, state_region, landmark, lat, lon, service_mode,
                 secondary_phone, bilingual_name, extended_details, country_verification,
-                social_links, genuineness_accepted, genuineness_statement, publishing_owner_digest
+                social_links, genuineness_accepted, genuineness_statement, publishing_owner_digest,
+                sabha_membership_status, membership_applied_at, claimed_from_business_id
             )
             VALUES (
                 $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22::jsonb,$23,
-                $24,$25,$26,$27,$28,$29,$30,$31,$32::jsonb,$33::jsonb,$34::jsonb,true,$35,$36
+                $24,$25,$26,$27,$28,$29,$30,$31,$32::jsonb,$33::jsonb,$34::jsonb,true,$35,$36,
+                'pending', now(), $37
             )
             RETURNING *
             """,
@@ -329,6 +352,7 @@ async def create_site(payload: BusinessSiteIn, request: Request, response: Respo
             json.dumps({k: v.strip() for k, v in payload.social_links.items() if v and v.strip()}),
             GENUINENESS_STATEMENT,
             owner_digest(token),
+            claimed_biz_uuid,
         )
     except asyncpg.UniqueViolationError:
         raise HTTPException(status_code=409, detail="That business website URL slug is already taken.") from None
@@ -345,61 +369,27 @@ async def create_site(payload: BusinessSiteIn, request: Request, response: Respo
     chosen_template = payload.template_key or auto_template_for(
         payload.category, payload.business_type, payload.entity_archetype
     )
+    search_index = getattr(request.app.state, "search_index", None)
     try:
-        if linked_business_id is None and payload.lat is not None and payload.lon is not None:
-            ekind = (
-                "practitioner"
-                if payload.entity_archetype == "freelancer_pro"
-                else ("branch" if payload.entity_archetype == "branch" else "business")
-            )
-            cat_id = resolve_category(payload.category, country)
-            dir_level = "contact_verified" if (phone_verified or email_verified) else "self_listed"
-            biz_row = await pool.fetchrow(
-                """
-                INSERT INTO businesses (
-                    kind, name, name_local, description_owner, category_id, country, admin_area,
-                    city, suburb, postcode, address_line, landmark, location, phone_e164,
-                    website, verification_level
-                )
-                VALUES (
-                    $1::entity_kind, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-                    ST_SetSRID(ST_MakePoint($13, $14), 4326)::geography, $15, $16, $17::verification_level
-                )
-                RETURNING id
-                """,
-                ekind,
-                payload.trade_name.strip(),
-                payload.bilingual_name.strip() if payload.bilingual_name else None,
-                (payload.about or payload.tagline or "").strip()[:1000] or None,
-                cat_id,
-                country,
-                payload.state_region.strip() if payload.state_region else None,
-                payload.city.strip(),
-                payload.suburb.strip() if payload.suburb else None,
-                payload.postcode.strip() if payload.postcode else None,
-                payload.address_line.strip() if payload.address_line else None,
-                payload.landmark.strip() if payload.landmark else None,
-                float(payload.lon),
-                float(payload.lat),
-                phone,
-                f"/#/b/{slug}",
-                dir_level,
-            )
-            if biz_row and biz_row.get("id"):
-                linked_business_id = str(biz_row["id"])
-                if phone:
-                    await pool.execute(
-                        """
-                        INSERT INTO business_contacts (business_id, type, value, display_value, trust, source, is_primary, last_verified_at)
-                        VALUES ($1::uuid, 'phone', $2, $3, $4::contact_trust, 'owner_wizard', true, CASE WHEN $5 THEN now() ELSE NULL END)
-                        ON CONFLICT DO NOTHING
-                        """,
-                        linked_business_id,
-                        phone,
-                        payload.phone or phone,
-                        "direct_verified" if phone_verified else "unverified",
-                        phone_verified,
-                    )
+        await persist_inline_proofs(
+            pool,
+            row["id"],
+            payload.entity_archetype,
+            payload.extended_details,
+            payload.work_proofs,
+        )
+        linked_business_id = await upsert_directory_listing(
+            pool,
+            search_index,
+            payload,
+            slug,
+            country,
+            phone,
+            whatsapp,
+            phone_verified,
+            email_verified,
+            linked_business_id,
+        )
         if phone_verified or email_verified or linked_business_id or ver_level != "self_listed" or chosen_template != "modern_classic":
             updated = await pool.fetchrow(
                 """
@@ -433,9 +423,13 @@ async def create_site(payload: BusinessSiteIn, request: Request, response: Respo
     return {
         "site": profile,
         "business_id": linked_business_id,
+        "membership_status": profile.get("sabha_membership_status", "pending"),
         "website_route": f"/#/b/{slug}",
         "embed_script": f'<script src="{str(request.base_url).rstrip("/")}/embed/{slug}.js" async></script>',
-        "detail": "Business directory listing & hosted website published under the Genuineness Declaration.",
+        "detail": (
+            "Free website created & Chanikya Membership application received! Admin reviews within 24 hours; "
+            "meanwhile you can customize free templates, join Circles & Groups, pitch projects, and watch Sabha."
+        ),
     }
 
 

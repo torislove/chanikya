@@ -24,6 +24,8 @@ const PROXY_PATHS = [
   "/system",
   "/brand",
   "/media",
+  "/sabha",
+  "/varta",
   "/admin",
 ];
 

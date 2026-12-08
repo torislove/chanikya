@@ -12,11 +12,12 @@ import {
 } from "./api/adminClient";
 import { OverviewOpsPanel } from "./components/OverviewOpsPanel";
 import { BulkCleanerPanel } from "./components/BulkCleanerPanel";
+import { VerificationLegalPanel } from "./components/VerificationLegalPanel";
 
-type AdminSection = "ops" | "hygiene";
+type AdminSection = "ops" | "legal" | "hygiene";
 
 export function App() {
-  const [section, setSection] = useState<AdminSection>("ops");
+  const [section, setSection] = useState<AdminSection>("legal");
   const [serverUrl, setServerUrl] = useState(() => loadSavedServerUrl());
   const [customUrlDraft, setCustomUrlDraft] = useState(() => loadSavedServerUrl());
   const [urlError, setUrlError] = useState<string | null>(null);
@@ -66,9 +67,9 @@ export function App() {
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-base font-bold text-slate-900">Chanikya Zero-AI Operations Workbench</h1>
+              <h1 className="text-base font-bold text-slate-900">Chanikya Admin &amp; Legal Verification Workbench</h1>
               <p className="text-xs text-slate-500">
-                Subdomain Guard · FastAPI Telemetry · Deterministic Hygiene · Sabha Moderation
+                Global Website &amp; Registry Verifier · Subdomain Guard · Telemetry · Hygiene &amp; Vārtā Moderation
               </p>
             </div>
           </div>
@@ -145,6 +146,15 @@ export function App() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            onClick={() => setSection("legal")}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer ${
+              section === "legal" ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-700"
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4 text-amber-400" /> Legal, Websites &amp; Work Proofs
+          </button>
+          <button
+            type="button"
             onClick={() => setSection("ops")}
             className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer ${
               section === "ops" ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-700"
@@ -163,7 +173,13 @@ export function App() {
           </button>
         </div>
 
-        {section === "ops" ? <OverviewOpsPanel serverUrl={serverUrl} /> : <BulkCleanerPanel serverUrl={serverUrl} />}
+        {section === "legal" ? (
+          <VerificationLegalPanel serverUrl={serverUrl} />
+        ) : section === "ops" ? (
+          <OverviewOpsPanel serverUrl={serverUrl} />
+        ) : (
+          <BulkCleanerPanel serverUrl={serverUrl} />
+        )}
       </div>
     </div>
   );

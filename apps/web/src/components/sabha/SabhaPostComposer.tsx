@@ -6,7 +6,7 @@ import {
   AtSign,
   Bold,
   Camera,
-  Clapperboard,
+  Globe,
   Hash,
   Italic,
   List,
@@ -16,11 +16,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
 import { ListingClaimForm } from "../ListingClaimForm";
 import type { BusinessSiteProfile, StoreItem, SuggestItem } from "../../types";
 
-export type ComposerMode = "default" | "photo" | "video" | "promo" | "product";
+export type ComposerMode = "default" | "photo" | "import_url" | "promo" | "product";
 
 interface SabhaPostComposerProps {
   initialMode?: ComposerMode;
@@ -68,14 +69,14 @@ const QUICK_POST_TEMPLATES = [
   },
   {
     id: "video",
-    label: "Video Product Demo",
-    postType: "company_news",
-    promo: "Demo Live",
-    title: "Watch Live Factory Floor & Quality Check Reel",
-    price: "",
-    moq: "Custom Orders Open",
-    tags: "video-demo, quality-check",
-    body: "See our real machine tolerance, materials, and packaging process before ordering. Start an instant WebRTC video call from this post to inspect samples live.",
+    label: "Clinic / Work Update",
+    postType: "b2c_offer",
+    promo: "New Arrival",
+    title: "Fresh Appointments & Smile Care Showcase",
+    price: "Direct Booking",
+    moq: "Walk-in Welcome",
+    tags: "clinic-update, verified-care",
+    body: "See our latest dental & specialty care setups, equipment, and transparent consultation hours. Message directly on WhatsApp.",
   },
   {
     id: "service",
@@ -86,22 +87,23 @@ const QUICK_POST_TEMPLATES = [
     price: "₹1,500 / session",
     moq: "1 Appointment",
     tags: "consultation, advisory, verified-pro",
-    body: "Transparent fixed-fee consultation available in person or via built-in Chanikya HD video call with screen sharing.",
+    body: "Transparent fixed-fee consultation available in person or direct phone/WhatsApp.",
   },
   {
     id: "partner",
-    label: "Distributors / Hiring",
-    postType: "company_news",
-    promo: "Limited Stock",
+    label: "Distributors / Sourcing",
+    postType: "b2b_trade",
+    promo: "Wholesale Offer",
     title: "Seeking Regional Dealers, Distributors & Verified Suppliers",
     price: "Direct Margin",
     moq: "Territory Exclusive",
     tags: "distributors, b2b-partner, expansion",
-    body: "We are expanding city distribution partners and sourcing verified raw material OEMs. Add us to your Chanikya Circle or call us directly.",
+    body: "We are expanding city distribution partners and sourcing verified OEMs cleanly with zero middlemen.",
   },
 ];
 
 export function SabhaPostComposer({ initialMode = "default", onPublished, onCreateSite, onClose }: SabhaPostComposerProps) {
+  const { t } = useTranslation();
   const [sites, setSites] = useState<Pick<BusinessSiteProfile, "slug" | "trade_name" | "city">[]>([]);
   const [selectedSlug, setSelectedSlug] = useState("");
   const [storeItems, setStoreItems] = useState<StoreItem[]>([]);
@@ -119,7 +121,11 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
   }, []);
 
   const [postType, setPostType] = useState(
-    savedDraft.postType || (initialMode === "promo" ? "b2b_trade" : initialMode === "product" ? "b2c_offer" : "b2b_trade"),
+    savedDraft.postType === "b2c_offer" || savedDraft.postType === "b2b_trade"
+      ? savedDraft.postType
+      : initialMode === "promo"
+        ? "b2b_trade"
+        : "b2c_offer",
   );
   const [title, setTitle] = useState(savedDraft.title || "");
   const [tagsInput, setTagsInput] = useState(savedDraft.tags || "");
@@ -128,8 +134,15 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
   const [cityInput, setCityInput] = useState("");
   const [promoBadge, setPromoBadge] = useState(initialMode === "promo" ? "Wholesale Offer" : "");
   const [alsoStory, setAlsoStory] = useState(true);
+  const [externalUrl, setExternalUrl] = useState("");
+  const [importSiteInput, setImportSiteInput] = useState("");
+  const [importingUrl, setImportingUrl] = useState(false);
+  const [importedPhotos, setImportedPhotos] = useState<string[]>([]);
   const [photos, setPhotos] = useState<File[]>([]);
-  const [videoFile, setVideoFile] = useState<File | undefined>(undefined);
+  const [showSeo, setShowSeo] = useState(false);
+  const [seoTitle, setSeoTitle] = useState("");
+  const [seoDesc, setSeoDesc] = useState("");
+  const [customSlug, setCustomSlug] = useState("");
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionHits, setMentionHits] = useState<SuggestItem[]>([]);
   const [publishing, setPublishing] = useState(false);
@@ -247,45 +260,43 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
       .filter(Boolean);
 
     try {
-      const uploadedPhotos: string[] = [];
-      for (const file of photos.slice(0, 6)) {
+      const uploadedPhotos: string[] = [...importedPhotos];
+      for (const file of photos.slice(0, Math.max(0, 3 - uploadedPhotos.length))) {
         const up = await api.uploadSabhaPhoto(selectedSlug, file);
         uploadedPhotos.push(up.photo_url);
       }
 
-      let uploadedVideoUrl: string | null = null;
-      if (videoFile) {
-        const vidUp = await api.uploadSabhaVideo(selectedSlug, videoFile);
-        uploadedVideoUrl = vidUp.video_url;
-      }
-
       const fd = new FormData(e.currentTarget);
+      const finalMedia = uploadedPhotos.slice(0, 3);
       const res = await api.createPost({
         profile_slug: selectedSlug,
-        post_type: postType,
+        post_type: postType === "b2b_trade" ? "b2b_trade" : "b2c_offer",
         title: title.trim(),
         body: bodyText,
         city: cityInput.trim() || null,
         price_hint: priceHint.trim() || null,
         moq_hint: moqHint.trim() || null,
-        photo_url: uploadedPhotos[0] || null,
-        media_urls: uploadedPhotos,
-        video_url: uploadedVideoUrl,
+        photo_url: finalMedia[0] || null,
+        media_urls: finalMedia,
         promo_badge: promoBadge.trim() || null,
         linked_item_id: linkedItemId || null,
+        external_url: externalUrl.trim() || null,
         tags,
+        article_slug: customSlug.trim() || undefined,
+        seo_title: seoTitle.trim() || undefined,
+        seo_description: seoDesc.trim() || undefined,
+        seo_keywords: tags,
         genuineness_confirmed: fd.get("genuineness_confirmed") === "on",
       });
 
       if (alsoStory) {
-        const storyKind = uploadedVideoUrl ? "video" : promoBadge ? "promo" : linkedItemId ? "product" : "update";
+        const storyKind = promoBadge ? "promo" : linkedItemId ? "product" : "update";
         await api.createStory({
           profile_slug: selectedSlug,
           story_kind: storyKind,
           headline: title.trim().slice(0, 120),
           caption: promoBadge ? `${promoBadge} ${priceHint}`.trim() : undefined,
-          media_url: uploadedPhotos[0],
-          video_url: uploadedVideoUrl || undefined,
+          media_url: finalMedia[0],
         }).catch(() => undefined);
       }
 
@@ -296,9 +307,14 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
       setMoqHint("");
       setCityInput("");
       setLinkedItemId("");
+      setExternalUrl("");
+      setImportSiteInput("");
+      setImportedPhotos([]);
       setPhotos([]);
-      setVideoFile(undefined);
       setPromoBadge("");
+      setSeoTitle("");
+      setSeoDesc("");
+      setCustomSlug("");
       editor?.commands.clearContent();
       onPublished(res.detail);
     } catch (err) {
@@ -309,13 +325,34 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
     }
   };
 
+  const handleImportExternalUrl = async () => {
+    const raw = importSiteInput.trim();
+    if (!raw) return;
+    setImportingUrl(true);
+    setFormError(null);
+    try {
+      const imp = await api.importExternalUrl(raw);
+      if (imp.title) setTitle(imp.title);
+      if (imp.description) editor?.commands.setContent(`<p>${imp.description}</p>`);
+      if (imp.price_hint) setPriceHint(imp.price_hint);
+      if (imp.external_url) setExternalUrl(imp.external_url);
+      if (imp.photo_urls?.length) setImportedPhotos(imp.photo_urls.slice(0, 3));
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Could not import product details from that URL.");
+    } finally {
+      setImportingUrl(false);
+    }
+  };
+
+  const totalPhotoCount = importedPhotos.length + photos.length;
+
   return (
     <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[var(--brand-gold)]" />
           <h2 className="font-heading text-sm font-bold text-[var(--ink-primary)]">
-            Create Sabha Post, Video Reel, or Product Spotlight
+            Share Free Offer, Product or 3 Photos (Your Site or Free Chanikya Site)
           </h2>
         </div>
         <div className="flex items-center gap-3">
@@ -382,10 +419,28 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
             onChange={(e) => setPostType(e.target.value)}
             className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
           >
-            <option value="b2b_trade">B2B Trade / Wholesale / RFQ</option>
-            <option value="b2c_offer">B2C Storefront Deal / Launch</option>
-            <option value="company_news">Company News / Milestone</option>
+            <option value="b2c_offer">B2C Storefront Deal / Product (100% Free)</option>
+            <option value="b2b_trade">B2B Trade / Wholesale / RFQ (100% Free)</option>
           </select>
+
+          {/* Direct Product Importer from Their Own External Website */}
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-gold)] bg-[var(--bg-canvas)] p-2.5">
+            <Globe className="h-4 w-4 text-[var(--brand-gold)] shrink-0" />
+            <input
+              value={importSiteInput}
+              onChange={(e) => setImportSiteInput(e.target.value)}
+              placeholder="Paste product or page link from YOUR OWN website (https://yourstore.com/product)…"
+              className="flex-1 min-w-[200px] bg-transparent text-xs focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={importingUrl || !importSiteInput.trim()}
+              onClick={handleImportExternalUrl}
+              className="rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-ink)] disabled:opacity-50 cursor-pointer"
+            >
+              {importingUrl ? "Importing…" : t("sabha_btn_import_url", "Import from Your Own Website")}
+            </button>
+          </div>
 
           <input
             name="title"
@@ -394,8 +449,15 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
             maxLength={180}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Headline (e.g. Ready Stock: Stainless Steel CNC Valves — Live Factory Video)"
+            placeholder="Headline (e.g. Ready Stock: Stainless Steel Valves or Dental Package)"
             className="sm:col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm font-medium"
+          />
+
+          <input
+            value={externalUrl}
+            onChange={(e) => setExternalUrl(e.target.value)}
+            placeholder="Optional: Link button back to your own website (https://…)"
+            className="sm:col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs"
           />
 
           {storeItems.length > 0 && (
@@ -541,29 +603,28 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
           ))}
         </div>
 
-        {/* Rich Media Uploads + Previews */}
+        {/* Rich Media Uploads (Max 3 Compressed Photos, No Videos) */}
         <div className="flex flex-wrap items-center gap-2.5">
           <label className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--gold-ink)] cursor-pointer">
             <Camera className="h-3.5 w-3.5" />
-            <span>{photos.length > 0 ? `${photos.length} Photo(s) Ready` : "Add Photos (Carousel up to 6)"}</span>
+            <span>
+              {totalPhotoCount > 0 ? `${totalPhotoCount} / 3 Photo(s) Ready (Crisp WebP)` : "Add Photos (Up to 3 Photos)"}
+            </span>
             <input
               type="file"
               multiple
+              disabled={totalPhotoCount >= 3}
               accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setPhotos((prev) => [...prev, ...Array.from(e.target.files || [])].slice(0, 6))}
+              onChange={(e) => {
+                const avail = Math.max(0, 3 - importedPhotos.length);
+                setPhotos((prev) => [...prev, ...Array.from(e.target.files || [])].slice(0, avail));
+              }}
               className="hidden"
             />
           </label>
-          <label className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--border-gold)] cursor-pointer">
-            <Clapperboard className="h-3.5 w-3.5 text-[var(--brand-gold)]" />
-            <span>{videoFile ? `Reel: ${videoFile.name}` : "Upload Video Reel (MP4 / WEBM)"}</span>
-            <input
-              type="file"
-              accept="video/mp4,video/webm"
-              onChange={(e) => setVideoFile(e.target.files?.[0])}
-              className="hidden"
-            />
-          </label>
+          <span className="text-[11px] text-[var(--ink-muted)]">
+            Compressed cleanly to crisp WebP on server — 100% free, zero quality loss.
+          </span>
           <label className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] cursor-pointer ml-auto">
             <input
               type="checkbox"
@@ -571,20 +632,33 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
               onChange={(e) => setAlsoStory(e.target.checked)}
               className="accent-[var(--accent)]"
             />
-            Also highlight in Live Business Stories
+            Also highlight in Stories
           </label>
         </div>
 
-        {photoPreviews.length > 0 && (
+        {(importedPhotos.length > 0 || photoPreviews.length > 0) && (
           <div className="flex flex-wrap gap-2">
+            {importedPhotos.map((u, idx) => (
+              <div key={u} className="relative h-20 w-24 overflow-hidden rounded-xl border border-[var(--border-gold)]">
+                <img src={u} alt={`Imported ${idx + 1}`} className="h-full w-full object-cover" />
+                <button
+                  type="button"
+                  aria-label={`Remove imported ${idx + 1}`}
+                  onClick={() => setImportedPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                  className="absolute right-1 top-1 rounded-full bg-black/75 p-0.5 text-white cursor-pointer"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
             {photoPreviews.map((p, idx) => (
-              <div key={p.url} className="relative h-16 w-16 overflow-hidden rounded-xl border border-[var(--border-gold)]">
+              <div key={p.url} className="relative h-20 w-24 overflow-hidden rounded-xl border border-[var(--border-gold)]">
                 <img src={p.url} alt={p.name} className="h-full w-full object-cover" />
                 <button
                   type="button"
                   aria-label={`Remove ${p.name}`}
                   onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
-                  className="absolute right-0.5 top-0.5 rounded-full bg-black/75 p-0.5 text-white cursor-pointer"
+                  className="absolute right-1 top-1 rounded-full bg-black/75 p-0.5 text-white cursor-pointer"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -593,15 +667,32 @@ export function SabhaPostComposer({ initialMode = "default", onPublished, onCrea
           </div>
         )}
 
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowSeo((v) => !v)}
+            className="text-[11px] font-semibold text-[var(--gold-ink)] hover:underline cursor-pointer"
+          >
+            {showSeo ? "▾ Hide Google & Search Meta Tags (Auto-generated by default)" : "▸ Optional: Customize Google Search Slug & Meta Tags"}
+          </button>
+          {showSeo && (
+            <div className="grid gap-2 sm:grid-cols-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs">
+              <input value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} maxLength={120} placeholder="Custom Google Title (optional)" className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5" />
+              <input value={customSlug} onChange={(e) => setCustomSlug(e.target.value)} maxLength={100} placeholder="Custom /sabha/slug (optional)" className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5 font-mono" />
+              <input value={seoDesc} onChange={(e) => setSeoDesc(e.target.value)} maxLength={240} placeholder="Custom Search Description (optional)" className="sm:col-span-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-1.5" />
+            </div>
+          )}
+        </div>
+
         <label className="flex items-start gap-2.5 rounded-xl border border-[var(--border-gold)] bg-[var(--accent-soft)] p-3 text-xs cursor-pointer">
           <input type="checkbox" name="genuineness_confirmed" required className="mt-0.5 accent-[var(--accent)]" />
           <span>
-            <strong>Genuineness Confirmation:</strong> I confirm this business post is genuine, truthful, and accurately reflects our real products, services, or company news.
+            <strong>Genuineness Confirmation:</strong> I confirm this offer or product post is genuine and truthful.
           </span>
         </label>
 
         <button type="submit" disabled={publishing} className="min-h-10 rounded-full bg-[var(--accent)] px-6 py-2 text-xs font-bold text-[var(--accent-ink)] cursor-pointer">
-          {publishing ? "Publishing…" : "Publish to Chanikya Sabha"}
+          {publishing ? "Publishing Free…" : t("sabha_btn_post_free", "Publish Free in Sabha")}
         </button>
       </form>
 

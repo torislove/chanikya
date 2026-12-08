@@ -22,7 +22,7 @@ const BROWSE_ROUTES: Partial<Record<WebSearchMode, string>> = {
   sites: "/sites",
   showcase: "/showcase",
   products: "/sites",
-  news: "/feed",
+  news: "/varta",
 };
 
 const SUGGESTION_KIND: Partial<Record<WebSearchMode, SuggestItem["kind"]>> = {
@@ -36,15 +36,17 @@ const SUGGESTION_KIND: Partial<Record<WebSearchMode, SuggestItem["kind"]>> = {
 
 const LIQUID_DOCK_BUTTONS: Array<{
   id: GlassSheetId;
-  label: string;
-  tag?: string;
+  key: string;
+  tagKey: string;
+  fallbackLabel: string;
+  fallbackTag: string;
   icon: typeof Compass;
 }> = [
-  { id: "dock_discover", label: "Discover & Save", tag: "In-Browser", icon: Compass },
-  { id: "dock_stores", label: "Websites & Quotes", tag: "60s Build", icon: Store },
-  { id: "dock_sabha", label: "Sabha & Peer Pods", tag: "5-15 Pods", icon: Users },
-  { id: "dock_launchpad", label: "Launchpad & Bounties", icon: Rocket },
-  { id: "dock_trust", label: "Trust Grader & Embed", tag: "X-Ray", icon: ShieldCheck },
+  { id: "dock_discover", key: "dock_discover", tagKey: "dock_discover_tag", fallbackLabel: "Find & Save", fallbackTag: "Works Offline", icon: Compass },
+  { id: "dock_stores", key: "dock_stores", tagKey: "dock_stores_tag", fallbackLabel: "Free Websites", fallbackTag: "Ready in 60s", icon: Store },
+  { id: "dock_sabha", key: "dock_sabha", tagKey: "dock_sabha_tag", fallbackLabel: "Free Offers Feed", fallbackTag: "Up to 3 Photos", icon: Users },
+  { id: "dock_launchpad", key: "dock_launchpad", tagKey: "dock_launchpad_tag", fallbackLabel: "Pitch & Showcase", fallbackTag: "With Photos", icon: Rocket },
+  { id: "dock_trust", key: "dock_trust", tagKey: "dock_trust_tag", fallbackLabel: "Verify Any Site", fallbackTag: "Trust Check", icon: ShieldCheck },
 ];
 
 export function HomePage() {
@@ -75,7 +77,11 @@ export function HomePage() {
     const q = text.trim();
     const locSuffix = userLocation ? `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : "";
     if (!q) {
-      if (scope === "b2c" || scope === "b2b") {
+      if (scope === "news") {
+      navigate(`/varta?q=${encodeURIComponent(q)}`);
+      return;
+    }
+    if (scope === "b2c" || scope === "b2b") {
         navigate(`/search?mode=${scope}${userLocation ? `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : ""}`);
         return;
       }
@@ -85,6 +91,10 @@ export function HomePage() {
         return;
       }
       navigate(`/search${userLocation ? `?lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : ""}`);
+      return;
+    }
+    if (scope === "news") {
+      navigate(`/varta?q=${encodeURIComponent(q)}`);
       return;
     }
     if (scope === "b2c" || scope === "b2b") {
@@ -137,7 +147,7 @@ export function HomePage() {
               className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-6 py-2.5 text-xs font-bold text-[var(--accent-ink)] shadow-sm hover:opacity-95 hover:scale-[1.02] transition cursor-pointer"
             >
               <Search className="h-3.5 w-3.5" />
-              <span>Search Chanikya</span>
+              <span>{t("search_button", "Search")}</span>
             </button>
             <button
               type="button"
@@ -145,15 +155,21 @@ export function HomePage() {
               className="liquid-glass-pill inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5 text-[var(--brand-gold)]" />
-              <span>Create a free listing</span>
+              <span>{t("cta_create_site", "Create Free Website")}</span>
             </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] text-[var(--ink-secondary)]">
+            <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1">{t("guide_home_1", "1. Search any clinic, shop, or supplier")}</span>
+            <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1">{t("guide_home_2", "2. Call or WhatsApp directly — 0% fee")}</span>
+            <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1">{t("guide_home_3", "3. Create your free website in 60 seconds")}</span>
           </div>
         </div>
 
-        {/* Simplified 5-Button Liquid Glass Quick Dock — Each Opens Big */}
+        {/* Simplified 5-Button Liquid Glass Quick Dock — Beginner Friendly */}
         <section aria-label="Chanikya Workspace Dock" className="mx-auto flex w-full max-w-4xl flex-col items-center space-y-2.5 pt-3 text-center">
           <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--gold-ink)]">
-            Zero Commissions · Tap any Liquid Glass workspace to open
+            {t("benefits_zero_fee", "0% Commissions · Direct Call & WhatsApp · Free Websites & Photo Offers")}
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             {LIQUID_DOCK_BUTTONS.map((btn) => {
@@ -166,16 +182,16 @@ export function HomePage() {
                   className="liquid-glass-pill inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
                 >
                   <Icon className="h-3.5 w-3.5 text-[var(--brand-gold)] shrink-0" />
-                  <span>{btn.label}</span>
+                  <span>{t(btn.key, btn.fallbackLabel)}</span>
                   {btn.id === "dock_launchpad" && launches.length > 0 ? (
                     <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--accent)] px-2 py-0.5 font-mono-tabular text-[10px] font-bold text-[var(--accent-ink)]">
                       <ArrowUp className="h-2.5 w-2.5" /> {launches.length} Live
                     </span>
-                  ) : btn.tag ? (
+                  ) : (
                     <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--gold-ink)]">
-                      {btn.tag}
+                      {t(btn.tagKey, btn.fallbackTag)}
                     </span>
-                  ) : null}
+                  )}
                 </button>
               );
             })}

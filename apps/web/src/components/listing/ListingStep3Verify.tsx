@@ -62,12 +62,13 @@ export interface Step3State {
 }
 
 interface ListingStep3VerifyProps {
+  archetype?: "business" | "freelancer_pro" | "branch";
   countryConfig: CountryConfig;
   state: Step3State;
   onChange: (patch: Partial<Step3State>) => void;
 }
 
-export function ListingStep3Verify({ countryConfig, state, onChange }: ListingStep3VerifyProps) {
+export function ListingStep3Verify({ archetype = "business", countryConfig, state, onChange }: ListingStep3VerifyProps) {
   const [photoCategory, setPhotoCategory] = useState<PhotoCategory>("storefront_exterior");
   const [photoCaption, setPhotoCaption] = useState("");
   const [proofType, setProofType] = useState<BusinessProofType>("business_registration");
@@ -316,12 +317,19 @@ export function ListingStep3Verify({ countryConfig, state, onChange }: ListingSt
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-ink">
             <FileCheck2 className="w-4 h-4 text-gold" />
-            Business Proofs of Any Kind (Licenses, Certificates, Storefront Signboard, Brochures)
+            {archetype === "freelancer_pro"
+              ? "Proof of Work & Practice Credentials (Required for Individuals) *"
+              : "Business Proofs of Any Kind (Licenses, Certificates, Storefront Signboard, Brochures)"}
           </div>
           <span className="text-[11px] text-ink-dim">{state.proofs.length} attached</span>
         </div>
+        {archetype === "freelancer_pro" && (
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+            <strong>Mandatory for Individual Practitioners &amp; Freelancers:</strong> Attach at least one proof of work below (certificate, client portfolio link, practice license ID, or completed-work sample) so Chanikya Admin can verify your credentials.
+          </div>
+        )}
         <p className="text-xs text-ink-dim">
-          Attach any commercial proof (Image or PDF up to 10 MB, or official link). Please redact personal IDs or bank account numbers before uploading.
+          Attach any proof (Image or PDF up to 10 MB, or external portfolio/registry URL). Please redact personal IDs or bank account numbers before uploading.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">

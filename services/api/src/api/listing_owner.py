@@ -67,7 +67,10 @@ async def signed_in_account(pool: Any, request: Request) -> dict[str, Any] | Non
     account_id = read_account_id(request)
     if not account_id or pool is None:
         return None
-    row = await pool.fetchrow("SELECT id, channel, contact_target FROM chanikya_accounts WHERE id = $1::uuid", account_id)
+    row = await pool.fetchrow(
+        "SELECT id, channel, contact_target, email FROM chanikya_accounts WHERE id = $1::uuid",
+        account_id,
+    )
     return dict(row) if row else None
 
 
@@ -80,6 +83,8 @@ async def can_manage_site(pool: Any, request: Request, row: Any) -> bool:
     ch = acc.get("channel")
     target = str(acc.get("contact_target") or "")
     if ch == "phone" and row.get("phone_verified") and row.get("phone") == target:
+        return True
+    if ch == "google" and row.get("email") and str(row["email"]).lower() == str(acc.get("email") or target).lower():
         return True
     return bool(ch == "email" and row.get("email_verified") and row.get("email") and str(row["email"]).lower() == target.lower())
 
@@ -96,7 +101,8 @@ async def publishing_profile(request: Request, slug: str):
     if token is not None:
         profile = await pool.fetchrow(
             """
-            SELECT id, slug, trade_name, category, city, country
+            SELECT id, slug, trade_name, category, city, country,
+                   sabha_membership_status, membership_applied_at, membership_review_note
             FROM business_profiles
             WHERE slug = $1 AND publishing_owner_digest = $2
             """,
@@ -110,17 +116,19 @@ async def publishing_profile(request: Request, slug: str):
     if acc:
         profile = await pool.fetchrow(
             """
-            SELECT id, slug, trade_name, category, city, country
+            SELECT id, slug, trade_name, category, city, country,
+                   sabha_membership_status, membership_applied_at, membership_review_note
             FROM business_profiles
             WHERE slug = $1
               AND (
                 ($2 = 'phone' AND phone_verified = true AND phone = $3)
                 OR ($2 = 'email' AND email_verified = true AND lower(email) = lower($3))
+                OR ($2 = 'google' AND lower(email) = lower($3))
               )
             """,
             slug.lower(),
             acc["channel"],
-            acc["contact_target"],
+            acc.get("email") or acc["contact_target"],
         )
         if profile is not None:
             return pool, profile

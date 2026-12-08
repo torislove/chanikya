@@ -9,6 +9,7 @@ import {
   PaginationBar,
 } from "../components/BusinessDiscoveryCard";
 import { BusinessDrawer } from "../components/BusinessDrawer";
+import { buildOnboardingUrl } from "../utils/onboardingPrefill";
 import type { BusinessCard, CategoryItem, PillarItem, SearchMode } from "../types";
 
 export function SearchPage() {
@@ -332,11 +333,16 @@ export function SearchPage() {
                 query={q}
                 city={city}
                 onAddBusiness={(name, targetCity, archetype) => {
-                  const qp = new URLSearchParams();
-                  if (name) qp.set("name", name);
-                  if (targetCity) qp.set("city", targetCity);
-                  if (archetype && archetype !== "business") qp.set("archetype", archetype);
-                  navigate(`/add?${qp.toString()}`);
+                  navigate(
+                    buildOnboardingUrl({
+                      name,
+                      city: targetCity || city,
+                      country: filterCountry || (country !== "ALL" ? country : undefined),
+                      category: category || undefined,
+                      query: q,
+                      archetype,
+                    }),
+                  );
                 }}
               />
             </div>
@@ -406,9 +412,14 @@ export function SearchPage() {
                     onToggleSave={() => toggleSaveBusiness(card)}
                     onOpenXray={openXrayFor}
                     onClaimBusiness={(c) => {
-                      const qp = new URLSearchParams({ name: c.name });
-                      if (c.city || city) qp.set("city", c.city || city);
-                      navigate(`/add?${qp.toString()}`);
+                      navigate(
+                        buildOnboardingUrl({
+                          card: c,
+                          query: q,
+                          category: category || undefined,
+                          city: c.city || city,
+                        }),
+                      );
                     }}
                   />
                 ))}
@@ -430,11 +441,16 @@ export function SearchPage() {
                 query={q}
                 city={city}
                 onAddBusiness={(name, targetCity, archetype) => {
-                  const qp = new URLSearchParams();
-                  if (name) qp.set("name", name);
-                  if (targetCity) qp.set("city", targetCity);
-                  if (archetype && archetype !== "business") qp.set("archetype", archetype);
-                  navigate(`/add?${qp.toString()}`);
+                  navigate(
+                    buildOnboardingUrl({
+                      name,
+                      city: targetCity || city,
+                      country: filterCountry || (country !== "ALL" ? country : undefined),
+                      category: category || undefined,
+                      query: q,
+                      archetype,
+                    }),
+                  );
                 }}
               />
             </div>

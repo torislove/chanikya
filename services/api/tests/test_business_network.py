@@ -594,7 +594,7 @@ def test_sabha_publishing_requires_the_listing_owner() -> None:
 
     post = {
         "profile_slug": "owner-listing",
-        "post_type": "company_news",
+        "post_type": "b2c_offer",
         "title": "A public business update",
         "body": "The company has opened a second office.",
         "genuineness_confirmed": True,

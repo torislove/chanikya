@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowUpRight,
   Camera,
   CheckCircle2,
-  Clapperboard,
+  Globe,
   LogIn,
   LogOut,
   Megaphone,
@@ -14,7 +15,6 @@ import {
   Store,
   Tag,
   Users,
-  Video,
   X,
 } from "lucide-react";
 import { api } from "../api/client";
@@ -29,28 +29,28 @@ import { AddToCircleModal, CirclesPanel } from "../components/sabha/CirclesPanel
 import { INTEREST_OPTIONS, InterestPickerModal } from "../components/sabha/InterestPickerModal";
 import { SabhaPostCard } from "../components/sabha/SabhaPostCard";
 import { type ComposerMode, SabhaPostComposer } from "../components/sabha/SabhaPostComposer";
+import { MembershipWelcomeBanner } from "../components/sabha/MembershipWelcomeBanner";
 import { StoriesStrip } from "../components/sabha/StoriesStrip";
 import { VideoCallModal } from "../components/sabha/VideoCallModal";
-import type { BusinessPost, BusinessStory, ChanikyaAccount, ChanikyaCircle } from "../types";
+import type { BusinessPost, BusinessStory, ChanikyaAccount, ChanikyaCircle, LinkedBusinessSummary } from "../types";
 
 const FEED_MODES = [
   { id: "all", label: "Explore All" },
   { id: "for_you", label: "For You" },
   { id: "products", label: "Shared Products" },
-  { id: "videos", label: "Video Reels" },
   { id: "promotions", label: "Promotions" },
 ] as const;
 
 type FeedMode = (typeof FEED_MODES)[number]["id"] | "circle";
 
 const POST_TABS = [
-  { id: "", label: "All Types" },
-  { id: "b2b_trade", label: "B2B Trade & RFQs" },
-  { id: "b2c_offer", label: "B2C Deals" },
-  { id: "company_news", label: "News" },
+  { id: "", label: "All Free Posts" },
+  { id: "b2c_offer", label: "B2C Deals (Free)" },
+  { id: "b2b_trade", label: "B2B Trade & RFQs (Free)" },
 ];
 
 export function BusinessFeedPage() {
+  const { t } = useTranslation();
   const { activeTab, country, navigate } = useAppState();
   const routeQuery = useMemo(() => new URLSearchParams(activeTab.route.split("?")[1]), [activeTab.route]);
   const postId = routeQuery.get("post");
@@ -59,7 +59,7 @@ export function BusinessFeedPage() {
 
   const subscriberId = useMemo(() => getSubscriberId(), []);
   const [account, setAccount] = useState<ChanikyaAccount | null>(null);
-  const [linkedCount, setLinkedCount] = useState(0);
+  const [linkedBusinesses, setLinkedBusinesses] = useState<LinkedBusinessSummary[]>([]);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showInterestsModal, setShowInterestsModal] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -96,7 +96,7 @@ export function BusinessFeedPage() {
     api.authMe()
       .then((res) => {
         setAccount(res.account);
-        setLinkedCount(res.linked_businesses.length);
+        setLinkedBusinesses(res.linked_businesses || []);
       })
       .catch(() => undefined);
   }, []);
@@ -163,7 +163,13 @@ export function BusinessFeedPage() {
     overscan: 6,
   });
 
+  const hasApprovedMember = linkedBusinesses.some((b) => (b.sabha_membership_status || "approved") === "approved");
+
   const openQuickCompose = (preset: ComposerMode) => {
+    if (!hasApprovedMember) {
+      setFormMsg("To post in Chanikya Sabha, apply for Free Membership above (Admin approves within 24 hours). Meanwhile, watch Sabha, join Circles & Groups, pitch projects, and customize your free website!");
+      return;
+    }
     setComposerMode(preset);
     setShowCompose(true);
   };
@@ -238,23 +244,16 @@ export function BusinessFeedPage() {
       <header className="flex flex-wrap items-end justify-between gap-5 rounded-3xl bg-[var(--workspace-obsidian)] px-6 py-6 text-[var(--workspace-pearl)] sm:px-8 sm:py-8">
         <div>
           <div className="mb-2 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--brand-gold)]">
-            <Megaphone aria-hidden="true" className="h-4 w-4" /> Chanikya Sabha · Business Social Network
+            <Megaphone aria-hidden="true" className="h-4 w-4" /> {t("sabha_hero_badge", "CHANIKYA SABHA · 100% FREE COMMUNITY & OFFERS")}
           </div>
           <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-            Products, Reels, Circles &amp; Live Deals
+            {t("sabha_hero_title", "Share Photos, Products & Direct Offers Free")}
           </h1>
-          <p className="mt-1.5 max-w-xl text-xs leading-relaxed opacity-80">
-            Follow verified businesses, watch factory &amp; store video reels, build trusted Circles, and launch built-in HD video calls.
+          <p className="mt-1.5 max-w-xl text-xs leading-relaxed opacity-85">
+            {t("sabha_hero_explain", "Post up to 3 crisp photos for free — share items from your own external website or your free Chanikya website.")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void startInstantCall("Chanikya Business Desk Video Call")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-black/40 px-4 py-2 text-xs font-semibold text-white hover:bg-black/60 cursor-pointer"
-          >
-            <Video className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Instant Video Call
-          </button>
           <button
             type="button"
             onClick={() => setShowInterestsModal(true)}
@@ -265,19 +264,28 @@ export function BusinessFeedPage() {
           <button
             type="button"
             aria-expanded={showCompose}
-            onClick={() => setShowCompose(!showCompose)}
+            onClick={() => (showCompose ? setShowCompose(false) : openQuickCompose("default"))}
             className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-ink)] cursor-pointer"
           >
             {showCompose ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {showCompose ? "Close" : "Post Update / Reel"}
+            {showCompose ? "Close" : t("sabha_btn_post_free", "Publish Free in Sabha")}
           </button>
         </div>
       </header>
 
-      {/* Instagram-style Business Stories & Gold Reels Strip */}
       <StoriesStrip stories={stories} onNavigate={navigate} />
 
-      {/* Rich Post / Reel / Promo Composer */}
+      {!hasApprovedMember && (
+        <MembershipWelcomeBanner
+          account={account}
+          country={country}
+          linkedBusinesses={linkedBusinesses}
+          onNavigate={navigate}
+          onOpenAuth={() => setShowAuthModal(true)}
+        />
+      )}
+
+      {/* Rich Facebook-style Free Photo & Product Composer */}
       {showCompose && (
         <SabhaPostComposer
           initialMode={composerMode}
@@ -322,19 +330,19 @@ export function BusinessFeedPage() {
                   </button>
                 </div>
                 <div className="text-[11px] font-semibold text-[var(--brand-gold)]">
-                  {account.role_type} · {linkedCount} verified site(s)
+                  {account.role_type} · {linkedBusinesses.length} linked site(s)
                 </div>
               </>
             ) : (
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-[var(--ink-primary)]">1-Tap Sign In with Mobile or Email</p>
-                <p className="text-[11px] text-[var(--ink-muted)]">Sync your Circles, Interests, and Websites across every browser.</p>
+                <p className="text-xs font-semibold text-[var(--ink-primary)]">1-Tap Google, Mobile or Email</p>
+                <p className="text-[11px] text-[var(--ink-muted)]">Zero business form required to search, save, watch Sabha &amp; join Circles.</p>
                 <button
                   type="button"
                   onClick={() => setShowAuthModal(true)}
                   className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-2 text-xs font-bold text-[var(--accent-ink)] cursor-pointer"
                 >
-                  <LogIn className="h-3.5 w-3.5" /> Sign In / Verify OTP
+                  <LogIn className="h-3.5 w-3.5" /> Sign In (Google / OTP)
                 </button>
               </div>
             )}
@@ -361,7 +369,6 @@ export function BusinessFeedPage() {
                 >
                   {m.id === "for_you" && <Sparkles className="h-3.5 w-3.5" />}
                   {m.id === "products" && <Package className="h-3.5 w-3.5" />}
-                  {m.id === "videos" && <Clapperboard className="h-3.5 w-3.5" />}
                   {m.id === "promotions" && <Tag className="h-3.5 w-3.5" />}
                   <span>{m.label}</span>
                   {m.id === "for_you" && subscribedCats.length + followedSlugs.length > 0 && (
@@ -408,7 +415,7 @@ export function BusinessFeedPage() {
                 onClick={() => openQuickCompose("default")}
                 className="w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-input)] px-4 py-2.5 text-left text-sm text-[var(--ink-muted)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)] transition cursor-pointer"
               >
-                Share a product, factory video reel, deal, or B2B RFQ with Chanikya Sabha…
+                {t("sabha_quick_prompt", "What are you offering today? Add up to 3 crisp photos or paste a product link…")}
               </button>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -416,35 +423,28 @@ export function BusinessFeedPage() {
                   onClick={() => openQuickCompose("photo")}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold hover:border-[var(--border-gold)] cursor-pointer"
                 >
-                  <Camera className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Photos
+                  <Camera className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> 3 Photos (Free)
                 </button>
                 <button
                   type="button"
-                  onClick={() => openQuickCompose("video")}
+                  onClick={() => openQuickCompose("import_url")}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold hover:border-[var(--border-gold)] cursor-pointer"
                 >
-                  <Clapperboard className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Video Reel
+                  <Globe className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> From Your Website
                 </button>
                 <button
                   type="button"
                   onClick={() => openQuickCompose("product")}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold hover:border-[var(--border-gold)] cursor-pointer"
                 >
-                  <Package className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Tag Product
+                  <Package className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Free Site Product
                 </button>
                 <button
                   type="button"
                   onClick={() => openQuickCompose("promo")}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-semibold hover:border-[var(--border-gold)] cursor-pointer"
                 >
-                  <Tag className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Promo / RFQ
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void startInstantCall("Chanikya Live Business Call")}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--gold-ink)] cursor-pointer ml-auto"
-                >
-                  <Video className="h-3.5 w-3.5" /> Live Video Call
+                  <Tag className="h-3.5 w-3.5 text-[var(--brand-gold)]" /> Deal / B2B RFQ
                 </button>
               </div>
             </div>
@@ -696,6 +696,14 @@ export function BusinessFeedPage() {
           }}
         />
       )}
+
+      <footer className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-3 text-[11px] text-[var(--ink-muted)]">
+        <span className="font-semibold text-[var(--ink-secondary)]">Chanikya Sabha Open Feeds (100% Free · Direct Trade):</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <a href="/sabha/rss.xml" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--brand-gold)] underline">Sabha RSS 2.0 Feed</a>
+          <a href="/sabha/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--brand-gold)] underline">Offers XML Sitemap</a>
+        </div>
+      </footer>
     </div>
   );
 }

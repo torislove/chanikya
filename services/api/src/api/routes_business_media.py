@@ -82,7 +82,7 @@ def _sanitize_image(raw: bytes) -> tuple[bytes, str, str]:
                 img = img.convert("RGB")
             img.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
             out = io.BytesIO()
-            img.save(out, format="WEBP", quality=86, method=4)
+            img.save(out, format="WEBP", quality=88, method=6)
             return out.getvalue(), ".webp", "image/webp"
     except Exception:  # noqa: BLE001
         raise HTTPException(

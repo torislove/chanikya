@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Compass, Grid2X2, MapPin, Search, Sparkles } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import type { AllCategoryItem } from "../types";
 
 export function CategoriesPage() {
+  const { t } = useTranslation();
   const { country, navigate } = useAppState();
   const [filterQ, setFilterQ] = useState("");
   const [cityTarget, setCityTarget] = useState("Guntur");
@@ -70,10 +72,10 @@ export function CategoriesPage() {
               <Grid2X2 className="h-3.5 w-3.5" /> {items.length} Business Categories · {activeCountry}
             </div>
             <h1 className="font-heading text-2xl font-bold text-[var(--ink-primary)]">
-              Browse Every Trade, Store &amp; Specialist
+              {t("cat_hero_title", "Browse Every Trade, Clinic & Supplier")}
             </h1>
             <p className="text-xs text-[var(--ink-muted)]">
-              Pick any city or town below, choose a category card, and launch instant discovery across verified local listings.
+              {t("cat_hero_explain", "Enter your town/city below and tap any trade or specialty chip to find contacts instantly.")}
             </p>
           </div>
         </div>

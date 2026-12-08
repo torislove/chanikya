@@ -11,10 +11,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from shared_schemas.enums import normalize_country
 from shared_schemas.phones import normalize_phone
 
+from .routes_admin_verify import router as verify_admin_router
 from .showcase import refusal_in_text
 from .slug_guard import RESERVED_SLUGS, deterministic_editorial_clean, validate_subdomain_slug
 
 router = APIRouter(tags=["admin_and_subdomains"])
+router.include_router(verify_admin_router)
 
 ALLOWED_ADMIN_EMAILS = {
     email.strip().lower()

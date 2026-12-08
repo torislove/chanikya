@@ -4,7 +4,7 @@
  * before direct-to-Cloudflare-R2 presigned PUT upload.
  */
 
-const MAX_WIDTH = 1200;
+const MAX_WIDTH = 1600;
 const MAX_BYTES = 500 * 1024;
 
 interface CompressMsg {
@@ -28,7 +28,7 @@ self.onmessage = async (event: MessageEvent<CompressMsg>) => {
     ctx.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
 
-    let quality = 0.84;
+    let quality = 0.88;
     let blob = await canvas.convertToBlob({ type: "image/webp", quality });
 
     while (blob.size > maxBytes && quality > 0.32) {

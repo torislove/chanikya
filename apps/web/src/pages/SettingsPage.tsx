@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Moon, Settings as SettingsIcon, Shield, Sun } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
@@ -12,6 +13,7 @@ const REFUSED = [
 ];
 
 export function SettingsPage() {
+  const { t } = useTranslation();
   const { theme, setTheme, navigate } = useAppState();
   const [status, setStatus] = useState<{ api: string; meilisearch: string; redis: string } | null>(null);
   const [pulse, setPulse] = useState<PulseData | null>(null);
@@ -27,7 +29,7 @@ export function SettingsPage() {
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
           <SettingsIcon className="h-4 w-4" /> Settings
         </div>
-        <h1 className="mt-1 font-heading text-2xl font-bold">Appearance, Privacy &amp; System Status</h1>
+        <h1 className="mt-1 font-heading text-2xl font-bold">{t("settings_hero_title", "App Language, Country & Privacy Settings")}</h1>
       </div>
 
       {/* Pure Light (White) & Dark (Black) Toggle Only */}

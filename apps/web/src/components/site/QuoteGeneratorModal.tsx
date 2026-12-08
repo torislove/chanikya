@@ -38,7 +38,7 @@ export function QuoteGeneratorModal({ buyerName, buyerContact, lines, notes, onC
         `- ${l.title} (${l.seller}): ${l.qty} ${l.unit} × ${l.unitPrice != null ? `${l.currency} ${l.unitPrice}` : "Quote"}`,
     ),
     subtotal > 0 ? `Subtotal: ${currency} ${subtotal.toLocaleString()} + ${taxPct}% Tax (${currency} ${taxAmount.toLocaleString()}) = ${currency} ${grandTotal.toLocaleString()}` : "Custom Quotation Requested",
-    `Valid for ${validityDays} days · 0% Commission via Chanikya Business Browser`,
+    `Valid for ${validityDays} days · 0% Commission via Chanikya App`,
   ].join("\n");
 
   const copySummary = () => {

@@ -441,13 +441,20 @@ export function ListingStep1Core({
       {/* Category & Summary */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-ink-dim mb-1">Category (Search 86+ or type custom) *</label>
+          <label className="block text-xs font-medium text-ink-dim mb-1">
+            Category (Auto-detected from search, or pick/type any) *
+          </label>
           <input
             value={state.categoryQuery}
             onChange={(e) => onChange({ categoryQuery: e.target.value, selectedCategory: "" })}
             placeholder="e.g. Dentists, CNC Machining, Spices, CA…"
             className="w-full px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-ink"
           />
+          {state.categoryQuery.trim().length >= 2 && (
+            <div className="mt-1.5 text-[11px] text-emerald-500 font-medium">
+              Auto-Category Active: <strong>{state.selectedCategory || state.categoryQuery.trim()}</strong> (saved &amp; indexed automatically)
+            </div>
+          )}
           {categories.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-2">
               {categories.slice(0, 6).map((cat) => (

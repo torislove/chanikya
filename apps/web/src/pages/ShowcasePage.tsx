@@ -1,10 +1,86 @@
 import React, { useEffect, useState } from "react";
-import { ArrowUp, ExternalLink, Globe, Link2, Plus, Rocket, Upload, Video } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { ArrowUp, Camera, ExternalLink, Globe, Link2, Plus, Rocket, Upload, Video } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { VerificationBadge, formatCountry } from "../components/Badges";
 import { VideoCallModal } from "../components/sabha/VideoCallModal";
 import type { ShowcaseSummary } from "../types";
+
+const PITCH_EXAMPLES = [
+  {
+    id: "saas",
+    label: "SaaS Billing App",
+    handle: "ledgerpulse-in",
+    category_tag: "saas_app",
+    profile_type: "business",
+    display_name: "LedgerPulse GST & Billing",
+    city: "Bengaluru",
+    headline: "1-click GST invoicing & inventory sync for Indian shops & clinics",
+    pitch_summary: "Saves 12 hrs/week on billing & WhatsApp payment reminders. 30-day free pilot.",
+    bio: "Built for neighborhood retail stores, dental hospitals, and SME wholesalers. Works smoothly offline and online.",
+    skills: "React, Offline Billing, GSTIN, WhatsApp API",
+    cover: "/images/examples/saas-app-pitch.svg",
+  },
+  {
+    id: "dental",
+    label: "Dental Studio Portfolio",
+    handle: "smilecraft-guntur",
+    category_tag: "consulting_pro",
+    profile_type: "professional",
+    display_name: "Dr. Ananya Dental & Implant Studio",
+    city: "Guntur",
+    headline: "3D Guided Dental Implants, Aligners & Painless Root Canal Care",
+    pitch_summary: "12+ years MDS experience, transparent treatment pricing & same-day digital scans.",
+    bio: "Helping families across Guntur, Brodipet & Vijayawada get specialist dental care with direct booking.",
+    skills: "Implantology, Orthodontics, Digital Smile Design",
+    cover: "/images/examples/dental-clinic.webp",
+  },
+  {
+    id: "cnc",
+    label: "CNC Workshop",
+    handle: "deccan-5axis-cnc",
+    category_tag: "hardware_maker",
+    profile_type: "business",
+    display_name: "Deccan Precision 5-Axis CNC",
+    city: "Pune",
+    headline: "ISO 9001 Stainless Valve & Aerospace Component Manufacturing",
+    pitch_summary: "Zero-defect precision batch machining · MOQ 50 pcs · Global export ready.",
+    bio: "Precision CNC turning and 5-axis milling facility delivering rapid prototypes and production runs.",
+    skills: "5-Axis CNC, SS316 Valves, ISO 9001, CAD/CAM",
+    cover: "/images/examples/cnc-workshop.webp",
+  },
+  {
+    id: "bakery",
+    label: "Artisan Bakery",
+    handle: "harvest-oven-hyd",
+    category_tag: "indie_app",
+    profile_type: "business",
+    display_name: "Harvest Oven Artisan Bakery",
+    city: "Hyderabad",
+    headline: "Fresh Sourdough, Corporate Gift Hampers & Custom Celebrations",
+    pitch_summary: "Same-day local delivery & bulk B2B cafe pastries for offices & events.",
+    bio: "Handcrafted fresh pastries baked daily with natural butter and zero preservatives.",
+    skills: "Corporate Gifting, Sourdough, Same-Day Delivery",
+    cover: "/images/examples/local-bakery.webp",
+  },
+];
+
+function fallbackCoverFor(categoryTag?: string | null): string {
+  switch (categoryTag) {
+    case "saas_app":
+    case "ai_tool":
+      return "/images/examples/saas-app-pitch.svg";
+    case "hardware_maker":
+      return "/images/examples/cnc-workshop.webp";
+    case "consulting_pro":
+      return "/images/examples/dental-clinic.webp";
+    case "design_agency":
+      return "/images/examples/local-bakery.webp";
+    default:
+      return "/images/examples/pro-portfolio.webp";
+  }
+}
 
 const LAUNCH_CATEGORIES = [
   { id: "", label: "All Launches & Makers" },
@@ -17,6 +93,7 @@ const LAUNCH_CATEGORIES = [
 ];
 
 export function ShowcasePage() {
+  const { t } = useTranslation();
   const { activeTab, navigate, country } = useAppState();
   const initialQ = new URLSearchParams(activeTab.route.split("?")[1] || "").get("q") || "";
   const [profiles, setProfiles] = useState<ShowcaseSummary[]>([]);
@@ -26,6 +103,17 @@ export function ShowcasePage() {
   const [showCreate, setShowCreate] = useState(false);
   const [activeCall, setActiveCall] = useState<{ roomId: string; title: string } | null>(null);
 
+  const [pitchHandle, setPitchHandle] = useState("");
+  const [pitchCat, setPitchCat] = useState("saas_app");
+  const [pitchType, setPitchType] = useState("business");
+  const [pitchName, setPitchName] = useState("");
+  const [pitchCity, setPitchCity] = useState("");
+  const [pitchHeadline, setPitchHeadline] = useState("");
+  const [pitchSummary, setPitchSummary] = useState("");
+  const [pitchBio, setPitchBio] = useState("");
+  const [pitchSkills, setPitchSkills] = useState("");
+  const [pitchCoverPreset, setPitchCoverPreset] = useState("/images/examples/saas-app-pitch.svg");
+  const [pitchCoverFile, setPitchCoverFile] = useState<File | undefined>(undefined);
   const [createdHandle, setCreatedHandle] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [linkStatus, setLinkStatus] = useState<string | null>(null);
@@ -49,22 +137,26 @@ export function ShowcasePage() {
     const fd = new FormData(e.currentTarget);
     try {
       const created = await api.createShowcase({
-        handle: String(fd.get("handle") || "").trim().toLowerCase(),
-        profile_type: String(fd.get("profile_type") || "business"),
-        category_tag: String(fd.get("category_tag") || "indie_app"),
-        display_name: String(fd.get("display_name") || "").trim(),
+        handle: pitchHandle.trim().toLowerCase(),
+        profile_type: pitchType,
+        category_tag: pitchCat,
+        display_name: pitchName.trim(),
         country: String(fd.get("country") || "").trim().toUpperCase(),
-        city: String(fd.get("city") || "").trim() || null,
+        city: pitchCity.trim() || null,
         primary_phone: String(fd.get("primary_phone") || "").trim() || null,
-        headline: String(fd.get("headline") || "").trim() || null,
-        pitch_summary: String(fd.get("pitch_summary") || "").trim() || null,
+        headline: pitchHeadline.trim() || null,
+        pitch_summary: pitchSummary.trim() || null,
         live_url: String(fd.get("live_url") || "").trim() || null,
-        bio: String(fd.get("bio") || "").trim() || null,
-        skills: String(fd.get("skills") || "")
+        cover_image_url: pitchCoverPreset || null,
+        bio: pitchBio.trim() || null,
+        skills: pitchSkills
           .split(",")
           .map((s) => s.trim())
           .filter(Boolean),
       });
+      if (pitchCoverFile) {
+        await api.uploadShowcaseMedia(created.handle, pitchCoverFile).catch(() => undefined);
+      }
       setCreatedHandle(created.handle);
       loadProfiles();
     } catch (err) {
@@ -86,13 +178,13 @@ export function ShowcasePage() {
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[var(--workspace-obsidian)] p-6 sm:p-8 text-[var(--workspace-pearl)]">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--brand-gold)]">
-            <Rocket className="h-4 w-4" /> Chanikya Launchpad · Free Indie Apps, Startups &amp; Pro Portfolios
+            <Rocket className="h-4 w-4" /> {t("pitch_hero_badge", "PITCH & APPS SHOWCASE · FREE WITH PHOTOS")}
           </div>
           <h1 className="mt-1.5 font-heading text-2xl sm:text-4xl font-bold">
-            Pitch your apps, work &amp; services — get buyers free
+            {t("pitch_hero_title", "Show Your Work, App, Clinic or Factory With Photos")}
           </h1>
-          <p className="mt-1.5 max-w-2xl text-xs sm:text-sm opacity-80">
-            100% organic discovery. Launch SaaS apps, AI tools, design studios, or student projects, collect upvotes, run live screen-share demos via HD Video Call, and convert leads with 0% commission.
+          <p className="mt-1.5 max-w-2xl text-xs sm:text-sm opacity-85">
+            {t("pitch_hero_explain", "Pick a 1-click beginner example below or upload your cover photo and start getting customers free.")}
           </p>
         </div>
         <button
@@ -100,7 +192,7 @@ export function ShowcasePage() {
           onClick={() => setShowCreate(!showCreate)}
           className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2.5 text-xs font-bold text-[var(--accent-ink)] cursor-pointer shrink-0"
         >
-          <Plus className="h-4 w-4" /> {showCreate ? "Hide Pitch Builder" : "Launch Your App / Work"}
+          <Plus className="h-4 w-4" /> {showCreate ? "Hide Pitch Builder" : t("pitch_btn_launch", "Pitch Your Work / App")}
         </button>
       </header>
 
@@ -147,36 +239,79 @@ export function ShowcasePage() {
         </div>
       </div>
 
-      {/* Launch / Pitch Builder */}
+      {/* Visual 1-Click Beginner Pitch Examples + Pre-Launch Cover Photo */}
       {showCreate && (
         <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-5 space-y-4">
-          <h2 className="font-heading text-base font-bold">Pitch a Free App, Product, Studio or Portfolio</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-heading text-base font-bold">Pitch a Free App, Clinic, Factory or Work Portfolio With Photos</h2>
+            <span className="text-xs font-semibold text-[var(--brand-gold)]">{t("pitch_load_example", "Try Beginner Example:")}</span>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {PITCH_EXAMPLES.map((ex) => (
+              <button
+                key={ex.id}
+                type="button"
+                onClick={() => {
+                  setPitchHandle(`${ex.handle}-${Math.floor(100 + Math.random() * 899)}`);
+                  setPitchCat(ex.category_tag);
+                  setPitchType(ex.profile_type);
+                  setPitchName(ex.display_name);
+                  setPitchCity(ex.city);
+                  setPitchHeadline(ex.headline);
+                  setPitchSummary(ex.pitch_summary);
+                  setPitchBio(ex.bio);
+                  setPitchSkills(ex.skills);
+                  setPitchCoverPreset(ex.cover);
+                }}
+                className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-left hover:border-[var(--border-gold)] transition cursor-pointer"
+              >
+                <img src={ex.cover} alt={ex.label} className="h-24 w-full object-cover" />
+                <div className="p-2 text-xs font-semibold text-[var(--ink-primary)]">+ Load {ex.label}</div>
+              </button>
+            ))}
+          </div>
+
           <form onSubmit={handleCreate} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-3">
-              <input name="handle" required minLength={3} maxLength={40} placeholder="Unique @handle (e.g. my-saas)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-              <select name="category_tag" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs">
+              <input name="handle" required minLength={3} maxLength={40} value={pitchHandle} onChange={(e) => setPitchHandle(e.target.value)} placeholder="Unique @handle (e.g. my-saas)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+              <select name="category_tag" value={pitchCat} onChange={(e) => setPitchCat(e.target.value)} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs">
                 {LAUNCH_CATEGORIES.filter((c) => c.id).map((c) => (
                   <option key={c.id} value={c.id}>{c.label}</option>
                 ))}
               </select>
-              <select name="profile_type" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs">
-                <option value="business">Startup / Business</option>
-                <option value="professional">Indie Maker / Freelancer</option>
+              <select name="profile_type" value={pitchType} onChange={(e) => setPitchType(e.target.value)} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs">
+                <option value="business">Startup / Business / Clinic</option>
+                <option value="professional">Indie Maker / Freelancer / Pro</option>
                 <option value="student_researcher">Student / Researcher</option>
               </select>
-              <input name="display_name" required maxLength={120} placeholder="App / Studio / Your Name *" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+              <input name="display_name" required maxLength={120} value={pitchName} onChange={(e) => setPitchName(e.target.value)} placeholder="App / Studio / Clinic Name *" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
               <input name="country" required maxLength={2} defaultValue={country === "ALL" ? "IN" : country} placeholder="Country (IN)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs uppercase" />
-              <input name="city" placeholder="City" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-              <input name="live_url" placeholder="Live App / Demo URL (https://…)" className="sm:col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+              <input name="city" value={pitchCity} onChange={(e) => setPitchCity(e.target.value)} placeholder="City" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+              <input name="live_url" placeholder="Live App / Website URL (https://…)" className="sm:col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
               <input name="primary_phone" placeholder="WhatsApp / Contact (+91…)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
             </div>
-            <input name="headline" maxLength={160} placeholder="1-line Elevator Pitch (e.g. Offline GST billing copilot for kirana & wholesalers)" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-            <input name="pitch_summary" maxLength={320} placeholder="Why customers love it / key metric (e.g. Saves 12 hrs/week · Free pilot available)" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-            <textarea name="bio" maxLength={2000} rows={3} placeholder="Describe what you built, who it helps, pricing/pilot offer, and achievements…" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
-            <input name="skills" placeholder="Stack & tags comma-separated (React, AI, GST Billing, Figma)" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-xs">
+              <img src={pitchCoverPreset} alt="Cover preview" className="h-14 w-24 rounded-lg object-cover border border-[var(--border-gold)] shrink-0" />
+              <div className="flex-1 space-y-1.5 min-w-[200px]">
+                <div className="font-semibold text-[var(--ink-primary)]">Cover Photo for Your Pitch Card</div>
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1 font-semibold text-[var(--gold-ink)] cursor-pointer">
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>{pitchCoverFile ? pitchCoverFile.name : "Upload Your Photo / Screenshot"}</span>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPitchCoverFile(e.target.files?.[0])} className="hidden" />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <input name="headline" maxLength={160} value={pitchHeadline} onChange={(e) => setPitchHeadline(e.target.value)} placeholder="1-line Elevator Pitch (e.g. Offline GST billing copilot for shops & clinics)" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+            <input name="pitch_summary" maxLength={320} value={pitchSummary} onChange={(e) => setPitchSummary(e.target.value)} placeholder="Why customers love it / key result (e.g. Saves 12 hrs/week · Free pilot available)" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+            <textarea name="bio" maxLength={2000} rows={3} value={pitchBio} onChange={(e) => setPitchBio(e.target.value)} placeholder="Describe what you built or offer, who it helps, pricing, and experience…" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+            <input name="skills" value={pitchSkills} onChange={(e) => setPitchSkills(e.target.value)} placeholder="Tags comma-separated (React, Dental Implants, GST Billing, CNC)" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
             {formError && <div className="rounded-xl border border-[var(--bad)] bg-[var(--bad-soft)] p-2.5 text-xs text-[var(--bad)]">{formError}</div>}
             <button type="submit" className="rounded-full bg-[var(--accent)] px-6 py-2 text-xs font-bold text-[var(--accent-ink)] cursor-pointer">
-              Launch Live on Chanikya
+              Publish Pitch With Photo (Free)
             </button>
           </form>
 
@@ -259,7 +394,16 @@ export function ShowcasePage() {
       {profiles.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {profiles.map((p) => (
-            <article key={p.handle} className="flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 hover:border-[var(--border-gold)] transition space-y-3.5">
+            <article key={p.handle} className="flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] hover:border-[var(--border-gold)] transition">
+              <button type="button" onClick={() => navigate(`/u/${p.handle}`)} className="block w-full aspect-[16/9] overflow-hidden bg-[var(--bg-canvas)] cursor-pointer">
+                <img
+                  src={p.cover_url || fallbackCoverFor(p.category_tag)}
+                  alt={p.display_name}
+                  className="h-full w-full object-cover hover:scale-[1.02] transition"
+                  loading="lazy"
+                />
+              </button>
+              <div className="p-5 flex-1 flex flex-col justify-between space-y-3.5">
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <button type="button" onClick={() => navigate(`/u/${p.handle}`)} className="text-start cursor-pointer">
@@ -335,6 +479,7 @@ export function ShowcasePage() {
                     </a>
                   )}
                 </div>
+              </div>
               </div>
             </article>
           ))}

@@ -16,7 +16,6 @@ import {
   Sun,
   UserCheck,
   Users,
-  X,
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
@@ -34,11 +33,12 @@ const COUNTRIES = [
 ];
 
 const NAV_LINKS = [
-  { route: "/search", key: "nav_businesses", fallback: "Businesses" },
-  { route: "/categories", key: "nav_categories", fallback: "Categories" },
-  { route: "/sites", key: "nav_sites", fallback: "Websites & Stores" },
-  { route: "/feed", key: "nav_sabha", fallback: "Chanikya Sabha" },
-  { route: "/showcase", key: "nav_launchpad", fallback: "Launchpad" },
+  { route: "/search", key: "nav_businesses", fallback: "Find Businesses" },
+  { route: "/categories", key: "nav_categories", fallback: "All Trades" },
+  { route: "/sites", key: "nav_sites", fallback: "Free Websites" },
+  { route: "/feed", key: "nav_sabha", fallback: "Offers & Feed" },
+  { route: "/varta", key: "nav_varta", fallback: "News (Vārtā)" },
+  { route: "/showcase", key: "nav_launchpad", fallback: "Pitch & Apps" },
   { route: "/groups", key: "nav_groups", fallback: "Groups" },
   { route: "/jobs", key: "nav_jobs", fallback: "Jobs" },
   { route: "/vault", key: "nav_vault", fallback: "Saved" },
@@ -51,13 +51,8 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
     toggleTheme,
     country,
     setCountry,
-    tabs,
-    activeTabId,
     activeTab,
     navigate,
-    openNewTab,
-    closeTab,
-    switchTab,
     xrayOpen,
     setXrayOpen,
     setCommandOpen,
@@ -125,7 +120,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
                 Chanikya
               </span>
               <span className="hidden xl:block text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--ink-muted)] mt-0.5">
-                Business Browser
+                Business &amp; Pro App
               </span>
             </div>
           </button>
@@ -172,14 +167,20 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              title={account ? `Signed in as ${account.display_name}` : "Sign in with Mobile or Email OTP"}
+              title={account ? `Signed in as ${account.display_name}` : "Sign in with Google, Email, or Mobile"}
               className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                 account
                   ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--brand-gold)]"
                   : "border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)]"
               }`}
             >
-              {account ? <UserCheck className="h-3.5 w-3.5" /> : <LogIn className="h-3.5 w-3.5" />}
+              {account?.avatar_url ? (
+                <img src={account.avatar_url} alt="" className="h-4 w-4 rounded-full object-cover" />
+              ) : account ? (
+                <UserCheck className="h-3.5 w-3.5" />
+              ) : (
+                <LogIn className="h-3.5 w-3.5" />
+              )}
               <span>{account ? account.display_name.split(" ")[0] : "Sign In"}</span>
             </button>
 
@@ -270,53 +271,6 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </div>
-
-        {/* Persistent Multi-Tab Business Browser Workspace Bar */}
-        <div className="hidden md:flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-1 overflow-x-auto">
-          <div className="flex items-center gap-1.5 min-w-0">
-            {tabs.map((tab) => {
-              const active = tab.id === activeTabId;
-              return (
-                <div
-                  key={tab.id}
-                  className={`flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs max-w-[190px] transition ${
-                    active
-                      ? "border-[var(--border-gold)] bg-[var(--bg-canvas)] font-semibold text-[var(--ink-primary)] shadow-xs"
-                      : "border-transparent text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  <button type="button" onClick={() => switchTab(tab.id)} className="truncate cursor-pointer">
-                    {tab.title}
-                  </button>
-                  {tabs.length > 1 && (
-                    <button
-                      type="button"
-                      aria-label={`Close ${tab.title}`}
-                      onClick={() => closeTab(tab.id)}
-                      className="opacity-50 hover:opacity-100 cursor-pointer"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => openNewTab("/")}
-              title="Open New Browser Tab"
-              aria-label="New Tab"
-              className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[var(--border-subtle)] px-2 py-1 text-[11px] font-medium text-[var(--ink-muted)] hover:border-[var(--border-gold)] hover:text-[var(--gold-ink)] cursor-pointer"
-            >
-              <Plus className="h-3 w-3" /> Tab
-            </button>
-          </div>
-          <div className="flex items-center gap-1.5 text-[11px] shrink-0">
-            <button type="button" onClick={() => openNewTab("/showcase", "Indie Launchpad")} className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-0.5 font-medium text-[var(--ink-secondary)] hover:border-[var(--border-gold)] cursor-pointer">
-              <Rocket className="h-3 w-3 text-[var(--brand-gold)]" /> Pitch Indie App
-            </button>
-          </div>
-        </div>
       </header>
 
       <main id="main-content" className="relative flex-1 min-h-0 overflow-hidden pb-14 lg:pb-0">{children}</main>
@@ -327,11 +281,11 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
         className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-chrome)]/95 backdrop-blur-md px-2 py-1 lg:hidden"
       >
         {[
-          { route: "/search", label: "Search", icon: Building2 },
-          { route: "/feed", label: "Sabha", icon: Megaphone },
-          { route: "/groups", label: "Pods", icon: Users },
-          { route: "/showcase", label: "Launchpad", icon: Rocket, accent: true },
-          { route: "/vault", label: "Saved", icon: Bookmark },
+          { route: "/search", label: t("nav_businesses", "Search"), icon: Building2 },
+          { route: "/feed", label: t("nav_sabha", "Offers"), icon: Megaphone },
+          { route: "/groups", label: t("nav_groups", "Groups"), icon: Users },
+          { route: "/showcase", label: t("nav_launchpad", "Pitch"), icon: Rocket, accent: true },
+          { route: "/vault", label: t("nav_vault", "Saved"), icon: Bookmark },
         ].map((item) => {
           const Icon = item.icon;
           const active = item.route === "/feed" ? currentPath === "/feed" : currentPath.startsWith(item.route.split("?")[0]);

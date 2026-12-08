@@ -16,6 +16,7 @@ import type {
   GroupMember,
   GroupThread,
   JobItem,
+  LinkedBusinessSummary,
   OmniResponse,
   OsmAddress,
   PhotoQuota,
@@ -300,12 +301,28 @@ export const api = {
     post<{ comment: SabhaComment }>("/api/v1/feed/" + encodeURIComponent(postId) + "/comments", payload),
   createPost: (payload: Record<string, unknown>) =>
     post<{ post: BusinessPost; detail: string }>("/api/v1/feed", payload),
+  importExternalUrl: (url: string) =>
+    post<{ title: string; description: string; price_hint?: string | null; external_url: string; photo_urls: string[] }>(
+      "/api/v1/feed/import-url",
+      { url },
+    ),
   // Seamless OTP Account, Visual Icon Interests, Circles, Business Stories & WebRTC Video Calls
+  authProviders: () =>
+    request<{ google_enabled: boolean; google_client_id: string | null; otp_enabled: boolean }>(
+      "/api/v1/auth/providers",
+    ),
+  googleLogin: (payload: { credential: string; role_type?: "buyer" | "business" | "professional" }) =>
+    post<{
+      signed_in: boolean;
+      account: ChanikyaAccount;
+      linked_businesses: LinkedBusinessSummary[];
+      detail: string;
+    }>("/api/v1/auth/google", payload),
   authMe: () =>
     request<{
       signed_in: boolean;
       account: ChanikyaAccount | null;
-      linked_businesses: Array<{ slug: string; trade_name: string; category: string; city: string; country: string; logo_url?: string | null }>;
+      linked_businesses: LinkedBusinessSummary[];
     }>("/api/v1/auth/me"),
   otpLogin: (payload: {
     channel: "phone" | "email";
@@ -319,7 +336,7 @@ export const api = {
     post<{
       signed_in: boolean;
       account: ChanikyaAccount;
-      linked_businesses: Array<{ slug: string; trade_name: string; category: string; city: string; country: string }>;
+      linked_businesses: LinkedBusinessSummary[];
       detail: string;
     }>("/api/v1/auth/otp-login", payload),
   saveInterests: async (interests: string[], subscriber_id?: string) => {
@@ -522,4 +539,34 @@ export const api = {
     ),
   allCategories: (params?: { country?: string; q?: string }) =>
     request<AllCategoriesResponse>("/api/v1/categories/all", { params }),
+  vartaPricing: () =>
+    request<{ brand: string; sanskrit: string; fee_inr: number; currency: string; sabha_free: boolean }>(
+      "/api/v1/varta/pricing",
+    ),
+  vartaCheckout: (payload: {
+    profile_slug: string;
+    article_kind?: "news" | "event" | "press_release" | "product_launch";
+    payment_channel?: "upi_qr" | "razorpay" | "stripe" | "card" | "sandbox_upi";
+    payment_reference?: string;
+    event_date?: string;
+    event_venue?: string;
+  }) =>
+    post<{ order_id: string; status: string; amount_inr: number; payment_reference: string; detail: string }>(
+      "/api/v1/varta/checkout",
+      payload,
+    ),
+  vartaFeed: (params?: { country?: string; q?: string; limit?: number; include_expired?: boolean; profile_slug?: string }) =>
+    request<{ total: number; articles: BusinessPost[] }>("/api/v1/varta/feed", { params }),
+  vartaArticle: (slugOrId: string) =>
+    request<{ article: BusinessPost }>(`/api/v1/varta/article/${encodeURIComponent(slugOrId)}`),
+  vartaPublish: (payload: Record<string, unknown>) =>
+    post<{ post: BusinessPost; article: BusinessPost; expiry_days: number; expires_at?: string; detail: string }>(
+      "/api/v1/varta/publish",
+      payload,
+    ),
+  vartaRenew: (postId: string, payload: { profile_slug: string; varta_order_id: string }) =>
+    post<{ ok: boolean; expires_at: string; renewed_count: number; detail: string }>(
+      `/api/v1/varta/article/${encodeURIComponent(postId)}/renew`,
+      payload,
+    ),
 };

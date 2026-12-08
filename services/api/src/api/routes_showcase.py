@@ -59,6 +59,7 @@ class ProfileIn(BaseModel):
     category_tag: Literal["indie_app", "saas_app", "ai_tool", "design_agency", "hardware_maker", "consulting_pro"] = "indie_app"
     live_url: str | None = Field(default=None, max_length=500)
     pitch_summary: str | None = Field(default=None, max_length=320)
+    cover_image_url: str | None = Field(default=None, max_length=500)
 
 
 class LinkIn(BaseModel):
@@ -128,7 +129,19 @@ async def list_showcase(
         SELECT handle, profile_type::text, display_name, headline, country, city,
                verification_level::text, skills, availability, whatsapp_enabled, placement,
                category_tag, live_url, pitch_summary, upvotes,
-               COALESCE(help_signal, 'none') AS help_signal, help_topic
+               COALESCE(help_signal, 'none') AS help_signal, help_topic,
+               COALESCE(
+                   cover_image_url,
+                   (
+                       SELECT '/media/' || sm.storage_key
+                       FROM showcase_media sm
+                       WHERE sm.profile_id = showcase_profiles.id
+                         AND sm.kind = 'image'
+                         AND sm.state = 'approved'
+                       ORDER BY sm.created_at DESC
+                       LIMIT 1
+                   )
+               ) AS cover_url
         FROM showcase_profiles
         WHERE {where}
         ORDER BY upvotes DESC, (verification_level <> 'self_listed') DESC,
@@ -174,6 +187,17 @@ async def create_profile(payload: ProfileIn, request: Request) -> dict[str, Any]
         except ShowcaseError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
 
+    clean_cover_url: str | None = None
+    if payload.cover_image_url and payload.cover_image_url.strip():
+        raw_cover = payload.cover_image_url.strip()
+        if raw_cover.startswith(("/images/", "/media/")):
+            clean_cover_url = raw_cover[:500]
+        else:
+            try:
+                clean_cover_url = safe_public_url(raw_cover)[:500]
+            except ShowcaseError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from None
+
     phone = None
     if payload.primary_phone:
         phone = normalize_phone(payload.primary_phone, country)
@@ -184,8 +208,8 @@ async def create_profile(payload: ProfileIn, request: Request) -> dict[str, Any]
             INSERT INTO showcase_profiles
                 (handle, profile_type, display_name, headline, bio, country, city, pincode,
                  primary_phone, whatsapp_enabled, public_email, registry_id_masked,
-                 skills, availability, category_tag, live_url, pitch_summary, is_published)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,true)
+                 skills, availability, category_tag, live_url, pitch_summary, cover_image_url, is_published)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,true)
             RETURNING id, handle, verification_level
             """,
             handle,
@@ -205,6 +229,7 @@ async def create_profile(payload: ProfileIn, request: Request) -> dict[str, Any]
             payload.category_tag,
             clean_live_url,
             payload.pitch_summary.strip() if payload.pitch_summary else None,
+            clean_cover_url,
         )
     except asyncpg.UniqueViolationError:
         raise HTTPException(status_code=409, detail="that handle is already taken") from None

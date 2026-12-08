@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Bookmark,
   Building2,
@@ -17,13 +18,13 @@ import type { VaultFolder } from "../types";
 const FOLDERS: VaultFolder[] = ["All", "Suppliers", "Quotes", "Indie Makers", "Hiring"];
 
 export function VaultPage() {
+  const { t } = useTranslation();
   const {
     vault,
     toggleSaveBusiness,
     setSavedBusinessMeta,
     removeBookmark,
     navigate,
-    openNewTab,
     openXrayFor,
   } = useAppState();
   const [activeFolder, setActiveFolder] = useState<VaultFolder>("All");
@@ -39,13 +40,13 @@ export function VaultPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-gold)]">
-            <Bookmark className="h-4 w-4" /> In-Browser Saved Collections
+            <Bookmark className="h-4 w-4" /> Saved App Library
           </div>
           <h1 className="mt-1 font-heading text-2xl font-bold">
-            Your saved businesses, makers &amp; bookmarks
+            {t("vault_hero_title", "Your Saved Businesses, Notes & Offline App Data")}
           </h1>
           <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            Organized privately inside Chanikya Browser — zero spreadsheets, zero third-party syncing.
+            Organized privately on your device inside Chanikya App — zero third-party tracking or paid ads.
           </p>
         </div>
 
@@ -259,7 +260,7 @@ export function VaultPage() {
               >
                 <button
                   type="button"
-                  onClick={() => openNewTab(bm.route, bm.title)}
+                  onClick={() => navigate(bm.route)}
                   className="min-w-0 text-left cursor-pointer group"
                 >
                   <div className="flex items-center gap-1 text-xs font-bold text-[var(--ink-primary)] group-hover:underline truncate">
