@@ -3,6 +3,12 @@ name: build-all
 # Simultaneous 4-Platform Tauri v2 Releases + Auto-Sync to /downloads & Admin Panel
 on:
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Backend API Origin URL"
+        default: "https://chanikya.co.in"
+        required: true
+        type: string
   push:
     tags:
       - "v*"
@@ -12,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VITE_API_BASE_URL: ${{ vars.CHANIKYA_API_BASE_URL || 'https://chanikya.co.in' }}
+  VITE_API_BASE_URL: ${{ inputs.api_base_url || 'https://chanikya.co.in' }}
 
 jobs:
   windows:
@@ -40,14 +46,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
-        run: |
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_UPDATER_PUBKEY" ]; then
-            npx tauri build --ci --bundles nsis,msi --features updater \
-              --config "{\"bundle\":{\"createUpdaterArtifacts\":true},\"plugins\":{\"updater\":{\"pubkey\":\"$TAURI_UPDATER_PUBKEY\",\"endpoints\":[\"$VITE_API_BASE_URL/api/v1/updates/desktop/{{target}}/{{arch}}/{{current_version}}\"]}}}"
-          else
-            npx tauri build --ci --bundles nsis,msi
-          fi
+        run: npx tauri build --ci --bundles nsis,msi
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installers
@@ -84,14 +83,8 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: |
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_UPDATER_PUBKEY" ]; then
-            npx tauri build --ci --bundles appimage,deb,rpm --features updater \
-              --config "{\"bundle\":{\"createUpdaterArtifacts\":true},\"plugins\":{\"updater\":{\"pubkey\":\"$TAURI_UPDATER_PUBKEY\",\"endpoints\":[\"$VITE_API_BASE_URL/api/v1/updates/desktop/{{target}}/{{arch}}/{{current_version}}\"]}}}"
-          else
-            npx tauri build --ci --bundles appimage,deb,rpm
-          fi
+          npx tauri build --ci --bundles appimage,deb,rpm
       - uses: actions/upload-artifact@v4
         with:
           name: linux-bundles
@@ -129,11 +122,11 @@ jobs:
       - name: Build APK and AAB
         working-directory: apps/shell
         env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           npx tauri android init --ci || true
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > src-tauri/gen/android/upload-keystore.jks
@@ -223,7 +216,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ADMIN_TOKEN: ${{ secrets.CHANIKYA_ADMIN_TOKEN }}
-          ADMIN_EMAIL: ${{ vars.CHANIKYA_ADMIN_EMAIL || 'manojkadiyala8@gmail.com' }}
+          ADMIN_EMAIL: manojkadiyala8@gmail.com
           API_BASE: ${{ env.VITE_API_BASE_URL }}
           VER: ${{ github.ref_name }}
         run: |
