@@ -367,17 +367,11 @@ export interface PhotoQuota {
 }
 
 export type BusinessProofType =
-  | "business_registration"
-  | "tax_gst_vat_trn"
-  | "trade_license"
-  | "quality_certification"
-  | "professional_council_id"
-  | "storefront_signboard_photo"
-  | "commercial_premises_proof"
-  | "export_chamber_membership"
-  | "award_press_recognition"
-  | "brochure_catalog_pdf"
-  | "other_commercial_proof";
+  | "business_registration" | "tax_gst_vat_trn" | "trade_license"
+  | "labour_licence" | "shop_establishment_act" | "factory_industrial_licence" | "drug_clinical_licence"
+  | "quality_certification" | "professional_council_id" | "storefront_signboard_photo"
+  | "commercial_premises_proof" | "export_chamber_membership" | "award_press_recognition"
+  | "brochure_catalog_pdf" | "other_commercial_proof";
 
 export interface BusinessProof {
   id: string;
@@ -728,17 +722,18 @@ export interface GlanceItem {
 }
 
 export interface AllCategoryItem {
-  id: string;
-  name: string;
-  sector: string;
-  query: string;
-  lane?: "b2c" | "b2b" | "pro";
-  aliases: string[];
-  subcategories?: string[];
+  id: string; name: string; sector: string; query: string;
+  lane?: "b2c" | "b2b" | "pro"; is_umbrella?: boolean;
+  parent_umbrella_id?: string | null; parent_umbrella_name?: string | null;
+  sub_umbrella_name?: string | null; aliases: string[]; subcategories?: string[];
+}
+
+export interface UmbrellaCatalogItem {
+  id: string; key: string; name: string; sector: string;
+  lane: "b2c" | "b2b" | "pro"; query: string; subcategories: string[];
 }
 
 export interface AllCategoriesResponse {
-  country: string;
-  count: number;
-  categories: AllCategoryItem[];
+  country: string; count: number; umbrella_count?: number;
+  umbrellas?: UmbrellaCatalogItem[]; categories: AllCategoryItem[];
 }

@@ -7,6 +7,7 @@ import type { JobItem, JobLane } from "../types";
 import { formatCountry } from "../components/Badges";
 import { JobLaneSvg } from "../components/PillarIcons";
 import { OpenBountiesPanel } from "../components/jobs/OpenBountiesPanel";
+import { CategoryCascader } from "../components/listing/CategoryCascader";
 
 const LANE_META: Array<{ id: "" | JobLane; title: string; subtitle: string }> = [
   { id: "", title: "All Business Jobs", subtitle: "Every open role" },
@@ -47,6 +48,7 @@ export function JobsPage() {
   const [selected, setSelected] = useState<JobItem | null>(null);
   const [loading, setLoading] = useState(false);
   const [showPostModal, setShowPostModal] = useState(false);
+  const [jobCategory, setJobCategory] = useState("");
   const [postResult, setPostResult] = useState<string | null>(null);
   const [postError, setPostError] = useState<string | null>(null);
   const [applyStatus, setApplyStatus] = useState<string | null>(null);
@@ -350,7 +352,16 @@ export function JobsPage() {
                 <select name="job_type" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs">
                   {JOB_TYPES.slice(1).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                 </select>
-                <input name="category_id" placeholder="Category (your words)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
+                <div className="sm:col-span-2 space-y-1">
+                  <input type="hidden" name="category_id" value={jobCategory} />
+                  <CategoryCascader
+                    compact
+                    country={filterCountry || "IN"}
+                    value={jobCategory}
+                    onChange={(val) => setJobCategory(val)}
+                    placeholder="Role category / trade (e.g. CNC Operator, Nursing Staff, React Dev)…"
+                  />
+                </div>
                 <input name="salary_min" type="number" min={0} placeholder="Salary min" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
                 <input name="salary_max" type="number" min={0} placeholder="Salary max" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs" />
                 <input name="salary_currency" maxLength={3} placeholder="Currency (INR, USD)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs uppercase" />

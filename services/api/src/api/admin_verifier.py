@@ -27,6 +27,7 @@ WEBSITE_LEGAL_PATTERNS: dict[str, list[tuple[str, re.Pattern[str]]]] = {
         ("CIN", re.compile(r"\b[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}\b")),
         ("UDYAM", re.compile(r"\bUDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}\b", re.IGNORECASE)),
         ("FSSAI", re.compile(r"\bFSSAI[:\s#-]*([0-9]{14})\b", re.IGNORECASE)),
+        ("Labour Licence", re.compile(r"\b(?:LABOUR|CLRA|SHOPS?\s*&?\s*ESTB?|SEA|LIN)[:\s#-]*([A-Z0-9/-]{6,22})\b", re.IGNORECASE)),
     ],
     "US": [
         ("EIN", re.compile(r"\bEIN[:\s#-]*([0-9]{2}-[0-9]{7})\b", re.IGNORECASE)),
@@ -229,7 +230,21 @@ async def verify_country_legal_records(
             if re.match(r"^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$", upper):
                 checks.append({"field": key, "value": val, "authority": "MSME Udyam", "valid": True, "detail": "Valid Udyam MSME ID"})
                 continue
-            if re.search(r"(?:DCI|NMC|MCI|ICAI|BCI|APDC|KSDC|FSSAI)[A-Z0-9\s/-]{3,}", upper) or len(re.sub(r"\D", "", upper)) in (5, 6, 7, 14):
+            if key in ("fssai_no", "fssai_council") and re.match(r"^(?:FSSAI[\s:#-]*)?[0-9]{14}$", upper):
+                checks.append({"field": key, "value": val, "authority": "FSSAI India", "valid": True, "detail": "Valid 14-digit FSSAI Food Licence number"})
+                continue
+            if key == "iec_code" and re.match(r"^[A-Z]{5}[0-9]{4}[A-Z]$|^[0-9]{10}$", upper):
+                checks.append({"field": key, "value": val, "authority": "DGFT India IEC", "valid": True, "detail": "Valid 10-character Importer-Exporter Code (IEC)"})
+                continue
+            if key in ("labour_licence", "shop_establishment_no", "factory_licence") and len(re.sub(r"[^A-Z0-9]", "", upper)) >= 6:
+                auth_map = {
+                    "labour_licence": "State / Central Labour Dept (CLRA)",
+                    "shop_establishment_no": "Municipal Shop & Establishment Act",
+                    "factory_licence": "Factories Act / State PCB / Fire NOC",
+                }
+                checks.append({"field": key, "value": val, "authority": auth_map[key], "valid": True, "detail": "Valid Indian Labour / Premises Statutory Licence format"})
+                continue
+            if re.search(r"(?:DCI|NMC|MCI|ICAI|BCI|APDC|KSDC|FSSAI|CLRA|LIN|SEA)[A-Z0-9\s/-]{3,}", upper) or len(re.sub(r"\D", "", upper)) in (5, 6, 7, 14):
                 checks.append({"field": key, "value": val, "authority": "Indian Council / Statutory", "valid": True, "detail": "Recognized professional/statutory registration format"})
                 continue
         elif country == "AU":

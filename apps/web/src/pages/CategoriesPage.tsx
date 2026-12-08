@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Compass, Grid2X2, MapPin, Search, Sparkles } from "lucide-react";
+import { Compass, Grid2X2, Layers, MapPin, PlusCircle, Search, Sparkles } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
-import type { AllCategoryItem } from "../types";
+import { buildOnboardingUrl } from "../utils/onboardingPrefill";
+import type { AllCategoryItem, UmbrellaCatalogItem } from "../types";
 
 export function CategoriesPage() {
   const { t } = useTranslation();
@@ -11,8 +12,11 @@ export function CategoriesPage() {
   const [filterQ, setFilterQ] = useState("");
   const [cityTarget, setCityTarget] = useState("Guntur");
   const [sectorFilter, setSectorFilter] = useState("ALL");
+  const [umbrellaFilter, setUmbrellaFilter] = useState("ALL");
   const [laneFilter, setLaneFilter] = useState<"all" | "b2c" | "b2b" | "pro">("all");
+  const [umbrellas, setUmbrellas] = useState<UmbrellaCatalogItem[]>([]);
   const [items, setItems] = useState<AllCategoryItem[]>([]);
+  const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
 
   const activeCountry = country === "ALL" ? "IN" : country;
@@ -23,10 +27,16 @@ export function CategoriesPage() {
     api
       .allCategories({ country: activeCountry })
       .then((res) => {
-        if (!cancelled) setItems(res.categories || []);
+        if (!cancelled) {
+          setUmbrellas(res.umbrellas || []);
+          setItems(res.categories || []);
+        }
       })
       .catch(() => {
-        if (!cancelled) setItems([]);
+        if (!cancelled) {
+          setUmbrellas([]);
+          setItems([]);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -45,16 +55,25 @@ export function CategoriesPage() {
     const needle = filterQ.trim().toLowerCase();
     return items.filter((it) => {
       if (sectorFilter !== "ALL" && it.sector !== sectorFilter) return false;
+      if (
+        umbrellaFilter !== "ALL" &&
+        it.id !== umbrellaFilter &&
+        it.parent_umbrella_id !== umbrellaFilter
+      ) {
+        return false;
+      }
       if (laneFilter !== "all" && (it.lane || "b2c") !== laneFilter) return false;
       if (!needle) return true;
       return (
         it.name.toLowerCase().includes(needle) ||
         it.sector.toLowerCase().includes(needle) ||
+        (it.parent_umbrella_name || "").toLowerCase().includes(needle) ||
+        (it.sub_umbrella_name || "").toLowerCase().includes(needle) ||
         it.aliases.some((a) => a.toLowerCase().includes(needle)) ||
         (it.subcategories || []).some((s) => s.toLowerCase().includes(needle))
       );
     });
-  }, [items, filterQ, sectorFilter, laneFilter]);
+  }, [items, filterQ, sectorFilter, umbrellaFilter, laneFilter]);
 
   const openCategorySearch = (cat: AllCategoryItem, customQuery?: string) => {
     const baseQuery = (customQuery || cat.query).trim();
@@ -69,7 +88,7 @@ export function CategoriesPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--gold-ink)]">
-              <Grid2X2 className="h-3.5 w-3.5" /> {items.length} Business Categories · {activeCountry}
+              <Grid2X2 className="h-3.5 w-3.5" /> {umbrellas.length} Umbrellas · {items.length} Sub-Umbrellas &amp; Categories · {activeCountry}
             </div>
             <h1 className="font-heading text-2xl font-bold text-[var(--ink-primary)]">
               {t("cat_hero_title", "Browse Every Trade, Clinic & Supplier")}
@@ -146,6 +165,41 @@ export function CategoriesPage() {
             );
           })}
         </div>
+
+        {umbrellas.length > 0 && (
+          <div className="space-y-1.5 pt-1 border-t border-[var(--border-subtle)]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--gold-ink)]">
+              <Layers className="h-3.5 w-3.5" /> Filter by Parent Umbrella ({umbrellas.length})
+            </div>
+            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
+              <button
+                type="button"
+                onClick={() => setUmbrellaFilter("ALL")}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium border cursor-pointer ${
+                  umbrellaFilter === "ALL"
+                    ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)] font-semibold"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)]"
+                }`}
+              >
+                All Umbrellas
+              </button>
+              {umbrellas.map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => setUmbrellaFilter(umbrellaFilter === u.id ? "ALL" : u.id)}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium border cursor-pointer ${
+                    umbrellaFilter === u.id
+                      ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)] font-semibold"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
+                  }`}
+                >
+                  {u.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
 
       {loading ? (
@@ -160,6 +214,7 @@ export function CategoriesPage() {
             onClick={() => {
               setFilterQ("");
               setSectorFilter("ALL");
+              setUmbrellaFilter("ALL");
             }}
             className="rounded-full bg-[var(--accent)] px-4 py-1.5 text-xs font-semibold text-[var(--accent-ink)] cursor-pointer"
           >
@@ -170,6 +225,8 @@ export function CategoriesPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visibleItems.map((cat) => {
             const subList = (cat.subcategories && cat.subcategories.length > 0 ? cat.subcategories : cat.aliases) || [];
+            const isExp = Boolean(expandedCards[cat.id]);
+            const shownSubs = isExp ? subList : subList.slice(0, 8);
             return (
               <div
                 key={cat.id}
@@ -187,13 +244,16 @@ export function CategoriesPage() {
                       </span>
                       <span className="text-[11px] font-medium capitalize text-[var(--brand-gold)]">
                         {cat.sector.replaceAll("_", " ")} · {(cat.lane || "b2c").toUpperCase()}
+                        {cat.parent_umbrella_name && cat.parent_umbrella_name !== cat.name
+                          ? ` · Under ${cat.parent_umbrella_name}`
+                          : ""}
                       </span>
                     </div>
                     <Compass className="h-4 w-4 text-[var(--brand-gold)] shrink-0 opacity-75 group-hover:opacity-100" />
                   </button>
                   {subList.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-0.5">
-                      {subList.slice(0, 6).map((sub) => (
+                      {shownSubs.map((sub) => (
                         <button
                           key={sub}
                           type="button"
@@ -204,20 +264,47 @@ export function CategoriesPage() {
                           {sub}
                         </button>
                       ))}
+                      {subList.length > 8 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedCards((prev) => ({ ...prev, [cat.id]: !isExp }))
+                          }
+                          className="rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--gold-ink)] cursor-pointer"
+                        >
+                          {isExp ? "Less" : `+${subList.length - 8} more`}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openCategorySearch(cat)}
-                  className="flex w-full items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--ink-secondary)] hover:text-[var(--gold-ink)] cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-1">
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => openCategorySearch(cat)}
+                    className="inline-flex items-center gap-1 text-[var(--ink-secondary)] hover:text-[var(--gold-ink)] cursor-pointer"
+                  >
                     <Sparkles className="h-3 w-3 text-[var(--brand-gold)]" />
                     Search {cityTarget.trim() || activeCountry}
-                  </span>
-                  <span className="font-semibold text-[var(--brand-gold)]">Explore All →</span>
-                </button>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        buildOnboardingUrl({
+                          umbrella: cat.parent_umbrella_id || cat.id,
+                          category: cat.name,
+                          query: cat.query,
+                          city: cityTarget.trim() || undefined,
+                          country: activeCountry,
+                        }),
+                      )
+                    }
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--brand-gold)] hover:underline cursor-pointer"
+                  >
+                    <PlusCircle className="h-3 w-3" /> List Business
+                  </button>
+                </div>
               </div>
             );
           })}

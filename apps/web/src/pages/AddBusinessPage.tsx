@@ -56,7 +56,9 @@ export function AddBusinessPage() {
   const prefillName = routeParams.get("name") || "";
   const prefillCity = routeParams.get("city") || "";
   const prefillCountry = (routeParams.get("country") || "").toUpperCase();
+  const prefillUmbrella = routeParams.get("umbrella") || "";
   const prefillCategory = routeParams.get("category") || "";
+  const prefillSub = routeParams.get("sub") || "";
   const prefillQuery = routeParams.get("q") || "";
   const prefillSuburb = routeParams.get("suburb") || "";
   const prefillAddress = routeParams.get("address") || "";
@@ -72,6 +74,7 @@ export function AddBusinessPage() {
   }, [routeParams]);
 
   const initialCategoryText =
+    prefillSub ||
     prefillCategory ||
     prefillQuery
       .replace(/\b(?:in|at|near|around|for)\s+.*$/i, "")
@@ -91,7 +94,8 @@ export function AddBusinessPage() {
     ...(prefillWebsite ? { externalWebsite: prefillWebsite } : {}),
     ...(prefillLat != null && Number.isFinite(prefillLat) ? { lat: prefillLat } : {}),
     ...(prefillLon != null && Number.isFinite(prefillLon) ? { lon: prefillLon } : {}),
-    ...(initialCategoryText ? { categoryQuery: initialCategoryText, selectedCategory: prefillCategory || initialCategoryText } : {}),
+    ...(prefillUmbrella ? { umbrellaId: prefillUmbrella } : {}),
+    ...(initialCategoryText ? { categoryQuery: initialCategoryText, selectedCategory: initialCategoryText } : {}),
   });
   const [step2, setStep2] = useState<Step2RoleState>({
     ...INITIAL_STEP2_STATE,

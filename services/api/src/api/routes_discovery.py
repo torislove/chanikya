@@ -8,10 +8,9 @@ import os
 import re
 from typing import Any
 
-import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
-from shared_schemas.categories import SEED_CATEGORIES, resolve_category
+from shared_schemas.categories import resolve_category
 from shared_schemas.enums import normalize_country
 from shared_schemas.geo import metros
 from shared_schemas.phones import normalize_phone
@@ -272,57 +271,26 @@ async def persist_live_business(
 async def all_categories(
     country: str = Query(default="IN", min_length=2, max_length=2),
     q: str | None = Query(default=None, max_length=80),
+    umbrella: str | None = Query(default=None, max_length=80),
+    lane: str | None = Query(default=None, max_length=12),
 ) -> dict[str, Any]:
-    """Unified searchable catalog merging core categories and town/trade taxonomy."""
-    cc = country.upper()
-    items: list[dict[str, Any]] = []
-    for cat in SEED_CATEGORIES:
-        merged_aliases = list(dict.fromkeys([*cat.aliases.get("common", ()), *cat.aliases.get(cc, ())]))
-        items.append(
-            {
-                "id": cat.id,
-                "name": cat.name,
-                "sector": cat.sector,
-                "query": cat.name,
-                "lane": "b2b" if cat.sector in ("industry", "trade", "logistics", "software") else "b2c",
-                "aliases": merged_aliases[:8],
-                "subcategories": merged_aliases[:18],
-            }
-        )
-    by_id = {i["id"]: i for i in items}
-    try:
-        async with httpx.AsyncClient(timeout=2.0) as client:
-            res = await client.get(f"{_discovery_url()}/api/v1/categories", params={"country": cc})
-            if res.status_code == 200:
-                for ext in res.json().get("categories", []):
-                    eid = str(ext.get("id") or "")
-                    if not eid:
-                        continue
-                    if eid in by_id:
-                        existing = by_id[eid]
-                        subs = list(
-                            dict.fromkeys([*existing.get("subcategories", []), *(ext.get("subcategories") or ext.get("aliases") or [])])
-                        )
-                        existing["subcategories"] = subs[:18]
-                        if ext.get("lane"):
-                            existing["lane"] = ext["lane"]
-                    else:
-                        by_id[eid] = ext
-                        items.append(ext)
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("discovery categories fallback: %s", exc)
+    """Unified searchable catalog returning all synced umbrellas, sub-umbrellas, and subcategories."""
+    from shared_schemas.categories import list_full_taxonomy_for_country
 
-    if q and q.strip():
-        needle = q.strip().lower()
-        items = [
-            it
-            for it in items
-            if needle in it["name"].lower()
-            or needle in it["sector"].lower()
-            or any(needle in a.lower() for a in it.get("aliases", []))
-            or any(needle in s.lower() for s in it.get("subcategories", []))
-        ]
-    return {"country": cc, "count": len(items), "categories": items}
+    cc = country.upper()
+    umbrellas, items = list_full_taxonomy_for_country(
+        country=cc,
+        q=q,
+        umbrella_id=umbrella,
+        lane=lane,
+    )
+    return {
+        "country": cc,
+        "count": len(items),
+        "umbrella_count": len(umbrellas),
+        "umbrellas": umbrellas,
+        "categories": items,
+    }
 
 
 class WarmTownIn(BaseModel):

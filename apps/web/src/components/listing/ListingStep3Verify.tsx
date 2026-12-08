@@ -225,6 +225,38 @@ export function ListingStep3Verify({ archetype = "business", countryConfig, stat
               className="hidden"
             />
           </label>
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold cursor-pointer hover:bg-emerald-500/20">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            Upload Labour Licence / Shop Act Proof (Photo / PDF)
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(e) =>
+                attachQuickRegProof(
+                  `${countryConfig.code === "IN" ? "Labour Licence / Shop & Establishment Act" : "Employer / Premises Labour Permit"}`,
+                  "labour_licence",
+                  e.target.files?.[0],
+                )
+              }
+              className="hidden"
+            />
+          </label>
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-surface text-ink text-xs font-semibold cursor-pointer hover:border-gold/50">
+            <FileCheck2 className="w-3.5 h-3.5 text-gold" />
+            Upload Council / Clinical / Factory Licence
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(e) =>
+                attachQuickRegProof(
+                  "Professional Council / Clinical / Factory Statutory Licence",
+                  "factory_industrial_licence",
+                  e.target.files?.[0],
+                )
+              }
+              className="hidden"
+            />
+          </label>
           <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-surface text-ink text-xs font-semibold cursor-pointer hover:border-gold/50">
             <Camera className="w-3.5 h-3.5 text-gold" />
             Upload Storefront Signboard Proof Photo

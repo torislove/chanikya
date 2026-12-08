@@ -45,7 +45,9 @@ export function buildOnboardingUrl(opts: {
   card?: BusinessCard | null;
   name?: string;
   query?: string;
+  umbrella?: string | null;
   category?: string | null;
+  sub?: string | null;
   city?: string | null;
   country?: string | null;
   archetype?: "business" | "freelancer_pro" | "branch";
@@ -56,7 +58,7 @@ export function buildOnboardingUrl(opts: {
   const city = (opts.city || card?.city || "").trim();
   const country = (opts.country || card?.country || "").trim().toUpperCase();
   const rawCategory =
-    (opts.category || card?.category_id || "").replace(/-/g, " ").trim() ||
+    (opts.sub || opts.category || card?.category_id || "").replace(/-/g, " ").trim() ||
     extractCategoryFromQuery(opts.query || "");
   const archetype = inferArchetypeFromContext(opts.archetype, card, opts.query);
 
@@ -64,7 +66,9 @@ export function buildOnboardingUrl(opts: {
   if (name) qp.set("name", name);
   if (city) qp.set("city", city);
   if (country && country.length === 2 && country !== "ALL") qp.set("country", country);
+  if (opts.umbrella && opts.umbrella.trim()) qp.set("umbrella", opts.umbrella.trim());
   if (rawCategory) qp.set("category", rawCategory);
+  if (opts.sub && opts.sub.trim()) qp.set("sub", opts.sub.trim());
   if (opts.query && opts.query.trim()) qp.set("q", opts.query.trim());
   if (card?.suburb) qp.set("suburb", card.suburb);
   if (card?.description_owner) qp.set("address", card.description_owner.slice(0, 180));

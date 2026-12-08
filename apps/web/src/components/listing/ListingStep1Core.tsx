@@ -3,6 +3,7 @@ import { Building2, Camera, CheckCircle2, Factory, MapPin, ShieldCheck, Upload, 
 import { api } from "../../api/client";
 import type { CategoryItem, OsmAddress } from "../../types";
 import { COUNTRY_CONFIGS, type CountryConfig } from "./countryConfigs";
+import { CategoryCascader } from "./CategoryCascader";
 import { PinDropMap } from "./PinDropMap";
 
 export interface Step1CoreState {
@@ -27,6 +28,7 @@ export interface Step1CoreState {
   lon: number | null;
   serviceMode: "walk_in" | "local_radius" | "nationwide" | "global_remote";
   serviceRadiusKm: number;
+  umbrellaId?: string;
   categoryQuery: string;
   selectedCategory: string;
   tagline: string;
@@ -441,30 +443,29 @@ export function ListingStep1Core({
       {/* Category & Summary */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-ink-dim mb-1">
-            Category (Auto-detected from search, or pick/type any) *
+          <label className="block text-xs font-medium text-ink-dim mb-1.5">
+            Umbrella Industry &amp; Exact Trade / Sub-Category (358+ Umbrellas · 1,100+ Specialties) *
           </label>
-          <input
-            value={state.categoryQuery}
-            onChange={(e) => onChange({ categoryQuery: e.target.value, selectedCategory: "" })}
-            placeholder="e.g. Dentists, CNC Machining, Spices, CA…"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border text-sm text-ink"
+          <CategoryCascader
+            country={effectiveCC}
+            umbrellaId={state.umbrellaId}
+            value={state.selectedCategory || state.categoryQuery}
+            onChange={(nextCat, meta) =>
+              onChange({
+                categoryQuery: nextCat,
+                selectedCategory: nextCat,
+                ...(meta?.umbrellaId ? { umbrellaId: meta.umbrellaId } : {}),
+              })
+            }
           />
-          {state.categoryQuery.trim().length >= 2 && (
-            <div className="mt-1.5 text-[11px] text-emerald-500 font-medium">
-              Auto-Category Active: <strong>{state.selectedCategory || state.categoryQuery.trim()}</strong> (saved &amp; indexed automatically)
-            </div>
-          )}
-          {categories.length > 0 && (
+          {categories.length > 0 && !state.selectedCategory && (
             <div className="flex flex-wrap gap-1.5 mt-2">
               {categories.slice(0, 6).map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => onChange({ selectedCategory: cat.name, categoryQuery: cat.name })}
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] border cursor-pointer ${
-                    state.selectedCategory === cat.name ? "border-gold bg-gold/15 text-gold font-semibold" : "border-border text-ink-dim hover:text-ink"
-                  }`}
+                  className="px-2.5 py-0.5 rounded-full text-[11px] border border-border text-ink-dim hover:text-ink cursor-pointer"
                 >
                   {cat.name}
                 </button>
