@@ -9,10 +9,12 @@ import {
   LogOut,
   Mail,
   Menu,
+  Moon,
   Newspaper,
   ShieldCheck,
   Sparkles,
   Store,
+  Sun,
   Users,
   WifiOff,
   X,
@@ -32,6 +34,7 @@ import { AdminInquiriesPanel } from "./components/AdminInquiriesPanel";
 import { AdminInvestorsPitchesPanel } from "./components/AdminInvestorsPitchesPanel";
 import { AdminLoginScreen } from "./components/AdminLoginScreen";
 import { AdminModerationPanel } from "./components/AdminModerationPanel";
+import { AdminSocialStudioPanel } from "./components/AdminSocialStudioPanel";
 import { BulkCleanerPanel } from "./components/BulkCleanerPanel";
 import { OverviewOpsPanel } from "./components/OverviewOpsPanel";
 import { VerificationLegalPanel } from "./components/VerificationLegalPanel";
@@ -41,6 +44,7 @@ type AdminSection =
   | "ops"
   | "sites"
   | "investors"
+  | "social"
   | "accounts"
   | "moderation"
   | "downloads"
@@ -48,10 +52,11 @@ type AdminSection =
   | "hygiene";
 
 const NAV_ITEMS: Array<{ id: AdminSection; label: string; icon: typeof ShieldCheck }> = [
-  { id: "legal", label: "Verifications & 24h SLA", icon: ShieldCheck },
+  { id: "legal", label: "Verifications & <2h SLA", icon: ShieldCheck },
   { id: "ops", label: "Command KPIs & Ops", icon: Activity },
   { id: "sites", label: "Websites & Directory", icon: Store },
   { id: "investors", label: "Investors & ₹200 Pitches", icon: BriefcaseBusiness },
+  { id: "social", label: "Social → Vārtā & Sabha", icon: Newspaper },
   { id: "accounts", label: "Users & Accounts", icon: Users },
   { id: "moderation", label: "Vārtā, Groups & Jobs", icon: Newspaper },
   { id: "downloads", label: "Downloads & Builds", icon: Download },
@@ -61,6 +66,13 @@ const NAV_ITEMS: Array<{ id: AdminSection; label: string; icon: typeof ShieldChe
 
 export function App() {
   const [section, setSection] = useState<AdminSection>("legal");
+  const [adminTheme, setAdminTheme] = useState<"dark" | "light">(() => {
+    try {
+      return localStorage.getItem("chanikya.admin.theme") === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
   const [serverUrl, setServerUrl] = useState(() => loadSavedServerUrl());
   const [health, setHealth] = useState<{ ok: boolean; detail: string }>({ ok: false, detail: "Checking…" });
   const [probing, setProbing] = useState(false);
@@ -96,6 +108,15 @@ export function App() {
       setAuthChecked(true);
     }
   };
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-admin-theme", adminTheme);
+    try {
+      localStorage.setItem("chanikya.admin.theme", adminTheme);
+    } catch {
+      // ignore storage failure
+    }
+  }, [adminTheme]);
 
   useEffect(() => {
     void checkServer(serverUrl);
@@ -164,6 +185,15 @@ export function App() {
                 Verified: {authenticatedEmail} · Zero Local AI
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => setAdminTheme((t) => (t === "dark" ? "light" : "dark"))}
+              title="Switch Dark / Light Theme"
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 font-semibold text-slate-700 hover:border-amber-400 cursor-pointer"
+            >
+              {adminTheme === "dark" ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5" />}
+              {adminTheme === "dark" ? "Light" : "Dark"}
+            </button>
             <a
               href="/"
               className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 font-semibold text-slate-700 hover:border-amber-400"
@@ -235,6 +265,7 @@ export function App() {
           {section === "ops" && <OverviewOpsPanel serverUrl={serverUrl} />}
           {section === "sites" && <AdminDirectorySitesPanel serverUrl={serverUrl} />}
           {section === "investors" && <AdminInvestorsPitchesPanel serverUrl={serverUrl} />}
+          {section === "social" && <AdminSocialStudioPanel serverUrl={serverUrl} />}
           {section === "accounts" && <AdminAccountsPanel serverUrl={serverUrl} />}
           {section === "moderation" && <AdminModerationPanel serverUrl={serverUrl} />}
           {section === "downloads" && <AdminDownloadsPanel serverUrl={serverUrl} />}

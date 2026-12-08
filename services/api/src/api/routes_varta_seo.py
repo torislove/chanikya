@@ -302,8 +302,12 @@ async def varta_contact_page(request: Request) -> HTMLResponse:
 
 
 @router.get("/{key_name}.txt")
-async def indexnow_key_verification(key_name: str) -> PlainTextResponse:
-    expected = os.environ.get("INDEXNOW_KEY", "").strip()
+async def indexnow_key_verification(key_name: str, request: Request) -> PlainTextResponse:
+    if key_name == "robots":
+        from .routes_programmatic_seo import robots_txt
+
+        return await robots_txt(request)
+    expected = (os.environ.get("INDEXNOW_KEY") or os.environ.get("CHANIKYA_INDEXNOW_KEY") or "").strip()
     if not expected or key_name != expected:
         raise HTTPException(status_code=404, detail="Not found")
     return PlainTextResponse(content=expected)

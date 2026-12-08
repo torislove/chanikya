@@ -7,8 +7,46 @@
 body {
   margin: 0;
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  background-color: #020617;
+  background-color: #0b0f17;
   color: #f1f5f9;
+}
+
+/* Global Dark-Default Admin Theme (users/operators can still toggle Light) */
+[data-admin-theme="dark"] {
+  color-scheme: dark;
+}
+[data-admin-theme="dark"] .bg-slate-50 {
+  background-color: #0b0f17 !important;
+}
+[data-admin-theme="dark"] .bg-white,
+[data-admin-theme="dark"] .bg-slate-100 {
+  background-color: #111827 !important;
+}
+[data-admin-theme="dark"] .border-slate-200,
+[data-admin-theme="dark"] .border-slate-100 {
+  border-color: #263145 !important;
+}
+[data-admin-theme="dark"] .text-slate-900,
+[data-admin-theme="dark"] .text-slate-800 {
+  color: #f8fafc !important;
+}
+[data-admin-theme="dark"] .text-slate-700,
+[data-admin-theme="dark"] .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+[data-admin-theme="dark"] .text-slate-500 {
+  color: #94a3b8 !important;
+}
+[data-admin-theme="dark"] input,
+[data-admin-theme="dark"] select,
+[data-admin-theme="dark"] textarea {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+[data-admin-theme="dark"] .hover\:bg-slate-50:hover,
+[data-admin-theme="dark"] .hover\:bg-slate-100:hover {
+  background-color: #1e293b !important;
 }
 
 .tabular {

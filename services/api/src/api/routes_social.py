@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from shared_schemas.refusals import assert_no_identity_numbers
 
 from .listing_owner import owner_digest, publishing_profile, read_owner_token, signed_in_account
+from .r2_storage import persist_media_bytes
 from .routes_business_media import MEDIA_ROOT, _sanitize_image
 from .routes_sabha_seo import ping_sabha_post_and_syndication
 from .routes_varta_seo import _public_base
@@ -115,12 +116,11 @@ async def upload_sabha_photo(
     """Upload a sanitized photo for a Chanikya Sabha product spotlight or company update."""
     await publishing_profile(request, profile_slug)
     raw = await file.read()
-    clean_bytes, ext, _ = _sanitize_image(raw)
+    clean_bytes, ext, mime_type = _sanitize_image(raw)
     folder = (MEDIA_ROOT / "sabha").resolve()
-    folder.mkdir(parents=True, exist_ok=True)
     fname = f"{uuid.uuid4().hex}{ext}"
-    (folder / fname).write_bytes(clean_bytes)
-    return {"photo_url": f"/media/sabha/{fname}"}
+    photo_url = await persist_media_bytes(f"sabha/{fname}", folder / fname, clean_bytes, mime_type)
+    return {"photo_url": photo_url}
 
 
 @router.post("/api/v1/feed/upload-video", status_code=410)
@@ -155,6 +155,7 @@ async def list_feed(
         """
         SELECT post.id, post.post_type, post.title, post.body, post.city, post.country,
                post.tags, post.price_hint, post.moq_hint, post.photo_url, post.video_url,
+               post.source_platform, post.embed_url,
                post.media_urls, post.promo_badge, post.linked_item_id, post.external_url,
                post.article_slug, post.seo_title, post.seo_description, post.seo_keywords,
                COALESCE(post.category_name, bp.category) AS category_name,
@@ -270,7 +271,7 @@ async def create_post(payload: BusinessPostIn, request: Request, background_task
             raise HTTPException(
                 status_code=403,
                 detail=(
-                    "Your free Chanikya Membership is awaiting Admin approval (within 24 hours). "
+                    "Your free Chanikya Membership is awaiting Admin approval (within 2 hours). "
                     "Meanwhile you can watch Sabha, join Circles & Communities, pitch projects, and customize your free website!"
                 ),
             )

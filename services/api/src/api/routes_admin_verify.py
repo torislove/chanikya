@@ -6,12 +6,14 @@ import json
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from .admin_ai_verifier import run_admin_ai_audit
 from .admin_verifier import run_automated_legal_verification
+from .mailer import send_review_decision_email
 from .routes_business_media import MEDIA_ROOT
+from .routes_programmatic_seo import _base_url, ping_indexnow_urls
 
 router = APIRouter(tags=["admin_verification"])
 
@@ -278,6 +280,7 @@ async def admin_manual_verify_decision(
     profile_id: str,
     payload: ManualVerifyDecisionIn,
     request: Request,
+    background_tasks: BackgroundTasks,
 ) -> dict[str, Any]:
     _require_admin_dep(request)
     try:
@@ -306,6 +309,19 @@ async def admin_manual_verify_decision(
         verification_level=payload.verification_level,
         proof_status=payload.proof_status,
     )
+    if payload.verification_level in ("contact_verified", "domain_verified", "registry_verified"):
+        base = _base_url(request)
+        background_tasks.add_task(ping_indexnow_urls, [f"{base}/b/{profile['slug']}"], base)
+    if profile.get("email"):
+        background_tasks.add_task(
+            send_review_decision_email,
+            profile["email"],
+            profile["trade_name"],
+            profile["slug"],
+            payload.verification_level,
+            payload.note,
+            _base_url(request),
+        )
     return {"ok": True, "verification_level": payload.verification_level, "proof_status": payload.proof_status}
 
 
@@ -314,8 +330,9 @@ async def admin_membership_decision(
     profile_id: str,
     payload: MembershipDecisionIn,
     request: Request,
+    background_tasks: BackgroundTasks,
 ) -> dict[str, Any]:
-    """Approve or request changes on a 24-hour Free Chanikya Membership application."""
+    """Approve or request changes on a 2-hour Free Chanikya Membership application."""
     _require_admin_dep(request)
     try:
         uuid.UUID(profile_id)
@@ -334,7 +351,7 @@ async def admin_membership_decision(
             membership_review_note = $3,
             updated_at = now()
         WHERE id = $1::uuid
-        RETURNING id, slug, trade_name, sabha_membership_status, membership_decided_at, membership_review_note
+        RETURNING id, slug, trade_name, email, sabha_membership_status, membership_decided_at, membership_review_note
         """,
         profile_id,
         payload.decision,
@@ -346,4 +363,14 @@ async def admin_membership_decision(
     data["id"] = str(data["id"])
     if hasattr(data.get("membership_decided_at"), "isoformat"):
         data["membership_decided_at"] = data["membership_decided_at"].isoformat()
+    if data.get("email"):
+        background_tasks.add_task(
+            send_review_decision_email,
+            data["email"],
+            data["trade_name"],
+            data["slug"],
+            payload.decision,
+            data.get("membership_review_note"),
+            _base_url(request),
+        )
     return {"ok": True, "profile": data}

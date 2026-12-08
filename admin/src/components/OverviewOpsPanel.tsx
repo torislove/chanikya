@@ -60,6 +60,8 @@ export function OverviewOpsPanel({ serverUrl }: { serverUrl: string }) {
   const [warmCountry, setWarmCountry] = useState("IN");
   const [warming, setWarming] = useState(false);
   const [warmResult, setWarmResult] = useState<string | null>(null);
+  const [r2Busy, setR2Busy] = useState(false);
+  const [r2Msg, setR2Msg] = useState<string | null>(null);
 
   const loadOverview = async () => {
     setLoading(true);
@@ -119,6 +121,28 @@ export function OverviewOpsPanel({ serverUrl }: { serverUrl: string }) {
     }
   };
 
+  const triggerR2LeadsBackup = async () => {
+    setR2Busy(true);
+    setR2Msg(null);
+    setError(null);
+    try {
+      const res = await adminFetch<{
+        destination: string;
+        object_key: string;
+        bytes_compressed: number;
+        counts?: { store_inquiries: number; contact_inquiries: number; startup_pitch_orders: number };
+        detail?: string;
+      }>(serverUrl, "/api/v1/admin/ops/backup-leads-r2", { method: "POST" });
+      setR2Msg(
+        `Snapshot (${res.destination}): ${res.object_key} · ${res.bytes_compressed}B · Leads=${res.counts?.store_inquiries ?? 0}, Contacts=${res.counts?.contact_inquiries ?? 0}, Pitches=${res.counts?.startup_pitch_orders ?? 0}${res.detail ? ` — ${res.detail}` : ""}`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "R2 backup failed.");
+    } finally {
+      setR2Busy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -168,7 +192,7 @@ export function OverviewOpsPanel({ serverUrl }: { serverUrl: string }) {
                   <div className="mt-1 text-2xl font-bold text-slate-900">{overview.platform.accountsTotal}</div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <div className="text-[11px] font-bold uppercase text-slate-500">24h Memberships / Inquiries</div>
+                  <div className="text-[11px] font-bold uppercase text-slate-500">&lt;2h Reviews / Inquiries</div>
                   <div className="mt-1 text-2xl font-bold text-amber-700">{overview.platform.pendingMemberships} / {overview.platform.openInquiries}</div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -210,7 +234,21 @@ export function OverviewOpsPanel({ serverUrl }: { serverUrl: string }) {
                 </span>
               ))}
             </div>
-            <div className="text-[11px] text-slate-500 pt-1">Nightly Backup Schedule: {overview.backup.schedule}</div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <div className="text-[11px] text-slate-500">
+                Nightly Backup Schedule: {overview.backup.schedule} · Cloudflare R2 Free Tier (10 GB / $0 Egress)
+              </div>
+              <button
+                type="button"
+                onClick={triggerR2LeadsBackup}
+                disabled={r2Busy}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-slate-800 cursor-pointer disabled:opacity-60"
+              >
+                {r2Busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                Export Leads &amp; Orders to Cloudflare R2
+              </button>
+            </div>
+            {r2Msg && <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">{r2Msg}</div>}
           </div>
         </>
       )}

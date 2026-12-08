@@ -325,6 +325,7 @@ async def list_varta_feed(
                post.og_image_url, post.canonical_url, post.promo_badge, post.article_kind,
                post.event_date, post.event_venue, post.is_varta_paid, post.expires_at,
                post.renewed_count, post.like_count, post.created_at,
+               post.source_platform, post.embed_url, post.video_url,
                COALESCE(post.category_name, bp.category) AS category_name,
                bp.slug AS profile_slug, bp.trade_name, bp.verification_level, bp.logo_url
         FROM business_posts post

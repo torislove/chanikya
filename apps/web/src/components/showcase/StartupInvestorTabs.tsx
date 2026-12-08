@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Briefcase, CheckCircle2, ExternalLink, IndianRupee, Landmark, Plus, Rocket, ShieldCheck, Sparkles, Video } from "lucide-react";
 import { pitchesApi } from "../../api/pitchesAndPrefill";
 import { useAppState } from "../../context/AppStateContext";
+import { ContactOtpVerifyBar } from "../auth/ContactOtpVerifyBar";
 import type { AngelInvestor, StartupPitch } from "../../types/startupInvestors";
 
 export function StartupInvestorTabs({
@@ -28,6 +29,10 @@ export function StartupInvestorTabs({
   const [city, setCity] = useState("Bengaluru");
   const [liveUrl, setLiveUrl] = useState("");
   const [deckUrl, setDeckUrl] = useState("");
+  const [pitchEmail, setPitchEmail] = useState("");
+  const [pitchPhone, setPitchPhone] = useState("");
+  const [pitchEmailVer, setPitchEmailVer] = useState(false);
+  const [pitchPhoneVer, setPitchPhoneVer] = useState(false);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [pitchMsg, setPitchMsg] = useState<string | null>(null);
 
@@ -42,6 +47,9 @@ export function StartupInvestorTabs({
   const [thesis, setThesis] = useState("");
   const [invUrl, setInvUrl] = useState("");
   const [invEmail, setInvEmail] = useState("");
+  const [invPhone, setInvPhone] = useState("");
+  const [invEmailVer, setInvEmailVer] = useState(false);
+  const [invPhoneVer, setInvPhoneVer] = useState(false);
   const [invMsg, setInvMsg] = useState<string | null>(null);
 
   const refresh = () => {
@@ -86,6 +94,8 @@ export function StartupInvestorTabs({
         city: city.trim(),
         live_url: liveUrl.trim() || undefined,
         pitch_deck_url: deckUrl.trim() || undefined,
+        public_email: pitchEmail.trim() || undefined,
+        primary_phone: pitchPhone.trim() || undefined,
       });
       setPitchMsg(res.detail);
       setShowPitchForm(false);
@@ -112,6 +122,7 @@ export function StartupInvestorTabs({
         thesis_summary: thesis.trim(),
         linkedin_or_fund_url: invUrl.trim() || undefined,
         contact_email: invEmail.trim() || undefined,
+        contact_whatsapp: invPhone.trim() || undefined,
       });
       setInvMsg(res.detail);
       setShowInvestorForm(false);
@@ -162,6 +173,16 @@ export function StartupInvestorTabs({
               <input value={deckUrl} onChange={(e) => setDeckUrl(e.target.value)} placeholder="Pitch Deck URL (optional)" className="sm:col-span-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2" />
             </div>
             <textarea required minLength={10} rows={3} value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="Problem solved, business model & why investors should back you…" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2" />
+            <ContactOtpVerifyBar
+              country={country === "ALL" ? "IN" : country}
+              email={pitchEmail}
+              phone={pitchPhone}
+              onChangeEmail={(v) => { setPitchEmail(v); setPitchEmailVer(false); }}
+              onChangePhone={(v) => { setPitchPhone(v); setPitchPhoneVer(false); }}
+              emailVerified={pitchEmailVer}
+              phoneVerified={pitchPhoneVer}
+              onVerified={(ch) => (ch === "email" ? setPitchEmailVer(true) : setPitchPhoneVer(true))}
+            />
             <div className="flex flex-wrap items-center gap-3">
               {!orderId ? (
                 <button type="button" onClick={handleCheckout200} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2 font-bold text-[var(--accent-ink)] cursor-pointer">
@@ -255,9 +276,18 @@ export function StartupInvestorTabs({
             <input type="number" value={ticketMin} onChange={(e) => setTicketMin(e.target.value)} placeholder="Min Ticket INR (e.g. 500000)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2" />
             <input type="number" value={ticketMax} onChange={(e) => setTicketMax(e.target.value)} placeholder="Max Ticket INR (e.g. 5000000)" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2" />
             <input value={sectors} onChange={(e) => setSectors(e.target.value)} placeholder="Preferred Sectors (saas, d2c, fintech)" className="sm:col-span-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2" />
-            <input type="email" value={invEmail} onChange={(e) => setInvEmail(e.target.value)} placeholder="Deal-Flow Email" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2" />
-            <input value={invUrl} onChange={(e) => setInvUrl(e.target.value)} placeholder="LinkedIn / Fund Website URL" className="sm:col-span-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2" />
+            <input value={invUrl} onChange={(e) => setInvUrl(e.target.value)} placeholder="LinkedIn / Fund Website URL" className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2" />
           </div>
+          <ContactOtpVerifyBar
+            country={country === "ALL" ? "IN" : country}
+            email={invEmail}
+            phone={invPhone}
+            onChangeEmail={(v) => { setInvEmail(v); setInvEmailVer(false); }}
+            onChangePhone={(v) => { setInvPhone(v); setInvPhoneVer(false); }}
+            emailVerified={invEmailVer}
+            phoneVerified={invPhoneVer}
+            onVerified={(ch) => (ch === "email" ? setInvEmailVer(true) : setInvPhoneVer(true))}
+          />
           <textarea required minLength={10} rows={3} value={thesis} onChange={(e) => setThesis(e.target.value)} placeholder="Investment thesis, sectors & founder criteria…" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2" />
           <button type="submit" className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 py-2 font-bold text-[var(--accent-ink)] cursor-pointer">
             <Rocket className="h-3.5 w-3.5" /> Submit Investor Profile (Free)

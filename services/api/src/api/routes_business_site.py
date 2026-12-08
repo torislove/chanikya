@@ -9,7 +9,7 @@ import uuid
 from typing import Any, Literal
 
 import asyncpg
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from shared_schemas.enums import normalize_country
 from shared_schemas.phones import normalize_phone
@@ -23,11 +23,13 @@ from .listing_owner import (
     read_owner_token,
     remember_owner,
 )
+from .mailer import send_profile_under_review_email
 from .onboarding_sync import (
     persist_inline_proofs,
     upsert_directory_listing,
     validate_individual_work_proof,
 )
+from .routes_programmatic_seo import _base_url
 from .routes_verify import verify_contact_token
 from .slug_guard import RESERVED_SLUGS
 
@@ -249,7 +251,12 @@ async def list_sites(
 
 
 @router.post("/api/v1/sites", status_code=201)
-async def create_site(payload: BusinessSiteIn, request: Request, response: Response) -> dict[str, Any]:
+async def create_site(
+    payload: BusinessSiteIn,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
     if not payload.genuineness_accepted:
         raise HTTPException(
             status_code=422,
@@ -420,6 +427,15 @@ async def create_site(payload: BusinessSiteIn, request: Request, response: Respo
     profile = _serialize_profile(row)
     profile["phone_verified"] = bool(profile.get("phone_verified", phone_verified))
     profile["email_verified"] = bool(profile.get("email_verified", email_verified))
+    background_tasks.add_task(
+        send_profile_under_review_email,
+        profile.get("email"),
+        profile["trade_name"],
+        slug,
+        _base_url(request),
+        profile.get("city", ""),
+        profile.get("country", "IN"),
+    )
     return {
         "site": profile,
         "business_id": linked_business_id,
@@ -427,7 +443,7 @@ async def create_site(payload: BusinessSiteIn, request: Request, response: Respo
         "website_route": f"/#/b/{slug}",
         "embed_script": f'<script src="{str(request.base_url).rstrip("/")}/embed/{slug}.js" async></script>',
         "detail": (
-            "Free website created & Chanikya Membership application received! Admin reviews within 24 hours; "
+            "Free website created & Chanikya Membership application received! Under Admin review (approved within 2 hours); "
             "meanwhile you can customize free templates, join Circles & Groups, pitch projects, and watch Sabha."
         ),
     }

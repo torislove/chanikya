@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import (
     routes_admin,
+    routes_admin_social,
     routes_auth,
     routes_blocking,
     routes_business_media,
@@ -39,6 +40,7 @@ from . import (
     routes_moderation,
     routes_omni,
     routes_pods_bounties,
+    routes_programmatic_seo,
     routes_rtc,
     routes_sabha_seo,
     routes_sabha_social,
@@ -77,7 +79,7 @@ CONTENT_SECURITY_POLICY = (
     "worker-src 'self' blob:; "
     "connect-src 'self' ws: wss: https://accounts.google.com https://tiles.openfreemap.org https://*.openfreemap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
     "font-src 'self' data:; "
-    "frame-src 'self' https://accounts.google.com; "
+    "frame-src 'self' https://accounts.google.com https://www.youtube-nocookie.com https://www.youtube.com https://www.instagram.com; "
     "object-src 'none'; "
     "base-uri 'none'; "
     "form-action 'self'; "
@@ -197,6 +199,7 @@ def create_app(**overrides: Any) -> FastAPI:
     app.include_router(routes_downloads_contact.router)
     app.include_router(routes_investors_pitches.router)
     app.include_router(routes_admin.router)
+    app.include_router(routes_admin_social.router)
     app.include_router(routes_business_site.router)
     app.include_router(routes_business_media.router)
     app.include_router(routes_auth.router)
@@ -237,8 +240,24 @@ def create_app(**overrides: Any) -> FastAPI:
     if STATIC_DIR.is_dir():
         app.mount("/static", FreshStaticFiles(directory=STATIC_DIR), name="static")
 
+    app.include_router(routes_programmatic_seo.router)
+
     @app.get("/", include_in_schema=False)
-    async def index() -> FileResponse:
+    async def index(request: Request) -> Any:
+        from .slug_guard import extract_subdomain_from_host
+
+        sub = extract_subdomain_from_host(request.headers.get("host"), request.query_params.get("subdomain"))
+        if sub.get("mode") == "subdomain" and sub.get("slug"):
+            pool = getattr(app.state, "pool", None)
+            if pool is not None:
+                try:
+                    return await routes_programmatic_seo.render_business_ssr(
+                        pool,
+                        str(sub["slug"]),
+                        routes_programmatic_seo._base_url(request),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.debug("subdomain SSR fallback: %s", exc)
         if (WEB_DIST_DIR / "index.html").is_file():
             return FileResponse(WEB_DIST_DIR / "index.html", media_type="text/html")
         return FileResponse(STATIC_DIR / "index.html", media_type="text/html")

@@ -12,6 +12,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
+from .r2_storage import backup_leads_and_orders_to_r2, persist_media_bytes, r2_status_summary
 from .routes_business_media import MEDIA_ROOT
 
 router = APIRouter(tags=["admin_operations"])
@@ -453,9 +454,13 @@ async def admin_upload_download_file(
     if not raw or len(raw) > 25 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="file must be 1B–25MB")
     dl_dir = (MEDIA_ROOT / "downloads").resolve()
-    dl_dir.mkdir(parents=True, exist_ok=True)
     fname = f"{clean_slug}{ext}"
-    (dl_dir / fname).write_bytes(raw)
+    file_url = await persist_media_bytes(
+        f"downloads/{fname}",
+        dl_dir / fname,
+        raw,
+        "application/octet-stream",
+    )
     sha = hashlib.sha256(raw).hexdigest()
     size_mb = len(raw) / (1024 * 1024)
     size_label = f"{size_mb:.1f} MB" if size_mb >= 1 else f"{max(1, len(raw) // 1024)} KB"
@@ -464,12 +469,12 @@ async def admin_upload_download_file(
         await pool.execute(
             "UPDATE download_assets SET file_url = $2, sha256_checksum = $3, file_size_label = $4, updated_at = now() WHERE slug = $1",
             clean_slug,
-            f"/media/downloads/{fname}",
+            file_url,
             sha,
             size_label,
         )
         await record_admin_audit(pool, admin["email"], "upload_download_file", "download_asset", clean_slug, {"size": size_label})
-    return {"file_url": f"/media/downloads/{fname}", "sha256": sha, "file_size_label": size_label}
+    return {"file_url": file_url, "sha256": sha, "file_size_label": size_label}
 
 
 @router.patch("/api/v1/admin/downloads/{asset_id}")
@@ -627,3 +632,26 @@ async def admin_list_pitch_orders(request: Request) -> dict[str, Any]:
         "SELECT id, handle, startup_name, amount_paise, currency, payment_channel, payment_reference, payment_status, created_at FROM startup_pitch_orders ORDER BY created_at DESC LIMIT 60"
     )
     return {"orders": [{**dict(r), "id": str(r["id"]), "created_at": r["created_at"].isoformat()} for r in rows]}
+
+
+@router.get("/api/v1/admin/ops/r2-status")
+async def admin_r2_status(request: Request) -> dict[str, Any]:
+    _require_admin_op(request)
+    return {"r2": r2_status_summary()}
+
+
+@router.post("/api/v1/admin/ops/backup-leads-r2")
+async def admin_backup_leads_to_r2(request: Request) -> dict[str, Any]:
+    admin = _require_admin_op(request)
+    pool = getattr(request.app.state, "pool", None)
+    result = await backup_leads_and_orders_to_r2(pool)
+    if result.get("ok"):
+        await record_admin_audit(
+            pool,
+            admin["email"],
+            "backup_leads_r2",
+            "r2_archive",
+            result.get("object_key"),
+            {"destination": result.get("destination"), "counts": result.get("counts")},
+        )
+    return result

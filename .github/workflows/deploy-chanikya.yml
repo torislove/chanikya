@@ -1,0 +1,64 @@
+name: deploy-chanikya
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    # Keep Supabase Free warm & ping IndexNow every 5 days
+    - cron: "0 4 */5 * *"
+
+jobs:
+  ci_test_and_build:
+    name: Test API + Build Web & Admin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+      - name: Install Python dependencies & run ruff + pytest
+        run: |
+          uv sync --frozen
+          uv run ruff check packages services scripts
+          uv run pytest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            admin/package-lock.json
+
+      - name: Build Chanikya Web PWA + Executive Admin
+        run: |
+          npm --prefix apps/web ci && npm --prefix apps/web run build
+          npm --prefix admin ci && npm --prefix admin run build
+          mkdir -p dist-combined/admin
+          cp -r apps/web/dist/* dist-combined/
+          cp -r admin/dist/* dist-combined/admin/
+
+      - name: Deploy Web & Admin to Cloudflare Pages (if configured)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            PROJECT="${CF_PAGES_PROJECT:-chanikya-web}"
+            npx --yes wrangler@3 pages deploy dist-combined --project-name="$PROJECT" --branch=main
+          else
+            echo "CLOUDFLARE_API_TOKEN not set; skipping Cloudflare Pages upload."
+          fi
+
+      - name: Trigger Backend Deploy Hook (Railway or Coolify) & Keepalive Ping
+        env:
+          BACKEND_DEPLOY_WEBHOOK: ${{ secrets.BACKEND_DEPLOY_WEBHOOK }}
+          CHANIKYA_HEALTH_URL: ${{ vars.CHANIKYA_HEALTH_URL }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] && [ -n "$BACKEND_DEPLOY_WEBHOOK" ]; then
+            curl -fsSL -X POST "$BACKEND_DEPLOY_WEBHOOK" || true
+          fi
+          TARGET="${CHANIKYA_HEALTH_URL:-https://chanikya.co.in/health}"
+          curl -fsSL "$TARGET" >/dev/null 2>&1 || echo "Health ping skipped (pre-DNS setup)."

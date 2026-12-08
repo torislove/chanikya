@@ -229,12 +229,29 @@ export function VartaPage() {
           onClick={() => setActiveArticle(leadStory)}
           className="grid gap-5 overflow-hidden rounded-3xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-5 sm:grid-cols-[1.15fr_1fr] items-center cursor-pointer hover:shadow-md transition"
         >
-          <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-black/20">
-            <img
-              src={leadStory.cover_image_url || leadStory.photo_url || "/images/examples/community-news.svg"}
-              alt={leadStory.title}
-              className="aspect-video w-full object-cover"
-            />
+          <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-black/20" onClick={(e) => e.stopPropagation()}>
+            {(() => {
+              const vs = leadStory as typeof leadStory & { embed_url?: string | null; video_url?: string | null };
+              const embed = vs.embed_url || (vs.video_url?.includes("youtube") ? vs.video_url : null);
+              if (embed) {
+                return (
+                  <iframe
+                    src={embed}
+                    title={leadStory.title}
+                    loading="lazy"
+                    allowFullScreen
+                    className="aspect-video w-full border-0"
+                  />
+                );
+              }
+              return (
+                <img
+                  src={leadStory.cover_image_url || leadStory.photo_url || "/images/examples/community-news.svg"}
+                  alt={leadStory.title}
+                  className="aspect-video w-full object-cover"
+                />
+              );
+            })()}
           </div>
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -299,7 +316,25 @@ export function VartaPage() {
                 className="flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] shadow-sm transition hover:border-[var(--border-gold)] cursor-pointer"
               >
                 <div>
-                  {(art.cover_image_url || art.photo_url) && (
+                  {(() => {
+                    const vs = art as typeof art & { source_platform?: string | null; embed_url?: string | null; video_url?: string | null };
+                    const embed = vs.embed_url || (vs.video_url?.includes("youtube") ? vs.video_url : null);
+                    if (embed) {
+                      return (
+                        <div className="aspect-video w-full bg-black border-b border-[var(--border-subtle)]" onClick={(e) => e.stopPropagation()}>
+                          <iframe
+                            src={embed}
+                            title={art.title}
+                            loading="lazy"
+                            allowFullScreen
+                            className="h-full w-full border-0"
+                          />
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
+                  {!(art as typeof art & { embed_url?: string | null }).embed_url && (art.cover_image_url || art.photo_url) && (
                     <div className="relative">
                       <img
                         src={art.cover_image_url || art.photo_url || ""}

@@ -18,6 +18,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from PIL import Image, ImageOps
 from pydantic import BaseModel, ConfigDict, Field
 
+from .r2_storage import persist_media_bytes
 from .routes_business_site import _check_no_pii, _pool_or_503
 
 router = APIRouter(tags=["business_media"])
@@ -190,8 +191,12 @@ async def upload_site_photo(
         size_bytes = len(clean_bytes)
         folder = _media_dir(site["slug"], "photos")
         fname = f"{uuid.uuid4().hex}{ext}"
-        (folder / fname).write_bytes(clean_bytes)
-        final_url = f"/media/sites/{site['slug']}/photos/{fname}"
+        final_url = await persist_media_bytes(
+            f"sites/{site['slug']}/photos/{fname}",
+            folder / fname,
+            clean_bytes,
+            mime_type,
+        )
     elif image_url and image_url.strip().startswith(("https://", "http://", "/media/")):
         final_url = image_url.strip()[:500]
         mime_type = "image/external"
@@ -358,14 +363,22 @@ async def upload_site_proof(
             if raw[:4] != b"%PDF":
                 raise HTTPException(status_code=422, detail="Invalid PDF file header.")
             fname = f"{uuid.uuid4().hex}.pdf"
-            (folder / fname).write_bytes(raw)
-            final_url = f"/media/sites/{site['slug']}/proofs/{fname}"
+            final_url = await persist_media_bytes(
+                f"sites/{site['slug']}/proofs/{fname}",
+                folder / fname,
+                raw,
+                "application/pdf",
+            )
             mime_type = "application/pdf"
         else:
             clean_bytes, ext, mime_type = _sanitize_image(raw)
             fname = f"{uuid.uuid4().hex}{ext}"
-            (folder / fname).write_bytes(clean_bytes)
-            final_url = f"/media/sites/{site['slug']}/proofs/{fname}"
+            final_url = await persist_media_bytes(
+                f"sites/{site['slug']}/proofs/{fname}",
+                folder / fname,
+                clean_bytes,
+                mime_type,
+            )
     elif external_url and external_url.strip().startswith(("https://", "http://")):
         final_url = external_url.strip()[:500]
         mime_type = "text/uri-list"
@@ -446,11 +459,15 @@ async def upload_store_item_photo(
         raise HTTPException(status_code=400, detail="Maximum of 5 photos per product/service reached.")
 
     raw = await file.read()
-    clean_bytes, ext, _ = _sanitize_image(raw)
+    clean_bytes, ext, mime_type = _sanitize_image(raw)
     folder = _media_dir(site["slug"], "items")
     fname = f"{uuid.uuid4().hex}{ext}"
-    (folder / fname).write_bytes(clean_bytes)
-    final_url = f"/media/sites/{site['slug']}/items/{fname}"
+    final_url = await persist_media_bytes(
+        f"sites/{site['slug']}/items/{fname}",
+        folder / fname,
+        clean_bytes,
+        mime_type,
+    )
 
     gallery.append(final_url)
     primary = item.get("image_url") or final_url

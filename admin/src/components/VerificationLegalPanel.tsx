@@ -103,7 +103,7 @@ export function VerificationLegalPanel({ serverUrl }: { serverUrl: string }) {
         method: "POST",
         body: JSON.stringify({ decision, note }),
       });
-      setNotice(`Membership ${decision} (24h SLA queue updated).`);
+      setNotice(`Membership ${decision} (<2h SLA queue updated & Zoho email sent if configured).`);
       await loadQueue();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update membership status.");
@@ -239,7 +239,7 @@ export function VerificationLegalPanel({ serverUrl }: { serverUrl: string }) {
         </select>
         <select value={membershipFilter} onChange={(e) => setMembershipFilter(e.target.value)} className="rounded-xl border border-amber-300 bg-amber-50/60 px-2.5 py-1.5 font-semibold text-amber-900">
           <option value="">All Memberships</option>
-          <option value="pending">Pending Membership (&lt;24h SLA)</option>
+          <option value="pending">Pending Review (&lt;2h SLA)</option>
           <option value="approved">Approved Members</option>
           <option value="rejected">Changes Requested</option>
         </select>
@@ -272,13 +272,13 @@ export function VerificationLegalPanel({ serverUrl }: { serverUrl: string }) {
                     {(() => {
                       const st = item.sabha_membership_status || "approved";
                       const appliedMs = item.membership_applied_at ? Date.parse(item.membership_applied_at) : NaN;
-                      const hoursLeft = Number.isFinite(appliedMs)
-                        ? Math.max(0, Math.round(24 - (Date.now() - appliedMs) / 3_600_000))
-                        : 24;
+                      const minsLeft = Number.isFinite(appliedMs)
+                        ? Math.max(0, Math.round(120 - (Date.now() - appliedMs) / 60_000))
+                        : 120;
                       if (st === "pending") {
                         return (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                            <Clock className="h-3 w-3" /> Pending Membership · {hoursLeft}h left in 24h SLA
+                            <Clock className="h-3 w-3" /> Pending Review · {minsLeft}m left in 2h SLA
                           </span>
                         );
                       }
@@ -335,7 +335,7 @@ export function VerificationLegalPanel({ serverUrl }: { serverUrl: string }) {
                       disabled={busyId === item.id}
                       className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Approve Membership (24h)
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Approve (&lt;2h SLA)
                     </button>
                   ) : (
                     <button

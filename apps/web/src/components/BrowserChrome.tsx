@@ -133,7 +133,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
           </button>
 
           {/* Center: 100% Pure Business & Professional Navigation */}
-          <nav aria-label="Primary navigation" className="hidden xl:flex flex-1 justify-center items-center gap-2.5 2xl:gap-4 h-full min-w-0 overflow-x-auto px-1">
+          <nav aria-label="Primary navigation" className="hidden 2xl:flex flex-1 justify-center items-center gap-3.5 h-full min-w-0 px-1">
             {NAV_LINKS.map((item) => {
               const active =
                 currentPath.startsWith(item.route) ||
@@ -144,7 +144,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
                   key={item.route}
                   type="button"
                   onClick={() => navigate(item.route)}
-                  className={`relative flex h-full items-center whitespace-nowrap text-xs 2xl:text-[13px] transition cursor-pointer ${
+                  className={`relative flex h-full items-center whitespace-nowrap text-[11px] 2xl:text-[13px] transition cursor-pointer ${
                     active
                       ? "font-semibold text-[var(--ink-primary)]"
                       : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
@@ -281,7 +281,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle Menu"
-              className="inline-flex xl:hidden rounded-full border border-[var(--border-subtle)] p-1.5 text-[var(--ink-secondary)] hover:border-[var(--border-gold)] cursor-pointer"
+              className="inline-flex 2xl:hidden rounded-full border border-[var(--border-subtle)] p-1.5 text-[var(--ink-secondary)] hover:border-[var(--border-gold)] cursor-pointer"
             >
               {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -289,7 +289,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
         </div>
 
         {mobileMenuOpen && (
-          <div className="xl:hidden border-t border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-4 py-3 space-y-3">
+          <div className="2xl:hidden border-t border-[var(--border-subtle)] bg-[var(--bg-chrome)] px-4 py-3 space-y-3">
             <div className="flex flex-wrap gap-1.5">
               {NAV_LINKS.map((item) => (
                 <button

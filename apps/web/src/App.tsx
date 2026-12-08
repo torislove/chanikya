@@ -37,7 +37,7 @@ function renderRoute(route: string) {
   if (path === "/search") return <SearchPage />;
   if (path === "/sites") return <BusinessSitesPage />;
   if (path.startsWith("/b/")) return <BusinessWebsitePage key={path} slug={decodeURIComponent(path.slice(3))} />;
-  if (path === "/feed") return <BusinessFeedPage />;
+  if (path === "/feed" || path === "/sabha") return <BusinessFeedPage />;
   if (path === "/varta") return <VartaPage />;
   if (path === "/groups") return <BusinessGroupsPage />;
   if (path.startsWith("/groups/")) return <BusinessGroupsPage initialSlug={decodeURIComponent(path.slice(8))} />;

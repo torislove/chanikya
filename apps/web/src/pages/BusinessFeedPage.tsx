@@ -167,7 +167,7 @@ export function BusinessFeedPage() {
 
   const openQuickCompose = (preset: ComposerMode) => {
     if (!hasApprovedMember) {
-      setFormMsg("To post in Chanikya Sabha, apply for Free Membership above (Admin approves within 24 hours). Meanwhile, watch Sabha, join Circles & Groups, pitch projects, and customize your free website!");
+      setFormMsg("To post in Chanikya Sabha, apply for Free Membership above (Admin approves within 2 hours). Meanwhile, watch Sabha, join Circles & Groups, pitch projects, and customize your free website!");
       return;
     }
     setComposerMode(preset);

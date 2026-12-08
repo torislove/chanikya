@@ -70,7 +70,7 @@ export function ContactPage() {
                 <Clock className="h-4 w-4 text-[var(--brand-gold)] shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold text-[var(--ink-primary)]">Verification &amp; Sabha SLA</div>
-                  <div className="text-[var(--ink-muted)]">24-hour membership, GSTIN &amp; Labour Licence review turnaround</div>
+                  <div className="text-[var(--ink-muted)]">2-hour membership, GSTIN &amp; Labour Licence review turnaround</div>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">

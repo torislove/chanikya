@@ -17,9 +17,11 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from shared_schemas.phones import normalize_phone
+
+from .mailer import mail_delivery_configured, send_otp_email
 
 router = APIRouter(tags=["verification"])
 logger = logging.getLogger(__name__)
@@ -84,7 +86,7 @@ class ConfirmOtpIn(BaseModel):
 
 
 @router.post("/api/v1/verify/send-otp")
-async def send_otp(payload: SendOtpIn, request: Request) -> dict[str, Any]:
+async def send_otp(payload: SendOtpIn, request: Request, background_tasks: BackgroundTasks) -> dict[str, Any]:
     norm = _normalize_target(payload.channel, payload.target, payload.country)
     if norm is None:
         detail = (
@@ -132,10 +134,12 @@ async def send_otp(payload: SendOtpIn, request: Request) -> dict[str, Any]:
             "expires_at": expires_at,
         }
 
-    # Production SMTP/SMS delivery hooks when configured; local dev returns instant preview code
-    has_external_delivery = bool(
-        os.environ.get("CHANIKYA_SMS_WEBHOOK_URL") if payload.channel == "phone" else os.environ.get("CHANIKYA_SMTP_HOST")
-    )
+    # Production Zoho/Resend SMTP or SMS delivery when configured; local dev returns instant preview code
+    email_live = payload.channel == "email" and mail_delivery_configured()
+    sms_live = payload.channel == "phone" and bool(os.environ.get("CHANIKYA_SMS_WEBHOOK_URL"))
+    has_external_delivery = email_live or sms_live
+    if email_live:
+        background_tasks.add_task(send_otp_email, norm, code)
     resp: dict[str, Any] = {
         "sent": True,
         "channel": payload.channel,

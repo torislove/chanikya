@@ -91,7 +91,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [searchScope, setSearchScope] = useState<SearchScope>("all");
   const [theme, setThemeState] = useState<ThemeId>(() => {
     const raw = localStorage.getItem("chanikya.theme");
-    return raw === "dark" ? "dark" : "light";
+    return raw === "light" ? "light" : "dark";
   });
   const [country, setCountryState] = useState(() => localStorage.getItem("chanikya.country") || "ALL");
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);

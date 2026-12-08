@@ -140,6 +140,32 @@ export function SabhaPostCard({
           {post.body}
         </p>
 
+        {(() => {
+          const sp = post as BusinessPost & { source_platform?: string | null; embed_url?: string | null; video_url?: string | null };
+          const embed = sp.embed_url || (sp.video_url?.includes("youtube") ? sp.video_url : null);
+          return (
+            <>
+              {sp.source_platform && (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--gold-ink)]">
+                  Official {sp.source_platform} Briefing
+                </div>
+              )}
+              {embed && (
+                <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-black aspect-video">
+                  <iframe
+                    src={embed}
+                    title={post.title}
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="h-full w-full border-0"
+                  />
+                </div>
+              )}
+            </>
+          );
+        })()}
+
         {post.external_url && (
           <a
             href={post.external_url}

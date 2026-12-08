@@ -41,7 +41,7 @@ async def prefill_match(
     if pool is not None:
         rows = await pool.fetch(
             """
-            SELECT id, name, category_id, city, country, address, primary_phone, website,
+            SELECT id, name, category_id, city, country, address_line AS address, phone_e164 AS primary_phone, website,
                    ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lon
             FROM businesses
             WHERE country = $1
@@ -141,7 +141,7 @@ async def public_privacy_policy() -> HTMLResponse:
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Privacy Policy & Data Safety — Chanikya (chanikya.co.in)</title>
-<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:780px;margin:40px auto;padding:0 20px;line-height:1.65;color:#111}h1{font-size:1.8rem}h2{margin-top:1.6rem;font-size:1.15rem}code{background:#f3f4f6;padding:2px 6px;border-radius:4px}</style>
+<style>:root{color-scheme:dark;}body{font-family:system-ui,-apple-system,sans-serif;max-width:780px;margin:40px auto;padding:0 20px;line-height:1.65;background:#0b0f17;color:#f1f5f9}a{color:#f5c542}h1{font-size:1.8rem}h2{margin-top:1.6rem;font-size:1.15rem}code{background:#111827;border:1px solid #263145;padding:2px 6px;border-radius:4px}</style>
 </head>
 <body>
 <h1>Privacy Policy &amp; Data Safety — Chanikya</h1>

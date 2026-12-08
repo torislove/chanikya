@@ -7,7 +7,7 @@ import os
 from typing import Any, Literal
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .listing_owner import (
@@ -17,7 +17,9 @@ from .listing_owner import (
     read_owner_token,
     sign_account_id,
 )
+from .mailer import send_welcome_registration_email
 from .routes_business_site import _check_no_pii, _pool_or_503
+from .routes_programmatic_seo import _base_url
 from .routes_verify import _normalize_target, verify_contact_token
 
 router = APIRouter(tags=["auth"])
@@ -85,7 +87,12 @@ async def auth_providers() -> dict[str, Any]:
 
 
 @router.post("/api/v1/auth/google")
-async def google_login(payload: GoogleLoginIn, request: Request, response: Response) -> dict[str, Any]:
+async def google_login(
+    payload: GoogleLoginIn,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
     """Verify Google ID token and sign in or create persistent Chanikya account cleanly."""
     info = await verify_google_id_token(payload.credential)
     email = str(info["email"]).strip().lower()
@@ -125,6 +132,9 @@ async def google_login(payload: GoogleLoginIn, request: Request, response: Respo
         samesite="lax",
     )
     linked_sites = await _fetch_linked_sites(pool, "google", email, None)
+    background_tasks.add_task(
+        send_welcome_registration_email, email, account["display_name"], account["role_type"], _base_url(request)
+    )
     return {
         "signed_in": True,
         "session_token": signed,
@@ -174,7 +184,12 @@ def _serialize_account(row: Any) -> dict[str, Any]:
 
 
 @router.post("/api/v1/auth/otp-login")
-async def otp_login(payload: OtpLoginIn, request: Request, response: Response) -> dict[str, Any]:
+async def otp_login(
+    payload: OtpLoginIn,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
     """Verify OTP proof token and create/resume persistent Chanikya Account across web & desktop."""
     _check_no_pii(payload.display_name, payload.interests)
     if not verify_contact_token(payload.channel, payload.target, payload.verification_token, payload.country):
@@ -219,6 +234,10 @@ async def otp_login(payload: OtpLoginIn, request: Request, response: Response) -
     )
 
     linked_sites = await _fetch_linked_sites(pool, payload.channel, norm, None)
+    if payload.channel == "email":
+        background_tasks.add_task(
+            send_welcome_registration_email, norm, account["display_name"], account["role_type"], _base_url(request)
+        )
     return {
         "signed_in": True,
         "session_token": signed,

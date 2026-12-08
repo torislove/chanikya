@@ -8,12 +8,14 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from shared_schemas.enums import normalize_country
 
 from .listing_owner import read_account_id
+from .mailer import send_profile_under_review_email, send_review_decision_email
 from .routes_business_site import _check_no_pii, _pool_or_503
+from .routes_programmatic_seo import _base_url, ping_indexnow_urls
 from .showcase import clean_handle, safe_public_url
 
 router = APIRouter(tags=["startups_and_investors"])
@@ -118,7 +120,11 @@ async def pitch_checkout(payload: PitchCheckoutIn, request: Request) -> dict[str
 
 
 @router.post("/api/v1/pitches/publish", status_code=201)
-async def pitch_publish(payload: PitchPublishIn, request: Request) -> dict[str, Any]:
+async def pitch_publish(
+    payload: PitchPublishIn,
+    request: Request,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
     """Publish a verified Rs 200 Startup Pitch live to Showcase & Investor Deal Flow."""
     _check_no_pii(
         payload.display_name,
@@ -214,6 +220,18 @@ async def pitch_publish(payload: PitchPublishIn, request: Request) -> dict[str, 
     out = dict(row)
     if out.get("pitch_expires_at") and hasattr(out["pitch_expires_at"], "isoformat"):
         out["pitch_expires_at"] = out["pitch_expires_at"].isoformat()
+    base = _base_url(request)
+    background_tasks.add_task(ping_indexnow_urls, [f"{base}/u/{handle}"], base)
+    if payload.public_email:
+        background_tasks.add_task(
+            send_review_decision_email,
+            payload.public_email.strip(),
+            payload.display_name.strip(),
+            handle,
+            "approved",
+            f"₹200 Verified Startup Pitch Pass active ({payload.raising_amount_label.strip()}).",
+            base,
+        )
     return {"pitch": out, "detail": "Startup pitch published live! Visible to verified Angel Investors & VCs."}
 
 
@@ -297,7 +315,11 @@ async def list_angel_investors(
 
 
 @router.post("/api/v1/investors/enroll", status_code=201)
-async def enroll_investor(payload: InvestorEnrollIn, request: Request) -> dict[str, Any]:
+async def enroll_investor(
+    payload: InvestorEnrollIn,
+    request: Request,
+    background_tasks: BackgroundTasks,
+) -> dict[str, Any]:
     """Enroll an Angel Investor, Syndicate, or VC Fund for 0% commission direct deal flow."""
     _check_no_pii(payload.investor_name, payload.firm_or_fund, payload.thesis_summary, payload.contact_email)
     pool = _pool_or_503(request)
@@ -340,9 +362,19 @@ async def enroll_investor(payload: InvestorEnrollIn, request: Request) -> dict[s
     out = dict(row)
     out["id"] = str(out["id"])
     out["created_at"] = out["created_at"].isoformat()
+    if payload.contact_email:
+        background_tasks.add_task(
+            send_profile_under_review_email,
+            payload.contact_email.strip(),
+            payload.investor_name.strip(),
+            slug,
+            _base_url(request),
+            payload.city.strip(),
+            cc,
+        )
     return {
         "investor": out,
-        "detail": "Investor profile enrolled! Queued for rapid verification to receive direct founder pitches.",
+        "detail": "Investor profile enrolled! Under Admin review (<2h SLA) to unlock direct deal flow.",
     }
 
 
