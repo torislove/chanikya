@@ -26,16 +26,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/shell/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/shell/src-tauri
       - run: npm --prefix apps/web ci && npm --prefix apps/shell ci
       - name: Build Windows installers
-        uses: tauri-apps/tauri-action@v0
+        working-directory: apps/shell
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: apps/shell
-          args: --bundles nsis,msi
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_UPDATER_PUBKEY" ]; then
+            npx tauri build --ci --bundles nsis,msi --features updater \
+              --config "{\"bundle\":{\"createUpdaterArtifacts\":true},\"plugins\":{\"updater\":{\"pubkey\":\"$TAURI_UPDATER_PUBKEY\",\"endpoints\":[\"$VITE_API_BASE_URL/api/v1/updates/desktop/{{target}}/{{arch}}/{{current_version}}\"]}}}"
+          else
+            npx tauri build --ci --bundles nsis,msi
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installers
@@ -45,12 +57,21 @@ jobs:
   linux:
     name: Linux (.AppImage, .deb, .rpm)
     runs-on: ubuntu-latest
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/shell/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/shell/src-tauri
       - name: Install WebKitGTK and bundler deps
         run: |
           sudo apt-get update
@@ -59,13 +80,18 @@ jobs:
             patchelf rpm
       - run: npm --prefix apps/web ci && npm --prefix apps/shell ci
       - name: Build Linux bundles
-        uses: tauri-apps/tauri-action@v0
+        working-directory: apps/shell
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: apps/shell
-          args: --bundles appimage,deb,rpm
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$TAURI_UPDATER_PUBKEY" ]; then
+            npx tauri build --ci --bundles appimage,deb,rpm --features updater \
+              --config "{\"bundle\":{\"createUpdaterArtifacts\":true},\"plugins\":{\"updater\":{\"pubkey\":\"$TAURI_UPDATER_PUBKEY\",\"endpoints\":[\"$VITE_API_BASE_URL/api/v1/updates/desktop/{{target}}/{{arch}}/{{current_version}}\"]}}}"
+          else
+            npx tauri build --ci --bundles appimage,deb,rpm
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: linux-bundles
@@ -82,29 +108,41 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/shell/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK and Platform 34
+        run: echo "y" | sdkmanager "platform-tools" "platforms;android-34" "ndk;${NDK_VERSION}"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
-      - name: Install Android SDK and NDK
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y android-sdk
-          echo "y" | sudo sdkmanager "platform-tools" "platforms;android-34" "ndk;$NDK_VERSION"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/shell/src-tauri
       - run: npm --prefix apps/web ci && npm --prefix apps/shell ci
       - name: Build APK and AAB
+        working-directory: apps/shell
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          cd apps/shell
           npx tauri android init --ci || true
-          npx tauri android build --apk --aab
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > src-tauri/gen/android/upload-keystore.jks
+            printf 'password=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
+              "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" > src-tauri/gen/android/keystore.properties
+            npx tauri android build --ci --apk --aab
+          else
+            npx tauri android build --ci --apk --debug
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: android-packages
@@ -114,47 +152,66 @@ jobs:
           if-no-files-found: error
 
   ios:
-    name: iOS (.ipa)
+    name: iOS (.ipa / .app)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            apps/shell/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/shell/src-tauri
       - run: npm --prefix apps/web ci && npm --prefix apps/shell ci
-      - name: Import signing certificate
-        if: secrets.APPLE_CERTIFICATE != ''
+      - name: Build iOS package
+        working-directory: apps/shell
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-        run: |
-          echo "$APPLE_CERTIFICATE" | base64 -d > /tmp/cert.p12
-          security create-keychain -p actions build.keychain
-          security import /tmp/cert.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k actions build.keychain
-          security default-keychain -s build.keychain
-          rm -f /tmp/cert.p12
-      - name: Build IPA
-        env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          cd apps/shell
           npx tauri ios init --ci || true
-          npx tauri ios build --export-method app-store
+          if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "$APPLE_CERTIFICATE" | base64 -d > /tmp/cert.p12
+            security create-keychain -p actions build.keychain
+            security import /tmp/cert.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k actions build.keychain
+            security default-keychain -s build.keychain
+            rm -f /tmp/cert.p12
+            npx tauri ios build --ci --export-method app-store
+          else
+            npm --prefix ../web run build
+            cargo check --manifest-path src-tauri/Cargo.toml --target aarch64-apple-ios --target aarch64-apple-ios-sim
+            mkdir -p src-tauri/gen/apple/build
+            xcodebuild \
+              -project src-tauri/gen/apple/chanikya-shell.xcodeproj \
+              -scheme chanikya-shell_iOS \
+              -configuration Release \
+              -destination "generic/platform=iOS Simulator" \
+              -derivedDataPath src-tauri/gen/apple/build/DerivedData \
+              CODE_SIGNING_ALLOWED=NO \
+              build
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: ios-ipa
-          path: apps/shell/src-tauri/gen/apple/build/**/*.ipa
+          name: ios-packages
+          path: |
+            apps/shell/src-tauri/gen/apple/build/**/*.ipa
+            apps/shell/src-tauri/gen/apple/build/**/*.app
           if-no-files-found: error
 
   publish-downloads:
     name: Sync Releases -> Chanikya /downloads
     needs: [windows, linux, android, ios]
-    if: github.ref_type == 'tag' && secrets.CHANIKYA_ADMIN_TOKEN != ''
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -166,15 +223,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ADMIN_TOKEN: ${{ secrets.CHANIKYA_ADMIN_TOKEN }}
+          ADMIN_EMAIL: ${{ vars.CHANIKYA_ADMIN_EMAIL || 'manojkadiyala8@gmail.com' }}
           API_BASE: ${{ env.VITE_API_BASE_URL }}
           VER: ${{ github.ref_name }}
         run: |
           CLEAN_VER="${VER#v}"
-          gh release create "$VER" ./release-artifacts/**/* --title "Chanikya $VER" --generate-notes || true
-          for item in "chanikya-win-desktop:windows:Windows Desktop App" "chanikya-linux-desktop:linux:Linux AppImage & DEB" "chanikya-android-apk:android:Android APK" "chanikya-ios-app:ios:iOS Release"; do
+          mapfile -t FILES < <(find ./release-artifacts -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" -o -name "*.apk" -o -name "*.aab" -o -name "*.ipa" \))
+          if [ "${#FILES[@]}" -gt 0 ]; then
+            gh release create "$VER" "${FILES[@]}" --title "Chanikya $VER" --generate-notes || true
+          fi
+          if [ -z "$ADMIN_TOKEN" ]; then
+            echo "CHANIKYA_ADMIN_TOKEN not set; skipping /api/v1/admin/downloads sync."
+            exit 0
+          fi
+          for item in \
+            "chanikya-win-desktop:windows:Windows Desktop App" \
+            "chanikya-linux-desktop:linux:Linux AppImage & DEB" \
+            "chanikya-android-apk:android:Android APK" \
+            "chanikya-ios-app:ios:iOS Release"; do
             IFS=':' read -r slug plat title <<< "$item"
             curl -fsS -X POST "$API_BASE/api/v1/admin/downloads" \
               -H "Content-Type: application/json" \
               -H "X-Admin-Token: $ADMIN_TOKEN" \
+              -H "X-Admin-Email: $ADMIN_EMAIL" \
               -d "{\"slug\":\"$slug\",\"title\":\"$title\",\"platform\":\"$plat\",\"version\":\"$CLEAN_VER\",\"summary\":\"Official $VER build for $plat\",\"external_url\":\"https://github.com/${{ github.repository }}/releases/tag/$VER\",\"is_featured\":true,\"is_active\":true}"
           done
