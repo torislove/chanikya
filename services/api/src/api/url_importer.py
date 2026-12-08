@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from shared_schemas.refusals import assert_no_identity_numbers
 
 from .admin_verifier import _is_public_host
+from .r2_storage import persist_media_bytes
 from .routes_business_media import _sanitize_image
 
 _OG_META_RE = re.compile(
@@ -147,10 +148,15 @@ async def import_external_page_for_sabha(url: str, media_root: Path) -> dict[str
                 r = await client.get(im_url, headers={"User-Agent": "ChanikyaProductImporter/1.0"})
                 if not r.is_success or len(r.content) < 1500:
                     continue
-                clean_bytes, ext, _ = _sanitize_image(r.content)
+                clean_bytes, ext, mime_type = _sanitize_image(r.content)
                 fname = f"{uuid.uuid4().hex}{ext}"
-                (folder / fname).write_bytes(clean_bytes)
-                saved_photos.append(f"/media/sabha/{fname}")
+                saved_url = await persist_media_bytes(
+                    f"sabha/{fname}",
+                    folder / fname,
+                    clean_bytes,
+                    mime_type,
+                )
+                saved_photos.append(saved_url)
             except (httpx.HTTPError, HTTPException):
                 continue
 
