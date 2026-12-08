@@ -50,7 +50,17 @@ def _smtp_config() -> dict[str, Any]:
     }
 
 
+def _zoho_cpaas_config() -> dict[str, str]:
+    raw_host = (os.environ.get("ZOHO_CPAAS_HOST") or "cpaas.zoho.in").strip().removeprefix("https://").removeprefix("http://").rstrip("/")
+    raw_key = (os.environ.get("ZOHO_CPAAS_API_KEY") or "").strip()
+    if raw_key and not raw_key.lower().startswith("zoho-enczapikey "):
+        raw_key = f"Zoho-enczapikey {raw_key}"
+    return {"host": raw_host, "auth": raw_key}
+
+
 def mail_delivery_configured() -> bool:
+    if _zoho_cpaas_config()["auth"]:
+        return True
     cfg = _smtp_config()
     if cfg["host"] and cfg["user"] and cfg["password"]:
         return True
@@ -123,6 +133,33 @@ async def send_email(
 
     cfg = _smtp_config()
     sender_email = cfg["news_email"] if sender_role == "news" else cfg["support_email"]
+
+    zoho_api = _zoho_cpaas_config()
+    if zoho_api["auth"]:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                res = await client.post(
+                    f"https://{zoho_api['host']}/v1.1/email",
+                    headers={
+                        "Accept": "application/json",
+                        "Content-Type": "application/json",
+                        "Authorization": zoho_api["auth"],
+                    },
+                    json={
+                        "from": {"address": sender_email, "name": cfg["from_name"]},
+                        "to": [{"email_address": {"address": target}}],
+                        "reply_to": [{"address": cfg["reply_to"]}],
+                        "subject": subject,
+                        "htmlbody": html_body,
+                        "textbody": text_body,
+                    },
+                )
+                if res.is_success:
+                    return True
+                logger.warning("Zoho CPaaS REST send error (%s): %s", res.status_code, res.text[:250])
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Zoho CPaaS REST delivery failed for %s: %s", target, exc)
+
     resend_key = os.environ.get("RESEND_API_KEY", "").strip()
     if resend_key:
         try:

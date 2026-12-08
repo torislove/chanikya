@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Self
 
 from api.main import create_app
 from api.r2_storage import _sign_v4_headers
@@ -290,3 +290,44 @@ def test_zoho_mailer_and_under_2h_review_emails(monkeypatch: Any) -> None:
     assert any("Under Review (<2h SLA)" in m["subject"] and m["to"] == "owner@example.in" for m in sent)
     assert any(m["to"] == "manojkadiyala8@gmail.com" for m in sent)
     assert any("Approved" in m["subject"] for m in sent)
+
+
+def test_zoho_cpaas_rest_api_config_and_send(monkeypatch: Any) -> None:
+    import asyncio
+
+    import httpx
+    from api import mailer
+
+    captured: list[dict[str, Any]] = []
+
+    class _FakeResp:
+        is_success = True
+        status_code = 200
+        text = '{"message":"OK"}'
+
+    class _FakeClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> Self:
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+        async def post(self, url: str, headers: dict[str, str], json: dict[str, Any]) -> _FakeResp:
+            captured.append({"url": url, "headers": headers, "json": json})
+            return _FakeResp()
+
+    monkeypatch.setenv("ZOHO_CPAAS_HOST", "cpaas.zoho.in")
+    monkeypatch.setenv("ZOHO_CPAAS_API_KEY", "test-enczapikey-123")
+    monkeypatch.setenv("CHANIKYA_SUPPORT_FROM_EMAIL", "support@chanikya.co.in")
+    monkeypatch.setattr(httpx, "AsyncClient", _FakeClient)
+
+    assert mailer.mail_delivery_configured() is True
+    ok = asyncio.run(mailer.send_otp_email("buyer@example.in", "654321"))
+    assert ok is True
+    assert len(captured) == 1
+    assert captured[0]["url"] == "https://cpaas.zoho.in/v1.1/email"
+    assert captured[0]["headers"]["Authorization"] == "Zoho-enczapikey test-enczapikey-123"
+    assert captured[0]["json"]["from"]["address"] == "support@chanikya.co.in"
