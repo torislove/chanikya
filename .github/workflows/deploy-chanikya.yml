@@ -69,11 +69,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+          CF_PAGES_PROJECT: chanikya-web
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            PROJECT="${CF_PAGES_PROJECT:-chanikya-web}"
-            npx --yes wrangler@3 pages deploy dist-combined --project-name="$PROJECT" --branch=main
+            npx --yes wrangler@3 pages deploy dist-combined --project-name="$CF_PAGES_PROJECT" --branch=main
           else
             echo "CLOUDFLARE_API_TOKEN not set; skipping Cloudflare Pages upload."
           fi
@@ -81,10 +80,9 @@ jobs:
       - name: Trigger Backend Deploy Hook (Railway or Coolify) & Keepalive Ping
         env:
           BACKEND_DEPLOY_WEBHOOK: ${{ secrets.BACKEND_DEPLOY_WEBHOOK }}
-          CHANIKYA_HEALTH_URL: ${{ vars.CHANIKYA_HEALTH_URL }}
+          CHANIKYA_HEALTH_URL: https://chanikya.co.in/health
         run: |
           if [ "${{ github.event_name }}" != "schedule" ] && [ -n "$BACKEND_DEPLOY_WEBHOOK" ]; then
             curl -fsSL -X POST "$BACKEND_DEPLOY_WEBHOOK" || true
           fi
-          TARGET="${CHANIKYA_HEALTH_URL:-https://chanikya.co.in/health}"
-          curl -fsSL "$TARGET" >/dev/null 2>&1 || echo "Health ping skipped (pre-DNS setup)."
+          curl -fsSL "$CHANIKYA_HEALTH_URL" >/dev/null 2>&1 || echo "Health ping skipped (pre-DNS setup)."

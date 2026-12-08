@@ -1,0 +1,6 @@
+{
+  "github-actions.workflows.exclude": [
+    "**/.github/workflows/build-all.yml",
+    "**/.github/workflows/deploy-chanikya.yml"
+  ]
+}
