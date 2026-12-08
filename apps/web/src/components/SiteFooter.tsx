@@ -82,7 +82,12 @@ export function SiteFooter() {
               </li>
               <li>
                 <button type="button" onClick={() => navigate("/showcase")} className="hover:text-[var(--brand-gold)] cursor-pointer">
-                  Pitch &amp; Indie Showcase
+                  ₹200 Startup Pitches &amp; Apps
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate("/investors")} className="hover:text-[var(--brand-gold)] cursor-pointer">
+                  Angel Investors &amp; VCs
                 </button>
               </li>
               <li>

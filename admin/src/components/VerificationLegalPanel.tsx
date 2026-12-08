@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, ExternalLink, FileCheck2, Globe2, Loader2, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, UserCheck } from "lucide-react";
+import { Bot, CheckCircle2, Clock, ExternalLink, FileCheck2, Globe2, Loader2, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, UserCheck } from "lucide-react";
 import { adminFetch } from "../api/adminClient";
 
 interface ProofItem {
@@ -43,6 +43,14 @@ interface VerificationItem {
     website?: { checked?: boolean; reachable?: boolean; status_code?: number; https?: boolean; name_match?: boolean; extracted_legal_ids?: Array<{ label: string; value: string }> };
     legal_checks?: Array<{ authority: string; value: string; valid: boolean; detail: string }>;
     proof_checks?: Array<{ title: string; valid: boolean; detail: string }>;
+    ai_audit?: {
+      ai_engine?: string;
+      genuineness_score?: number;
+      government_record_match?: string;
+      recommended_decision?: string;
+      reasoning_bullets?: string[];
+      flags?: string[];
+    };
   };
   proofs: ProofItem[];
 }
@@ -118,6 +126,30 @@ export function VerificationLegalPanel({ serverUrl }: { serverUrl: string }) {
       await loadQueue();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Auto-verification failed.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const runAiAudit = async (profileId: string) => {
+    setBusyId(profileId);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await adminFetch<{
+        ai_audit: {
+          ai_engine: string;
+          genuineness_score: number;
+          government_record_match: string;
+          recommended_decision: string;
+        };
+      }>(serverUrl, `/api/v1/admin/verifications/${encodeURIComponent(profileId)}/ai-audit`, { method: "POST" });
+      setNotice(
+        `AI Audit (${res.ai_audit.ai_engine}): Genuineness ${res.ai_audit.genuineness_score}/100 · ${res.ai_audit.government_record_match} (${res.ai_audit.recommended_decision})`,
+      );
+      await loadQueue();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "AI genuineness audit failed.");
     } finally {
       setBusyId(null);
     }
@@ -288,6 +320,14 @@ export function VerificationLegalPanel({ serverUrl }: { serverUrl: string }) {
                     {busyId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                     Auto-Verify Websites &amp; Legal
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => runAiAudit(item.id)}
+                    disabled={busyId === item.id}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Bot className="h-3.5 w-3.5" /> AI Genuineness Audit (Govt &amp; Proofs)
+                  </button>
                   {item.sabha_membership_status !== "approved" ? (
                     <button
                       type="button"
@@ -357,6 +397,26 @@ export function VerificationLegalPanel({ serverUrl }: { serverUrl: string }) {
                   )}
                   {sum.issues && sum.issues.length > 0 && (
                     <div className="text-red-700 font-medium">Issues: {sum.issues.join(" · ")}</div>
+                  )}
+                  {sum.ai_audit && (
+                    <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2.5 space-y-1 text-slate-700">
+                      <div className="flex flex-wrap items-center gap-2 font-bold text-slate-900">
+                        <Bot className="h-3.5 w-3.5 text-amber-600" />
+                        <span>Genuineness Score: {sum.ai_audit.genuineness_score ?? 0}/100</span>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono">{sum.ai_audit.ai_engine}</span>
+                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">{sum.ai_audit.government_record_match}</span>
+                      </div>
+                      {sum.ai_audit.reasoning_bullets && sum.ai_audit.reasoning_bullets.length > 0 && (
+                        <ul className="list-disc pl-5 text-[11px] space-y-0.5">
+                          {sum.ai_audit.reasoning_bullets.map((b, idx) => (
+                            <li key={idx}>{b}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {sum.ai_audit.flags && sum.ai_audit.flags.length > 0 && (
+                        <div className="text-[11px] font-medium text-red-700">Flags: {sum.ai_audit.flags.join(" · ")}</div>
+                      )}
+                    </div>
                   )}
                 </div>
               )}

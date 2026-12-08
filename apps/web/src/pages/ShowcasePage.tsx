@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { VerificationBadge, formatCountry } from "../components/Badges";
 import { VideoCallModal } from "../components/sabha/VideoCallModal";
+import { StartupInvestorTabs } from "../components/showcase/StartupInvestorTabs";
 import type { ShowcaseSummary } from "../types";
 
 const PITCH_EXAMPLES = [
@@ -92,9 +93,10 @@ const LAUNCH_CATEGORIES = [
   { id: "consulting_pro", label: "Pro Services & CAs" },
 ];
 
-export function ShowcasePage() {
+export function ShowcasePage({ initialTab = "all" }: { initialTab?: "all" | "pitches" | "investors" }) {
   const { t } = useTranslation();
   const { activeTab, navigate, country } = useAppState();
+  const [hubTab, setHubTab] = useState<"all" | "pitches" | "investors">(initialTab);
   const initialQ = new URLSearchParams(activeTab.route.split("?")[1] || "").get("q") || "";
   const [profiles, setProfiles] = useState<ShowcaseSummary[]>([]);
   const [q, setQ] = useState(initialQ);
@@ -195,6 +197,45 @@ export function ShowcasePage() {
           <Plus className="h-4 w-4" /> {showCreate ? "Hide Pitch Builder" : t("pitch_btn_launch", "Pitch Your Work / App")}
         </button>
       </header>
+
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: "all", label: "All Work & Apps Showcase" },
+          { id: "pitches", label: "Startup Pitches (₹200 Verified)" },
+          { id: "investors", label: "Angel Investors & VCs" },
+        ].map((tb) => (
+          <button
+            key={tb.id}
+            type="button"
+            onClick={() => setHubTab(tb.id as typeof hubTab)}
+            className={`rounded-full border px-4 py-2 text-xs font-bold cursor-pointer transition ${
+              hubTab === tb.id
+                ? "border-[var(--border-gold)] bg-[var(--accent)] text-[var(--accent-ink)]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
+            }`}
+          >
+            {tb.label}
+          </button>
+        ))}
+      </div>
+
+      {hubTab !== "all" ? (
+        <StartupInvestorTabs
+          mode={hubTab}
+          onStartVideoCall={(targetName, targetHandle) => {
+            api
+              .createRtcRoom({
+                title: `${targetName} · Live Pitch Call`,
+                host_name: "Chanikya Investor / Visitor",
+                profile_slug: targetHandle,
+                call_mode: "video",
+              })
+              .then((r) => setActiveCall({ roomId: r.room_id, title: r.title }))
+              .catch(() => undefined);
+          }}
+        />
+      ) : (
+        <>
 
       {/* Filter Categories */}
       <div className="space-y-3">
@@ -488,6 +529,8 @@ export function ShowcasePage() {
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-8 text-center text-xs text-[var(--ink-muted)]">
           No indie launches or portfolios match yet. Click <strong>Launch Your App / Work</strong> to pitch first!
         </div>
+      )}
+        </>
       )}
 
       {activeCall && (

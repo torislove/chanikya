@@ -52,7 +52,7 @@ async def record_admin_audit(
 
 class AdminAccountPatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    role_type: Literal["buyer", "business", "professional"] | None = None
+    role_type: Literal["buyer", "business", "professional", "startup", "investor"] | None = None
     is_active: bool | None = None
 
 
@@ -111,6 +111,12 @@ class AdminInquiryPatchIn(BaseModel):
 class AdminShowcasePatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     is_published: bool
+
+
+class AdminInvestorPatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    verification_status: Literal["pending", "verified", "needs_update"]
+    is_active: bool | None = None
 
 
 @router.get("/api/v1/admin/accounts")
@@ -566,3 +572,58 @@ async def admin_patch_inquiry(inquiry_id: str, payload: AdminInquiryPatchIn, req
         raise HTTPException(status_code=404, detail="inquiry not found")
     await record_admin_audit(pool, admin["email"], "triage_inquiry", "contact_inquiry", inquiry_id, {"status": payload.status})
     return {"inquiry": {**dict(row), "id": str(row["id"])}}
+
+
+@router.get("/api/v1/admin/investors")
+async def admin_list_investors(request: Request) -> dict[str, Any]:
+    _require_admin_op(request)
+    pool = getattr(request.app.state, "pool", None)
+    if pool is None:
+        return {"investors": []}
+    rows = await pool.fetch(
+        """
+        SELECT id, slug, investor_name, investor_type, firm_or_fund, city, country,
+               ticket_min_inr, ticket_max_inr, preferred_sectors, thesis_summary,
+               linkedin_or_fund_url, contact_email, verification_status, is_active, created_at
+        FROM angel_investors
+        ORDER BY CASE verification_status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC
+        LIMIT 80
+        """
+    )
+    return {"investors": [{**dict(r), "id": str(r["id"]), "created_at": r["created_at"].isoformat()} for r in rows]}
+
+
+@router.patch("/api/v1/admin/investors/{investor_id}")
+async def admin_patch_investor(investor_id: str, payload: AdminInvestorPatchIn, request: Request) -> dict[str, Any]:
+    admin = _require_admin_op(request)
+    pool = getattr(request.app.state, "pool", None)
+    if pool is None:
+        raise HTTPException(status_code=503, detail="database unavailable")
+    row = await pool.fetchrow(
+        """
+        UPDATE angel_investors
+        SET verification_status = $2,
+            is_active = COALESCE($3, is_active)
+        WHERE id = $1::uuid
+        RETURNING id, slug, investor_name, verification_status, is_active
+        """,
+        investor_id,
+        payload.verification_status,
+        payload.is_active,
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="investor not found")
+    await record_admin_audit(pool, admin["email"], "verify_investor", "angel_investor", investor_id, payload.model_dump(exclude_none=True))
+    return {"investor": {**dict(row), "id": str(row["id"])}}
+
+
+@router.get("/api/v1/admin/pitches/orders")
+async def admin_list_pitch_orders(request: Request) -> dict[str, Any]:
+    _require_admin_op(request)
+    pool = getattr(request.app.state, "pool", None)
+    if pool is None:
+        return {"orders": []}
+    rows = await pool.fetch(
+        "SELECT id, handle, startup_name, amount_paise, currency, payment_channel, payment_reference, payment_status, created_at FROM startup_pitch_orders ORDER BY created_at DESC LIMIT 60"
+    )
+    return {"orders": [{**dict(r), "id": str(r["id"]), "created_at": r["created_at"].isoformat()} for r in rows]}

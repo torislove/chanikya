@@ -627,7 +627,7 @@ export interface LinkedBusinessSummary {
 export interface ChanikyaAccount {
   id: string;
   display_name: string;
-  role_type: "buyer" | "business" | "professional";
+  role_type: "buyer" | "business" | "professional" | "startup" | "investor";
   channel: "phone" | "email" | "google";
   contact_target: string;
   email?: string | null;

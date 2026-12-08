@@ -314,7 +314,10 @@ export const api = {
     request<{ google_enabled: boolean; google_client_id: string | null; otp_enabled: boolean }>(
       "/api/v1/auth/providers",
     ),
-  googleLogin: async (payload: { credential: string; role_type?: "buyer" | "business" | "professional" }) => {
+  googleLogin: async (payload: {
+    credential: string;
+    role_type?: "buyer" | "business" | "professional" | "startup" | "investor";
+  }) => {
     const res = await post<{
       signed_in: boolean;
       session_token?: string;
@@ -337,7 +340,7 @@ export const api = {
     country?: string;
     verification_token: string;
     display_name: string;
-    role_type: "buyer" | "business" | "professional";
+    role_type: "buyer" | "business" | "professional" | "startup" | "investor";
     interests?: string[];
   }) => {
     const res = await post<{

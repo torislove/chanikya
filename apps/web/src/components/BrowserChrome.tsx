@@ -133,7 +133,7 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
           </button>
 
           {/* Center: 100% Pure Business & Professional Navigation */}
-          <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-3 2xl:gap-4 h-full min-w-0">
+          <nav aria-label="Primary navigation" className="hidden xl:flex flex-1 justify-center items-center gap-2.5 2xl:gap-4 h-full min-w-0 overflow-x-auto px-1">
             {NAV_LINKS.map((item) => {
               const active =
                 currentPath.startsWith(item.route) ||

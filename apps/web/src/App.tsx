@@ -43,6 +43,7 @@ function renderRoute(route: string) {
   if (path.startsWith("/groups/")) return <BusinessGroupsPage initialSlug={decodeURIComponent(path.slice(8))} />;
   if (path === "/jobs") return <JobsPage />;
   if (path === "/showcase") return <ShowcasePage />;
+  if (path === "/investors") return <ShowcasePage initialTab="investors" />;
   if (path.startsWith("/u/")) return <ProfilePage handle={decodeURIComponent(path.slice(3))} />;
   if (path === "/add") return <AddBusinessPage />;
   if (path === "/blocking") return <BlockingPage />;

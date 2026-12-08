@@ -29,10 +29,12 @@ from . import (
     routes_circles,
     routes_dashboard,
     routes_discovery,
+    routes_discovery_prefill,
     routes_domains,
     routes_downloads_contact,
     routes_geo,
     routes_groups,
+    routes_investors_pitches,
     routes_jobs,
     routes_moderation,
     routes_omni,
@@ -191,7 +193,9 @@ def create_app(**overrides: Any) -> FastAPI:
 
     app.include_router(routes_omni.router)
     app.include_router(routes_discovery.router)
+    app.include_router(routes_discovery_prefill.router)
     app.include_router(routes_downloads_contact.router)
+    app.include_router(routes_investors_pitches.router)
     app.include_router(routes_admin.router)
     app.include_router(routes_business_site.router)
     app.include_router(routes_business_media.router)

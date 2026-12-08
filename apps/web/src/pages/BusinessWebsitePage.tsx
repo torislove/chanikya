@@ -22,6 +22,7 @@ import {
   Video,
 } from "lucide-react";
 import { api } from "../api/client";
+import { pitchesApi } from "../api/pitchesAndPrefill";
 import { useAppState } from "../context/AppStateContext";
 import { VerificationBadge, formatCountry } from "../components/Badges";
 import { getCountryConfig } from "../components/listing/countryConfigs";
@@ -104,6 +105,7 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
   useEffect(() => {
     const controller = new AbortController();
     loadSite(controller.signal);
+    void pitchesApi.trackSiteAction(slug, "view");
     api
       .getSabhaSubscriptions(subscriberId)
       .then((s) => setFollowing(s.followed_slugs.includes(slug.toLowerCase())))
@@ -356,6 +358,9 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
                   href={waHref}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => {
+                    void pitchesApi.trackSiteAction(slug, "whatsapp");
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ok)] px-4 py-2 text-xs font-semibold text-white"
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> WhatsApp Direct
@@ -364,6 +369,9 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
               {profile.phone && (
                 <a
                   href={`tel:${profile.phone}`}
+                  onClick={() => {
+                    void pitchesApi.trackSiteAction(slug, "call");
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-4 py-2 text-xs font-semibold"
                 >
                   <Phone className="h-3.5 w-3.5" /> Call
@@ -482,10 +490,31 @@ export function BusinessWebsitePage({ slug }: { slug: string }) {
       )}
 
       {canManage && (
-        <button type="button" aria-expanded={inboxOpen} onClick={() => setInboxOpen(!inboxOpen)}
-          className="rounded-full border border-[var(--border-strong)] px-4 py-2 text-sm font-semibold">
-          {inboxOpen ? "Hide enquiry inbox" : "Open enquiry inbox"}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="font-bold text-[var(--brand-gold)]">Owner Live Metrics:</span>
+            <span>
+              <strong>{Number((profile as BusinessSiteProfile & { views_count?: number }).views_count || 0)}</strong> Views
+            </span>
+            <span>
+              <strong>{Number((profile as BusinessSiteProfile & { call_clicks?: number }).call_clicks || 0)}</strong> Call Clicks
+            </span>
+            <span>
+              <strong>{Number((profile as BusinessSiteProfile & { whatsapp_clicks?: number }).whatsapp_clicks || 0)}</strong> WhatsApp Clicks
+            </span>
+            <span>
+              <strong>{inquiriesCount}</strong> Direct Enquiries
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-expanded={inboxOpen}
+            onClick={() => setInboxOpen(!inboxOpen)}
+            className="rounded-full border border-[var(--border-strong)] px-4 py-1.5 text-xs font-semibold cursor-pointer"
+          >
+            {inboxOpen ? "Hide enquiry inbox" : "Open enquiry inbox"}
+          </button>
+        </div>
       )}
       {canManage && inboxOpen && <StoreInquiryInbox slug={slug} />}
 

@@ -31,7 +31,7 @@ class OtpLoginIn(BaseModel):
     country: str = Field(default="IN", min_length=2, max_length=2)
     verification_token: str = Field(min_length=12, max_length=80)
     display_name: str = Field(min_length=2, max_length=120)
-    role_type: Literal["buyer", "business", "professional"] = "business"
+    role_type: Literal["buyer", "business", "professional", "startup", "investor"] = "business"
     interests: list[str] = Field(default_factory=list, max_length=24)
 
 
@@ -46,7 +46,7 @@ class GoogleLoginIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     credential: str = Field(min_length=20, max_length=4096)
-    role_type: Literal["buyer", "business", "professional"] = "business"
+    role_type: Literal["buyer", "business", "professional", "startup", "investor"] = "business"
 
 
 def _configured_google_client_ids() -> list[str]:

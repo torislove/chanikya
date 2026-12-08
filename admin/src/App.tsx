@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Activity,
+  BriefcaseBusiness,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -28,6 +29,7 @@ import { AdminAccountsPanel } from "./components/AdminAccountsPanel";
 import { AdminDirectorySitesPanel } from "./components/AdminDirectorySitesPanel";
 import { AdminDownloadsPanel } from "./components/AdminDownloadsPanel";
 import { AdminInquiriesPanel } from "./components/AdminInquiriesPanel";
+import { AdminInvestorsPitchesPanel } from "./components/AdminInvestorsPitchesPanel";
 import { AdminLoginScreen } from "./components/AdminLoginScreen";
 import { AdminModerationPanel } from "./components/AdminModerationPanel";
 import { BulkCleanerPanel } from "./components/BulkCleanerPanel";
@@ -38,6 +40,7 @@ type AdminSection =
   | "legal"
   | "ops"
   | "sites"
+  | "investors"
   | "accounts"
   | "moderation"
   | "downloads"
@@ -48,6 +51,7 @@ const NAV_ITEMS: Array<{ id: AdminSection; label: string; icon: typeof ShieldChe
   { id: "legal", label: "Verifications & 24h SLA", icon: ShieldCheck },
   { id: "ops", label: "Command KPIs & Ops", icon: Activity },
   { id: "sites", label: "Websites & Directory", icon: Store },
+  { id: "investors", label: "Investors & ₹200 Pitches", icon: BriefcaseBusiness },
   { id: "accounts", label: "Users & Accounts", icon: Users },
   { id: "moderation", label: "Vārtā, Groups & Jobs", icon: Newspaper },
   { id: "downloads", label: "Downloads & Builds", icon: Download },
@@ -230,6 +234,7 @@ export function App() {
           {section === "legal" && <VerificationLegalPanel serverUrl={serverUrl} />}
           {section === "ops" && <OverviewOpsPanel serverUrl={serverUrl} />}
           {section === "sites" && <AdminDirectorySitesPanel serverUrl={serverUrl} />}
+          {section === "investors" && <AdminInvestorsPitchesPanel serverUrl={serverUrl} />}
           {section === "accounts" && <AdminAccountsPanel serverUrl={serverUrl} />}
           {section === "moderation" && <AdminModerationPanel serverUrl={serverUrl} />}
           {section === "downloads" && <AdminDownloadsPanel serverUrl={serverUrl} />}

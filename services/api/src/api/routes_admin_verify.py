@@ -9,6 +9,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from .admin_ai_verifier import run_admin_ai_audit
 from .admin_verifier import run_automated_legal_verification
 from .routes_business_media import MEDIA_ROOT
 
@@ -199,6 +200,44 @@ async def admin_auto_verify_profile(
         applied = True
 
     return {"applied": applied, "result": result}
+
+
+@router.post("/api/v1/admin/verifications/{profile_id}/ai-audit")
+async def admin_ai_verify_profile(profile_id: str, request: Request) -> dict[str, Any]:
+    """Run Admin-Only Local LLM + Government Registry cross-check dossier on a business profile."""
+    _require_admin_dep(request)
+    try:
+        uuid.UUID(profile_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="profile not found") from None
+
+    pool = getattr(request.app.state, "pool", None)
+    if pool is None:
+        raise HTTPException(status_code=503, detail="database unavailable")
+    row = await pool.fetchrow("SELECT * FROM business_profiles WHERE id = $1::uuid", profile_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="profile not found")
+
+    profile = dict(row)
+    profile["extended_details"] = _decode_json_field(profile.get("extended_details"))
+    profile["country_verification"] = _decode_json_field(profile.get("country_verification"))
+    proofs_rows = await pool.fetch("SELECT * FROM business_proofs WHERE profile_id = $1", row["id"])
+    proofs = [dict(p) for p in proofs_rows]
+
+    base_result = await run_automated_legal_verification(profile, proofs, MEDIA_ROOT)
+    dossier = await run_admin_ai_audit(
+        profile,
+        legal_checks=base_result.get("legal_checks") or [],
+        website_check=base_result.get("website") or {},
+        proofs=proofs,
+    )
+    merged = {**base_result, "ai_audit": dossier}
+    await pool.execute(
+        "UPDATE business_profiles SET auto_verified_summary = $2::jsonb, updated_at = now() WHERE id = $1::uuid",
+        row["id"],
+        json.dumps(merged),
+    )
+    return {"ai_audit": dossier, "legal_result": base_result}
 
 
 @router.post("/api/v1/admin/verifications/batch-auto-verify")
