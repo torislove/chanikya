@@ -685,7 +685,9 @@ export interface AllCategoryItem {
   name: string;
   sector: string;
   query: string;
+  lane?: "b2c" | "b2b" | "pro";
   aliases: string[];
+  subcategories?: string[];
 }
 
 export interface AllCategoriesResponse {

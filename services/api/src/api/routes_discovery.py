@@ -275,25 +275,39 @@ async def all_categories(
 ) -> dict[str, Any]:
     """Unified searchable catalog merging core categories and town/trade taxonomy."""
     cc = country.upper()
-    items: list[dict[str, Any]] = [
-        {
-            "id": cat.id,
-            "name": cat.name,
-            "sector": cat.sector,
-            "query": cat.name,
-            "aliases": list(dict.fromkeys([*cat.aliases.get("common", ()), *cat.aliases.get(cc, ())]))[:6],
-        }
-        for cat in SEED_CATEGORIES
-    ]
-    seen_ids = {i["id"] for i in items}
+    items: list[dict[str, Any]] = []
+    for cat in SEED_CATEGORIES:
+        merged_aliases = list(dict.fromkeys([*cat.aliases.get("common", ()), *cat.aliases.get(cc, ())]))
+        items.append(
+            {
+                "id": cat.id,
+                "name": cat.name,
+                "sector": cat.sector,
+                "query": cat.name,
+                "lane": "b2b" if cat.sector in ("industry", "trade", "logistics", "software") else "b2c",
+                "aliases": merged_aliases[:8],
+                "subcategories": merged_aliases[:18],
+            }
+        )
+    by_id = {i["id"]: i for i in items}
     try:
         async with httpx.AsyncClient(timeout=2.0) as client:
             res = await client.get(f"{_discovery_url()}/api/v1/categories", params={"country": cc})
             if res.status_code == 200:
                 for ext in res.json().get("categories", []):
                     eid = str(ext.get("id") or "")
-                    if eid and eid not in seen_ids:
-                        seen_ids.add(eid)
+                    if not eid:
+                        continue
+                    if eid in by_id:
+                        existing = by_id[eid]
+                        subs = list(
+                            dict.fromkeys([*existing.get("subcategories", []), *(ext.get("subcategories") or ext.get("aliases") or [])])
+                        )
+                        existing["subcategories"] = subs[:18]
+                        if ext.get("lane"):
+                            existing["lane"] = ext["lane"]
+                    else:
+                        by_id[eid] = ext
                         items.append(ext)
     except Exception as exc:  # noqa: BLE001
         logger.debug("discovery categories fallback: %s", exc)
@@ -306,6 +320,7 @@ async def all_categories(
             if needle in it["name"].lower()
             or needle in it["sector"].lower()
             or any(needle in a.lower() for a in it.get("aliases", []))
+            or any(needle in s.lower() for s in it.get("subcategories", []))
         ]
     return {"country": cc, "count": len(items), "categories": items}
 
@@ -346,6 +361,6 @@ async def warm_discovery_town(payload: WarmTownIn, request: Request) -> dict[str
                 fallback_category_id=fallback_cat,
             ):
                 saved += 1
-            if seen >= 200:
+            if seen >= 400:
                 break
     return {"query": payload.query, "country": payload.country.upper(), "fetched": seen, "saved": saved}

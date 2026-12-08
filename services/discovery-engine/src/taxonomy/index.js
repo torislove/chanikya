@@ -12,6 +12,7 @@ const { COMMODITY_ENTITIES, resolveCommodity } = require('./commodities');
 const { SPECIFIC_NICHES, resolveNiche } = require('./niches');
 const { classifyQuery } = require('./classifier');
 const { resolveUmbrella } = require('./umbrellas');
+const { buildFullTaxonomyCatalog } = require('./catalogBuilder');
 
 const inTaxonomy = require('./international/in');
 const usTaxonomy = require('./international/us');
@@ -199,5 +200,6 @@ module.exports = {
   resolveNiche,
   getSubvectorsForQuery,
   getAllCategoriesForCountry,
-  exportFullTaxonomyManifest
+  exportFullTaxonomyManifest,
+  buildFullTaxonomyCatalog: (code = 'IN') => buildFullTaxonomyCatalog(code, COUNTRY_TAXONOMIES),
 };

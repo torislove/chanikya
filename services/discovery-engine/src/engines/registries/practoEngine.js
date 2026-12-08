@@ -147,13 +147,19 @@ const PRACTO_PARENT_HUB = {
 async function scrapePractoDoctors({
   city = 'Hyderabad',
   category = 'doctors',
-  maxPages = 2,
+  maxPages = 6,
+  maxResults = 150,
   onLead,
   signal
 }) {
   const rawBaseCity = String(city || 'Hyderabad').split(',')[0].trim();
   const cleanCitySlug = rawBaseCity.toLowerCase().replace(/\s+/g, '-');
-  const specialtySlug = resolvePractoSlug(category);
+  const primarySlug = resolvePractoSlug(category);
+  const slugList = primarySlug === 'dentist'
+    ? ['dentist', 'orthodontist']
+    : primarySlug === 'general-physician' && /\b(hospital|clinic)\b/i.test(String(category || ''))
+      ? ['general-physician', 'dentist']
+      : [primarySlug];
   const puritySpec = classifyQuery(category, 'IN');
   const collected = [];
   const seenNames = new Set();
@@ -161,13 +167,14 @@ async function scrapePractoDoctors({
     ? [cleanCitySlug, PRACTO_PARENT_HUB[rawBaseCity.toLowerCase()]]
     : [cleanCitySlug];
 
-  for (const hubSlug of cityHubs) {
-    if (signal?.aborted || collected.length >= 10) break;
-    for (let page = 1; page <= maxPages; page++) {
-      if (signal?.aborted) break;
-      const url = page === 1
-        ? `https://www.practo.com/${hubSlug}/${specialtySlug}`
-        : `https://www.practo.com/${hubSlug}/${specialtySlug}?page=${page}`;
+  for (const specialtySlug of slugList) {
+    for (const hubSlug of cityHubs) {
+      if (signal?.aborted || collected.length >= maxResults) break;
+      for (let page = 1; page <= maxPages; page++) {
+        if (signal?.aborted || collected.length >= maxResults) break;
+        const url = page === 1
+          ? `https://www.practo.com/${hubSlug}/${specialtySlug}`
+          : `https://www.practo.com/${hubSlug}/${specialtySlug}?page=${page}`;
 
       try {
         const html = await fetchPractoHtml(url, signal);
@@ -257,6 +264,7 @@ async function scrapePractoDoctors({
         console.warn(`[Practo] Scrape error on ${url}:`, err?.message || err);
       }
       break;
+    }
     }
     }
   }

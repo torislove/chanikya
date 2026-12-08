@@ -21,19 +21,23 @@ from .repository import Repository
 
 
 class Bridge(Protocol):
-    async def stream(self, query: str, country: str | None) -> AsyncIterator[dict[str, Any]]: ...
+    async def stream(
+        self, query: str, country: str | None, *, deep: bool = False
+    ) -> AsyncIterator[dict[str, Any]]: ...
 
 
 class HttpScraperBridge:
-    def __init__(self, base_url: str, timeout: float = 90.0) -> None:
+    def __init__(self, base_url: str, timeout: float = 110.0) -> None:
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
 
-    async def stream(self, query: str, country: str | None) -> AsyncIterator[dict[str, Any]]:
+    async def stream(
+        self, query: str, country: str | None, *, deep: bool = False
+    ) -> AsyncIterator[dict[str, Any]]:
         url = f"{self._base_url}/api/v1/search"
         async with (
             httpx.AsyncClient(timeout=self._timeout) as client,
-            client.stream("POST", url, json={"query": query, "country": country}) as response,
+            client.stream("POST", url, json={"query": query, "country": country, "deep": deep}) as response,
         ):
             response.raise_for_status()
             async for line in response.aiter_lines():
@@ -55,7 +59,10 @@ class DemoBridge:
         self._repository = repository
         self._limit = sample_limit
 
-    async def stream(self, query: str, country: str | None) -> AsyncIterator[dict[str, Any]]:
+    async def stream(
+        self, query: str, country: str | None, *, deep: bool = False
+    ) -> AsyncIterator[dict[str, Any]]:
+        del deep
         cards, _ = await self._repository.search(
             q=None,
             country=country,

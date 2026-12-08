@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import inspect
+import re
 import uuid
 from typing import Any
 
@@ -18,7 +20,27 @@ from .suggest import correct_query
 
 router = APIRouter(tags=["search"])
 
-MAX_LIMIT = 200
+MAX_LIMIT = 400
+_B2B_HINT_RE = re.compile(
+    r"\b(wholesale|wholesaler|supplier|manufacturer|distributor|factory|industrial|trader|exporter|importer|dental\s*lab|laboratory|diagnostics|equipment|agency|agencies|logistics|cargo)\b",
+    re.IGNORECASE,
+)
+_B2C_HINT_RE = re.compile(
+    r"\b(clinic|hospital|dentist|dental|doctor|store|shop|retail|showroom|pharmacy|salon|bakery|restaurant|repair|service)\b",
+    re.IGNORECASE,
+)
+
+
+def _lane_sort_score(row: dict[str, Any], mode: str) -> tuple[int, int]:
+    hay = f"{row.get('name') or ''} {row.get('category_id') or ''} {row.get('description_owner') or ''}"
+    is_b2b = bool(_B2B_HINT_RE.search(hay))
+    is_b2c = bool(_B2C_HINT_RE.search(hay))
+    has_contact = 1 if (row.get("primary_contact") or row.get("website")) else 0
+    if mode == "b2b":
+        return (1 if is_b2b else 0, has_contact)
+    if mode == "b2c":
+        return (1 if (is_b2c or not is_b2b) else 0, has_contact)
+    return (0, has_contact)
 
 
 def _card(row: dict[str, Any]) -> Card:
@@ -124,6 +146,8 @@ async def search(
             offset=offset,
         )
 
+    if mode in ("b2b", "b2c") and len(rows) > 1:
+        rows = sorted(rows, key=lambda r: _lane_sort_score(r, mode), reverse=True)
     cards = [_card(row) for row in rows]
     return SearchResponse(
         query=q,
@@ -240,6 +264,7 @@ async def stream(
     request: Request,
     q: str = Query(min_length=2, max_length=120),
     country: str | None = Query(default=None, min_length=2, max_length=2),
+    deep: bool = Query(default=False),
 ) -> StreamingResponse:
     """Live Discovery over SSE — streams cards cleanly and persists valid entries to Postgres."""
     bridge = request.app.state.bridge
@@ -249,9 +274,16 @@ async def stream(
 
     async def generate() -> Any:
         sent = 0
-        yield sse_event("start", {"query": q, "country": country})
+        yield sse_event("start", {"query": q, "country": country, "deep": deep})
         try:
-            async for item in bridge.stream(q, country.upper() if country else None):
+            cc_val = country.upper() if country else None
+            sig = inspect.signature(bridge.stream)
+            stream_iter = (
+                bridge.stream(q, cc_val, deep=deep)
+                if "deep" in sig.parameters
+                else bridge.stream(q, cc_val)
+            )
+            async for item in stream_iter:
                 if item.get("event") != "notice":
                     saved_id = await persist_live_business(
                         pool,

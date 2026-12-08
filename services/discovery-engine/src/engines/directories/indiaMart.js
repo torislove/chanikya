@@ -71,6 +71,20 @@ function buildCategorySlugs(category, subcategories = []) {
 }
 
 async function fetchSidecarPage(url) {
+  try {
+    const directRes = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+      },
+      signal: AbortSignal.timeout(5500)
+    });
+    if (directRes.ok) {
+      const txt = await directRes.text();
+      if (txt && txt.length > 2000 && (txt.includes('addressLocality') || txt.includes('dir.indiamart.com'))) return txt;
+    }
+  } catch (_) {}
+  if (!(await isTlsSidecarHealthy())) return '';
   const base = (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
   try {
     const res = await fetch(`${base}/fetch`, {
@@ -138,7 +152,7 @@ async function scrapeIndiaMartDirectory({
   onLead,
   signal
 }) {
-  if (signal?.aborted || !category || !city || !(await isTlsSidecarHealthy())) return [];
+  if (signal?.aborted || !category || !city) return [];
   const citySlugs = buildCitySlugs(city, district);
   const catSlugs = buildCategorySlugs(category, subcategories);
   if (!citySlugs.length || !catSlugs.length) return [];

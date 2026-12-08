@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Briefcase, Building2, Megaphone, Store, Users } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Briefcase, Building2, Megaphone, RefreshCw, Store, Users } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
 import { VerificationBadge, formatCountry } from "../components/Badges";
@@ -7,7 +7,11 @@ import { BrowseStatus } from "../components/BrowseStatus";
 import {
   BusinessDiscoveryCard,
   ChanikyaZoneLoader,
+  CommerceLaneBar,
   MissingBusinessCallout,
+  PaginationBar,
+  inferCommerceLane,
+  type CommerceLane,
 } from "../components/BusinessDiscoveryCard";
 import { BusinessDrawer } from "../components/BusinessDrawer";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
@@ -45,6 +49,10 @@ export function OmniResultsPage() {
 
   const [queryInput, setQueryInput] = useState(qParam);
   const routeScope = params.get("scope");
+  const routeLane = params.get("lane");
+  const initialLane: CommerceLane =
+    routeLane === "b2c" || routeLane === "b2b" || routeLane === "pro" ? routeLane : "all";
+  const pageParam = Math.max(1, Number(params.get("page") || "1") || 1);
   const tab = RESULT_TABS.find(({ id }) => id === routeScope)?.id ?? "all";
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<OmniResponse | null>(null);
@@ -55,10 +63,19 @@ export function OmniResultsPage() {
   const [liveCards, setLiveCards] = useState<BusinessCard[]>([]);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
   const [showAlternatives, setShowAlternatives] = useState(false);
+  const [lane, setLane] = useState<CommerceLane>(initialLane);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [page, setPage] = useState(pageParam);
+  const [showingAll, setShowingAll] = useState(false);
+  const directoryTopRef = useRef<HTMLElement | null>(null);
+  const deepStreamRef = useRef<EventSource | null>(null);
+  const PAGE_SIZE = 18;
 
   useEffect(() => {
     setQueryInput(qParam);
-  }, [qParam]);
+    setLane(routeLane === "b2c" || routeLane === "b2b" || routeLane === "pro" ? routeLane : "all");
+    setPage(pageParam);
+  }, [qParam, routeLane, pageParam]);
 
   useEffect(() => {
     setData(null);
@@ -107,7 +124,7 @@ export function OmniResultsPage() {
       const needsStream =
         effectiveStreamQ.length >= 3 &&
         ((intentInfo.isSpecificBusiness && !hasExactHit) ||
-          (!intentInfo.isSpecificBusiness && results.businesses.cards.length < 15));
+          (!intentInfo.isSpecificBusiness && results.businesses.cards.length < 120));
 
       if (needsStream) {
         const cc = results.parsed.country || (country !== "ALL" ? country : "");
@@ -145,13 +162,52 @@ export function OmniResultsPage() {
     return () => {
       controller.abort();
       liveSource?.close();
+      deepStreamRef.current?.close();
     };
   }, [qParam, exactParam, country, latParam, lonParam, radiusParam, attempt]);
 
-  const updateResultsRoute = (key: "scope" | "exact", value: string) => {
+  const updateResultsRoute = (key: "scope" | "exact" | "lane" | "page", value: string) => {
     const nextParams = new URLSearchParams(params);
-    nextParams.set(key, value);
+    if (!value || (key === "lane" && value === "all") || (key === "page" && value === "1")) {
+      nextParams.delete(key);
+    } else {
+      nextParams.set(key, value);
+    }
     navigate("/omni?" + nextParams.toString());
+  };
+
+  const triggerExpandedSweep = () => {
+    const streamQ = (data?.parsed.effective_query || qParam).trim();
+    if (streamQ.length < 2 || !data) return;
+    deepStreamRef.current?.close();
+    const cc = data.parsed.country || (country !== "ALL" ? country : "");
+    const url = `/stream?q=${encodeURIComponent(streamQ)}${cc ? `&country=${encodeURIComponent(cc)}` : ""}&deep=1`;
+    setLiveStatus("Searching Chanikya…");
+    const source = new EventSource(url);
+    deepStreamRef.current = source;
+    const ramKey = cacheKey(qParam, country, exactParam);
+    let collected = [...liveCards];
+
+    source.addEventListener("card", (ev) => {
+      try {
+        const payload = JSON.parse(ev.data) as BusinessCard & { event?: string };
+        if (payload.event === "notice") return;
+        collected = [...collected, payload];
+        setLiveCards(collected);
+        writeUserRamCache(ramKey, data, collected);
+      } catch {
+        // ignore malformed frame
+      }
+    });
+    source.addEventListener("done", () => {
+      writeUserRamCache(ramKey, data, collected);
+      setLiveStatus(null);
+      source.close();
+    });
+    source.onerror = () => {
+      source.close();
+      setLiveStatus(null);
+    };
   };
 
   const handleSearchSubmit = (nextQ: string) => {
@@ -210,8 +266,46 @@ export function OmniResultsPage() {
         : [],
     [cards, intentInfo],
   );
-  const visibleBusinessCards =
+  const baseBusinessCards =
     intentInfo.isSpecificBusiness && exactMatches.length > 0 && !showAlternatives ? exactMatches : cards;
+
+  const laneCounts = useMemo(() => {
+    const c = { all: baseBusinessCards.length, b2c: 0, b2b: 0, pro: 0 };
+    for (const card of baseBusinessCards) {
+      c[inferCommerceLane(card)] += 1;
+    }
+    return c;
+  }, [baseBusinessCards]);
+
+  const visibleBusinessCards = useMemo(() => {
+    return baseBusinessCards.filter((card) => {
+      if (lane !== "all" && inferCommerceLane(card) !== lane) return false;
+      if (verifiedOnly && !card.primary_contact && !card.website) return false;
+      return true;
+    });
+  }, [baseBusinessCards, lane, verifiedOnly]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleBusinessCards.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedBusinessCards = useMemo(() => {
+    if (showingAll) return visibleBusinessCards;
+    const start = (safePage - 1) * PAGE_SIZE;
+    return visibleBusinessCards.slice(start, start + PAGE_SIZE);
+  }, [visibleBusinessCards, safePage, showingAll]);
+
+  const handlePageChange = (nextPage: number) => {
+    setShowingAll(false);
+    setPage(nextPage);
+    updateResultsRoute("page", String(nextPage));
+    directoryTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleLaneChange = (nextLane: CommerceLane) => {
+    setLane(nextLane);
+    setPage(1);
+    setShowingAll(false);
+    updateResultsRoute("lane", nextLane);
+  };
 
   const navigateToAdd = (name: string, targetCity?: string, archetype: "business" | "freelancer_pro" = "business") => {
     const qp = new URLSearchParams();
@@ -378,8 +472,8 @@ export function OmniResultsPage() {
       )}
 
       {/* Verified Businesses Full Card Grid */}
-      {(tab === "all" || tab === "business") && visibleBusinessCards.length > 0 && (
-        <section className="space-y-3">
+      {(tab === "all" || tab === "business") && (visibleBusinessCards.length > 0 || baseBusinessCards.length > 0) && (
+        <section ref={directoryTopRef} className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-heading font-bold">
               <Building2 className="h-4 w-4 text-[var(--brand-gold)]" />{" "}
@@ -387,33 +481,97 @@ export function OmniResultsPage() {
                 ? `Exact Business Match (${visibleBusinessCards.length})`
                 : `Verified Businesses & Professionals (${visibleBusinessCards.length})`}
             </span>
-            {intentInfo.isSpecificBusiness && exactMatches.length > 0 && cards.length > exactMatches.length && (
-              <button
-                type="button"
-                onClick={() => setShowAlternatives((v) => !v)}
-                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1 text-[11px] font-medium text-[var(--brand-gold)] hover:border-[var(--border-gold)] cursor-pointer"
-              >
-                {showAlternatives
-                  ? "Show exact match only"
-                  : `See nearby businesses in ${parsed?.city || "this area"} (${cards.length - exactMatches.length}) ↓`}
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {!intentInfo.isSpecificBusiness && !liveStatus && data && (
+                <button
+                  type="button"
+                  onClick={triggerExpandedSweep}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--gold-ink)] hover:opacity-90 cursor-pointer"
+                >
+                  <RefreshCw className="h-3 w-3" /> Load More Clinics &amp; Shops
+                </button>
+              )}
+              {intentInfo.isSpecificBusiness && exactMatches.length > 0 && cards.length > exactMatches.length && (
+                <button
+                  type="button"
+                  onClick={() => setShowAlternatives((v) => !v)}
+                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1 text-[11px] font-medium text-[var(--brand-gold)] hover:border-[var(--border-gold)] cursor-pointer"
+                >
+                  {showAlternatives
+                    ? "Show exact match only"
+                    : `See nearby businesses in ${parsed?.city || "this area"} (${cards.length - exactMatches.length}) ↓`}
+                </button>
+              )}
+            </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleBusinessCards.map((card) => (
-              <BusinessDiscoveryCard
-                key={card.id}
-                card={card}
-                selected={selectedId === card.id}
-                saved={vault.businesses.some((b) => b.id === card.id)}
-                onSelect={() => setSelectedId(card.id)}
-                onOpenDetails={() => setDrawerId(card.id)}
-                onToggleSave={() => toggleSaveBusiness(card)}
-                onOpenXray={openXrayFor}
-                onClaimBusiness={(c) => navigateToAdd(c.name, c.city || parsed?.city || undefined)}
-              />
-            ))}
-          </div>
+
+          {!intentInfo.isSpecificBusiness && baseBusinessCards.length > 1 && (
+            <CommerceLaneBar
+              lane={lane}
+              onLaneChange={handleLaneChange}
+              counts={laneCounts}
+              verifiedOnly={verifiedOnly}
+              onToggleVerifiedOnly={() => {
+                setVerifiedOnly((v) => !v);
+                setPage(1);
+              }}
+            />
+          )}
+
+          {visibleBusinessCards.length > PAGE_SIZE && (
+            <PaginationBar
+              page={safePage}
+              totalItems={visibleBusinessCards.length}
+              pageSize={PAGE_SIZE}
+              showingAll={showingAll}
+              onPageChange={handlePageChange}
+              onToggleShowAll={() => {
+                setShowingAll((v) => !v);
+                setPage(1);
+              }}
+            />
+          )}
+
+          {pagedBusinessCards.length === 0 ? (
+            <BrowseStatus
+              message="No listings matched that B2C/B2B lane or direct-contact filter."
+              retry={() => {
+                setLane("all");
+                setVerifiedOnly(false);
+              }}
+            />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {pagedBusinessCards.map((card) => (
+                <BusinessDiscoveryCard
+                  key={card.id}
+                  card={card}
+                  selected={selectedId === card.id}
+                  saved={vault.businesses.some((b) => b.id === card.id)}
+                  onSelect={() => setSelectedId(card.id)}
+                  onOpenDetails={() => setDrawerId(card.id)}
+                  onToggleSave={() => toggleSaveBusiness(card)}
+                  onOpenXray={openXrayFor}
+                  onClaimBusiness={(c) => navigateToAdd(c.name, c.city || parsed?.city || undefined)}
+                />
+              ))}
+            </div>
+          )}
+
+          {visibleBusinessCards.length > PAGE_SIZE && (
+            <PaginationBar
+              page={safePage}
+              totalItems={visibleBusinessCards.length}
+              pageSize={PAGE_SIZE}
+              showingAll={showingAll}
+              onPageChange={handlePageChange}
+              onToggleShowAll={() => {
+                setShowingAll((v) => !v);
+                setPage(1);
+              }}
+            />
+          )}
+
           <MissingBusinessCallout
             query={qParam}
             city={parsed?.city}

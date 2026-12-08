@@ -9,6 +9,7 @@ export function CategoriesPage() {
   const [filterQ, setFilterQ] = useState("");
   const [cityTarget, setCityTarget] = useState("Guntur");
   const [sectorFilter, setSectorFilter] = useState("ALL");
+  const [laneFilter, setLaneFilter] = useState<"all" | "b2c" | "b2b" | "pro">("all");
   const [items, setItems] = useState<AllCategoryItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -42,18 +43,22 @@ export function CategoriesPage() {
     const needle = filterQ.trim().toLowerCase();
     return items.filter((it) => {
       if (sectorFilter !== "ALL" && it.sector !== sectorFilter) return false;
+      if (laneFilter !== "all" && (it.lane || "b2c") !== laneFilter) return false;
       if (!needle) return true;
       return (
         it.name.toLowerCase().includes(needle) ||
         it.sector.toLowerCase().includes(needle) ||
-        it.aliases.some((a) => a.toLowerCase().includes(needle))
+        it.aliases.some((a) => a.toLowerCase().includes(needle)) ||
+        (it.subcategories || []).some((s) => s.toLowerCase().includes(needle))
       );
     });
-  }, [items, filterQ, sectorFilter]);
+  }, [items, filterQ, sectorFilter, laneFilter]);
 
-  const openCategorySearch = (cat: AllCategoryItem) => {
+  const openCategorySearch = (cat: AllCategoryItem, customQuery?: string) => {
+    const baseQuery = (customQuery || cat.query).trim();
     const citySuffix = cityTarget.trim() ? ` in ${cityTarget.trim()}` : "";
-    navigate(`/omni?q=${encodeURIComponent(`${cat.query}${citySuffix}`)}&scope=all`);
+    const laneSuffix = cat.lane && cat.lane !== "b2c" ? `&lane=${cat.lane}` : "";
+    navigate(`/omni?q=${encodeURIComponent(`${baseQuery}${citySuffix}`)}&scope=business${laneSuffix}`);
   };
 
   return (
@@ -97,6 +102,30 @@ export function CategoriesPage() {
         </div>
 
         <div className="flex flex-wrap gap-1.5 pt-1">
+          {(
+            [
+              { id: "all", label: "All Commerce Lanes" },
+              { id: "b2c", label: "Local & Consumer (B2C)" },
+              { id: "b2b", label: "Wholesale & Suppliers (B2B)" },
+              { id: "pro", label: "Doctors & Specialists" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setLaneFilter(item.id)}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer ${
+                laneFilter === item.id
+                  ? "border border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)] font-semibold"
+                  : "border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 pt-1">
           {sectors.map((sec) => {
             const active = sectorFilter === sec;
             return (
@@ -137,45 +166,59 @@ export function CategoriesPage() {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleItems.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => openCategorySearch(cat)}
-              className="glass-liquid group flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 text-left hover:border-[var(--border-gold)] transition cursor-pointer"
-            >
-              <div className="space-y-1.5">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-heading text-sm font-bold text-[var(--ink-primary)] group-hover:text-[var(--gold-ink)]">
-                    {cat.name}
-                  </span>
-                  <Compass className="h-4 w-4 text-[var(--brand-gold)] shrink-0 opacity-75 group-hover:opacity-100" />
-                </div>
-                <div className="text-[11px] font-medium capitalize text-[var(--brand-gold)]">
-                  {cat.sector.replaceAll("_", " ")}
-                </div>
-                {cat.aliases.length > 0 && (
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {cat.aliases.slice(0, 4).map((al) => (
-                      <span
-                        key={al}
-                        className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[10px] text-[var(--ink-muted)]"
-                      >
-                        {al}
+          {visibleItems.map((cat) => {
+            const subList = (cat.subcategories && cat.subcategories.length > 0 ? cat.subcategories : cat.aliases) || [];
+            return (
+              <div
+                key={cat.id}
+                className="glass-liquid group flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4 text-left hover:border-[var(--border-gold)] transition"
+              >
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => openCategorySearch(cat)}
+                    className="w-full text-left flex items-start justify-between gap-2 cursor-pointer"
+                  >
+                    <div>
+                      <span className="font-heading text-sm font-bold text-[var(--ink-primary)] group-hover:text-[var(--gold-ink)] block">
+                        {cat.name}
                       </span>
-                    ))}
-                  </div>
-                )}
+                      <span className="text-[11px] font-medium capitalize text-[var(--brand-gold)]">
+                        {cat.sector.replaceAll("_", " ")} · {(cat.lane || "b2c").toUpperCase()}
+                      </span>
+                    </div>
+                    <Compass className="h-4 w-4 text-[var(--brand-gold)] shrink-0 opacity-75 group-hover:opacity-100" />
+                  </button>
+                  {subList.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {subList.slice(0, 6).map((sub) => (
+                        <button
+                          key={sub}
+                          type="button"
+                          onClick={() => openCategorySearch(cat, sub)}
+                          title={`Search ${sub}`}
+                          className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[10px] text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--gold-ink)] cursor-pointer"
+                        >
+                          {sub}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openCategorySearch(cat)}
+                  className="flex w-full items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--ink-secondary)] hover:text-[var(--gold-ink)] cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <Sparkles className="h-3 w-3 text-[var(--brand-gold)]" />
+                    Search {cityTarget.trim() || activeCountry}
+                  </span>
+                  <span className="font-semibold text-[var(--brand-gold)]">Explore All →</span>
+                </button>
               </div>
-              <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--ink-secondary)]">
-                <span className="inline-flex items-center gap-1">
-                  <Sparkles className="h-3 w-3 text-[var(--brand-gold)]" />
-                  Search {cityTarget.trim() || activeCountry}
-                </span>
-                <span className="font-semibold text-[var(--brand-gold)]">Explore →</span>
-              </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

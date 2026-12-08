@@ -15,7 +15,8 @@ async function scrapeSovereignRegistries({
   category = 'doctors',
   city = 'Hyderabad',
   countryCode = 'IN',
-  maxResults = 25,
+  maxResults = 80,
+  maxPages = 5,
   onLead,
   signal
 }) {
@@ -39,7 +40,7 @@ async function scrapeSovereignRegistries({
 
   if (isMedical) {
     if (cc === 'IN') {
-      tasks.push(runSafe('practo', scrapePractoDoctors({ city, category, maxPages: 3, onLead, signal })));
+      tasks.push(runSafe('practo', scrapePractoDoctors({ city, category, maxPages, maxResults, onLead, signal })));
     } else if (cc === 'US') {
       tasks.push(runSafe('nppes', scrapeUsNppesDoctors({ city, category, limit: maxResults, onLead, signal })));
     } else if (cc === 'GB' || cc === 'AU' || cc === 'AE' || cc === 'CA' || cc === 'DE' || cc === 'FR' || cc === 'IE' || cc === 'NZ' || cc === 'SG') {

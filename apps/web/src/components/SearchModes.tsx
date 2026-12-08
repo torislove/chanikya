@@ -1,8 +1,10 @@
 export const WEB_SEARCH_MODES = [
   { id: "all", label: "All" },
+  { id: "b2c", label: "Local (B2C)" },
+  { id: "b2b", label: "Wholesale & Labs (B2B)" },
   { id: "sites", label: "Websites" },
   { id: "business", label: "Businesses" },
-  { id: "showcase", label: "People" },
+  { id: "showcase", label: "Doctors & Pros" },
   { id: "products", label: "Products" },
   { id: "news", label: "Company news" },
 ] as const;

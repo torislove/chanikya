@@ -26,6 +26,8 @@ const BROWSE_ROUTES: Partial<Record<WebSearchMode, string>> = {
 };
 
 const SUGGESTION_KIND: Partial<Record<WebSearchMode, SuggestItem["kind"]>> = {
+  b2c: "business",
+  b2b: "business",
   sites: "site",
   business: "business",
   showcase: "showcase",
@@ -73,12 +75,20 @@ export function HomePage() {
     const q = text.trim();
     const locSuffix = userLocation ? `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : "";
     if (!q) {
+      if (scope === "b2c" || scope === "b2b") {
+        navigate(`/search?mode=${scope}${userLocation ? `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : ""}`);
+        return;
+      }
       const destination = BROWSE_ROUTES[scope];
       if (destination) {
         navigate(destination);
         return;
       }
       navigate(`/search${userLocation ? `?lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : ""}`);
+      return;
+    }
+    if (scope === "b2c" || scope === "b2b") {
+      navigate(`/omni?q=${encodeURIComponent(q)}&scope=business&lane=${scope}${locSuffix}`);
       return;
     }
     navigate(`/omni?q=${encodeURIComponent(q)}&scope=${scope}${locSuffix}`);

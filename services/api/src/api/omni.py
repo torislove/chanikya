@@ -298,7 +298,7 @@ async def run_omni_fanout(
                 lat=lat,
                 lon=lon,
                 radius_m=radius_m,
-                limit=200,
+                limit=400,
                 offset=0,
             )
             if res is not None and res[1] > 0:
@@ -312,7 +312,7 @@ async def run_omni_fanout(
             lat=lat,
             lon=lon,
             radius_m=radius_m,
-            limit=200,
+            limit=400,
             offset=0,
         )
         return rows, total, "postgres"

@@ -22,6 +22,7 @@ const { scrapeDeepWebSerp } = require('./src/engines/serp');
 const { scrapeDirectGoogleMapsBatch } = require('./src/engines/gmapDirect');
 const { scrapeSocialDorks } = require('./src/engines/socialDork');
 const { scrapeSovereignRegistries } = require('./src/engines/registries');
+const { extractDeepBusinessContacts } = require('./src/engines/contactExtractor');
 const { normalizeLead } = require('./src/engines/contract');
 
 const PORT = Number(process.env.DISCOVERY_PORT || process.env.PORT || 5002);
@@ -131,46 +132,7 @@ app.get('/health', (_req, res) => {
 
 app.get(['/api/v1/categories', '/api/taxonomy'], (req, res) => {
   const cc = String(req.query.country || 'IN').toUpperCase();
-  const { UMBRELLA_REGISTRY } = require('./src/taxonomy/umbrellas');
-  const { PRODUCT_TO_STORE_REGISTRY, resolveIntentForUmbrellaKey } = require('./src/taxonomy/intentDifferentiator');
-  const { PARTICULAR_NICHE_REGISTRY } = require('./src/taxonomy/classifier');
-  const pickSubs = (map = {}) => map[cc] || map.default || [];
-  const items = [];
-  const seen = new Set();
-
-  const push = (entry) => {
-    if (!entry?.id || seen.has(entry.id)) return;
-    seen.add(entry.id);
-    items.push(entry);
-  };
-
-  for (const u of UMBRELLA_REGISTRY || []) {
-    push({
-      id: u.key,
-      name: u.label,
-      sector: resolveIntentForUmbrellaKey(u.key) === 'store' ? 'Product Stores' : 'Services & Trades',
-      query: u.key.replace(/_/g, ' '),
-      aliases: pickSubs(u.subcategoriesByCountry).slice(0, 6),
-    });
-  }
-  for (const p of PRODUCT_TO_STORE_REGISTRY || []) {
-    push({
-      id: p.key,
-      name: p.label,
-      sector: 'Product Stores',
-      query: p.label.split(',')[0].split('&')[0].trim(),
-      aliases: pickSubs(p.byCountry).slice(0, 6),
-    });
-  }
-  for (const n of PARTICULAR_NICHE_REGISTRY || []) {
-    push({
-      id: n.key,
-      name: n.label,
-      sector: n.intentType === 'store' ? 'Specialty Stores' : 'Local Specialists',
-      query: n.label.split('&')[0].trim(),
-      aliases: pickSubs(n.synonyms).slice(0, 6),
-    });
-  }
+  const items = taxonomy.buildFullTaxonomyCatalog(cc);
   res.json({ country: cc, count: items.length, categories: items });
 });
 
@@ -210,6 +172,7 @@ app.post('/api/v1/search', async (req, res) => {
   });
 
   const rawQuery = String(req.body?.query || '').trim();
+  const deep = Boolean(req.body?.deep);
   const rawCountry = String(req.body?.country || '').toUpperCase().replace(/[^A-Z]/g, '');
   const requestedCountry = rawCountry && rawCountry !== 'ALL' ? rawCountry : '';
   const intent = normalizeScrapeIntent({ query: rawQuery, country: requestedCountry || 'IN' });
@@ -218,6 +181,7 @@ app.post('/api/v1/search', async (req, res) => {
 
   const searchWords = searchTerm.toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
   const seenKeys = new Set();
+  const enrichQueue = [];
   let emittedCount = 0;
 
   const isExactBusinessMatch = (name = '') => {
@@ -244,7 +208,7 @@ app.post('/api/v1/search', async (req, res) => {
     const zones = Array.isArray(resolved?.zones) && resolved.zones.length > 0 ? resolved.zones : [{ name: baseCity }];
 
     const emitLead = (rawLead, forceKeep = false, zoneNameOverride = '') => {
-      if (controller.signal.aborted || emittedCount >= 1000) return;
+      if (controller.signal.aborted || emittedCount >= 1200) return;
       const norm = normalizeLead(
         {
           ...rawLead,
@@ -272,22 +236,28 @@ app.post('/api/v1/search', async (req, res) => {
       seenKeys.add(dedupeKey);
       emittedCount += 1;
       writeFrame(toChanikyaCard(norm, finalCc));
+      if (enrichQueue.length < 40 && norm.website && (!norm.email || !norm.mobilePhone)) {
+        enrichQueue.push(norm);
+      }
     };
 
     spec = classifyQuery(searchTerm, finalCc);
     const phrases = expandCompoundSearchPhrases(searchTerm);
-    const subvectors = Array.isArray(spec?.subvectors) ? spec.subvectors : [];
+    const taxSubvectors = taxonomy.getSubvectorsForQuery(searchTerm, finalCc);
+    const subvectors = Array.isArray(taxSubvectors) && taxSubvectors.length > 0
+      ? taxSubvectors
+      : (Array.isArray(spec?.subvectors) ? spec.subvectors : []);
     const practitionerExtras = /\b(dentist|dental|orthodont|endodont)\b/i.test(searchTerm)
-      ? ['Dental Doctors', 'Dental Clinics', 'Dental Hospitals', 'Dental Surgeons', 'Orthodontists', 'Endodontists', 'Pediatric Dentists']
+      ? ['Dental Doctors', 'Dental Clinics', 'Dental Hospitals', 'Dental Surgeons', 'Orthodontists', 'Endodontists', 'Pediatric Dentists', 'Dental Implant Centers']
       : /\b(hospital|clinic|doctor|physician|medical)\b/i.test(searchTerm)
         ? ['Hospitals', 'Doctors', 'Multi Speciality Hospitals', 'Clinics', 'Nursing Homes', 'General Physicians']
         : [];
-    const allQueries = Array.from(new Set([searchTerm, ...phrases, spec?.label, ...practitionerExtras, ...subvectors].filter(Boolean))).slice(0, 8);
+    const allQueries = Array.from(new Set([searchTerm, ...phrases, spec?.label, ...practitionerExtras, ...subvectors].filter(Boolean))).slice(0, deep ? 24 : 14);
     const centerZone = {
       name: zones[0]?.name || baseCity,
       lat: resolved?.center?.lat || zones[0]?.lat || 0,
       lng: resolved?.center?.lng || zones[0]?.lng || 0,
-      radiusKm: 16,
+      radiusKm: 18,
     };
 
     writeFrame({
@@ -305,19 +275,19 @@ app.post('/api/v1/search', async (req, res) => {
         subcategories: allQueries,
         city: baseCity,
         district: resolved?.district || '',
-        zones: zones.slice(0, 30),
+        zones,
         bounds: resolved?.bounds || null,
         intentType: spec?.intentType || 'service',
         onLead: (r) => emitLead(r, false),
         signal: controller.signal,
       }).catch(() => null),
       scrapeDirectGoogleMapsBatch({
-        queries: allQueries.slice(0, 3),
+        queries: allQueries.slice(0, deep ? 8 : 5),
         zone: centerZone,
         baseCity,
         countryCode: finalCc,
-        radius: 22000,
-        maxPages: 3,
+        radius: 25000,
+        maxPages: deep ? 3 : 2,
         secondaryMaxPages: 2,
         concurrency: 3,
         onLead: (r) => emitLead(r, false),
@@ -327,7 +297,7 @@ app.post('/api/v1/search', async (req, res) => {
         category: searchTerm,
         city: baseCity,
         country: finalCc,
-        maxPages: 2,
+        maxPages: deep ? 3 : 2,
         onLead: (r) => emitLead(r, false),
         signal: controller.signal,
       }).catch(() => null),
@@ -343,7 +313,8 @@ app.post('/api/v1/search', async (req, res) => {
         category: searchTerm,
         city: baseCity,
         countryCode: finalCc,
-        maxResults: 40,
+        maxResults: deep ? 150 : 80,
+        maxPages: deep ? 8 : 5,
         onLead: (r) => emitLead(r, false),
         signal: controller.signal,
       }).catch(() => null),
@@ -361,7 +332,7 @@ app.post('/api/v1/search', async (req, res) => {
           city: baseCity,
           district: resolved?.district || '',
           subcategories: allQueries,
-          zones: zones.slice(0, 30),
+          zones,
           onLead: (r) => emitLead(r, false),
           signal: controller.signal,
         }).catch(() => null),
@@ -373,7 +344,7 @@ app.post('/api/v1/search', async (req, res) => {
     const runZonePool = async () => {
       const batchSize = 8;
       for (let i = 0; i < activeZones.length; i += batchSize) {
-        if (controller.signal.aborted || emittedCount >= 1000) break;
+        if (controller.signal.aborted || emittedCount >= 1200) break;
         const batch = activeZones.slice(i, i + batchSize);
         writeFrame({
           event: 'notice',
@@ -397,17 +368,17 @@ app.post('/api/v1/search', async (req, res) => {
                 zone: z,
                 zoneIndex: zIdx,
                 intentType: spec?.intentType || 'service',
-                subcategories: allQueries.slice(0, 5),
+                subcategories: allQueries.slice(0, deep ? 8 : 5),
                 onLead: (r) => emitLead(r, false, z.name),
                 signal: controller.signal,
               }),
               scrapeDirectGoogleMapsBatch({
-                queries: allQueries.slice(0, 2),
+                queries: allQueries.slice(0, deep ? 3 : 2),
                 zone: z,
                 baseCity: zCity,
                 countryCode: finalCc,
                 radius: Math.max(4000, Math.round((z.radiusKm || 2.5) * 1400)),
-                maxPages: 1,
+                maxPages: deep ? 2 : 1,
                 concurrency: 2,
                 onLead: (r) => emitLead(r, false, z.name),
                 signal: controller.signal,
@@ -418,9 +389,28 @@ app.post('/api/v1/search', async (req, res) => {
       }
     };
 
+    const runContactEnrichment = async () => {
+      if (!enrichQueue.length || controller.signal.aborted) return;
+      const targets = enrichQueue.slice(0, 32);
+      const chunk = 6;
+      for (let i = 0; i < targets.length; i += chunk) {
+        if (controller.signal.aborted) break;
+        await Promise.allSettled(
+          targets.slice(i, i + chunk).map(async (lead) => {
+            const changed = await extractDeepBusinessContacts(lead, finalCc).catch(() => false);
+            if (changed && !controller.signal.aborted) {
+              writeFrame(toChanikyaCard(lead, finalCc));
+            }
+          }),
+        );
+      }
+    };
+
     await Promise.race([
-      Promise.allSettled([...wave0Tasks, runZonePool()]),
-      new Promise((resolve) => setTimeout(resolve, 55000)),
+      Promise.allSettled([...wave0Tasks, runZonePool()]).then(() =>
+        Promise.race([runContactEnrichment(), new Promise((resolve) => setTimeout(resolve, 6000))]),
+      ),
+      new Promise((resolve) => setTimeout(resolve, deep ? 75000 : 55000)),
     ]);
   } catch (_) {
     // graceful stream completion

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, RefreshCw, Search } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
@@ -6,6 +6,7 @@ import {
   BusinessDiscoveryCard,
   ChanikyaZoneLoader,
   MissingBusinessCallout,
+  PaginationBar,
 } from "../components/BusinessDiscoveryCard";
 import { BusinessDrawer } from "../components/BusinessDrawer";
 import type { BusinessCard, CategoryItem, PillarItem, SearchMode } from "../types";
@@ -23,6 +24,10 @@ export function SearchPage() {
   const [category, setCategory] = useState(params.get("category") || "");
   const [kind, setKind] = useState(params.get("kind") || "");
   const [mode, setMode] = useState<SearchMode>((params.get("mode") as SearchMode) || "auto");
+  const [page, setPage] = useState(Math.max(1, Number(params.get("page") || "1") || 1));
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const topRef = useRef<HTMLDivElement | null>(null);
+  const PAGE_SIZE = 24;
 
   const [pillars, setPillars] = useState<PillarItem[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -52,7 +57,12 @@ export function SearchPage() {
     setQ(params.get("q") || "");
     if (params.get("pillar")) setPillar(params.get("pillar") || "");
     if (params.get("country") !== null) setFilterCountry(params.get("country") || "");
+    if (params.get("mode")) setMode(params.get("mode") as SearchMode);
   }, [params]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, filterCountry, city, category, kind, exact]);
 
   const runSearch = useCallback(async () => {
     setLoading(true);
@@ -69,7 +79,8 @@ export function SearchPage() {
         radius_m: userLocation ? 25000 : undefined,
         mode,
         exact: exact ? true : undefined,
-        limit: 30,
+        limit: PAGE_SIZE,
+        offset: (page - 1) * PAGE_SIZE,
       });
       setCards(res.cards);
       setTotal(res.total);
@@ -80,7 +91,7 @@ export function SearchPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, filterCountry, city, category, kind, mode, exact, userLocation]);
+  }, [q, filterCountry, city, category, kind, mode, exact, page, userLocation]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -97,7 +108,7 @@ export function SearchPage() {
     }
     setLiveCards([]);
     setLiveStatus("Searching Chanikya…");
-    const url = `/stream?q=${encodeURIComponent(term)}${filterCountry ? `&country=${encodeURIComponent(filterCountry)}` : ""}`;
+    const url = `/stream?q=${encodeURIComponent(term)}${filterCountry ? `&country=${encodeURIComponent(filterCountry)}` : ""}&deep=1`;
     const source = new EventSource(url);
 
     source.addEventListener("card", (ev) => {
@@ -120,11 +131,17 @@ export function SearchPage() {
   };
 
   const displayedCards = useMemo(() => {
-    if (!pillar || category) return cards;
-    const allowed = new Set(categories.map((c) => c.id));
-    const filtered = cards.filter((c) => !c.category_id || allowed.has(c.category_id));
-    return filtered.length ? filtered : cards;
-  }, [cards, categories, pillar, category]);
+    let base = cards;
+    if (pillar && !category) {
+      const allowed = new Set(categories.map((c) => c.id));
+      const filtered = base.filter((c) => !c.category_id || allowed.has(c.category_id));
+      if (filtered.length) base = filtered;
+    }
+    if (verifiedOnly) {
+      base = base.filter((c) => Boolean(c.primary_contact || c.website));
+    }
+    return base;
+  }, [cards, categories, pillar, category, verifiedOnly]);
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-5 space-y-4">
@@ -324,7 +341,59 @@ export function SearchPage() {
               />
             </div>
           ) : (
-            <div className="space-y-4">
+          <div ref={topRef} className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "auto", label: "All Commerce" },
+                      { id: "b2c", label: "Local & Consumer (B2C)" },
+                      { id: "b2b", label: "Suppliers & Labs (B2B)" },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setMode(m.id);
+                        setPage(1);
+                      }}
+                      className={`rounded-full px-3 py-1 font-medium cursor-pointer ${
+                        mode === m.id
+                          ? "bg-[var(--accent)] text-[var(--accent-ink)] font-semibold"
+                          : "border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    aria-pressed={verifiedOnly}
+                    onClick={() => setVerifiedOnly((v) => !v)}
+                    className={`rounded-full px-3 py-1 font-medium cursor-pointer ${
+                      verifiedOnly
+                        ? "border border-[var(--ok)] bg-[var(--ok-soft)] text-[var(--ok)]"
+                        : "border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)]"
+                    }`}
+                  >
+                    Direct Contact Only
+                  </button>
+                </div>
+              </div>
+
+              {total > PAGE_SIZE && (
+                <PaginationBar
+                  page={page}
+                  totalItems={total}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={(nextPage) => {
+                    setPage(nextPage);
+                    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                />
+              )}
+
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {[...liveCards, ...displayedCards].map((card, i) => (
                   <BusinessDiscoveryCard
@@ -344,6 +413,19 @@ export function SearchPage() {
                   />
                 ))}
               </div>
+
+              {total > PAGE_SIZE && (
+                <PaginationBar
+                  page={page}
+                  totalItems={total}
+                  pageSize={PAGE_SIZE}
+                  onPageChange={(nextPage) => {
+                    setPage(nextPage);
+                    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                />
+              )}
+
               <MissingBusinessCallout
                 query={q}
                 city={city}

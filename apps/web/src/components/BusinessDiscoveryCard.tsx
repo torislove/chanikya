@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { Bookmark, Globe2, MessageCircle, Phone, PlusCircle, ShieldCheck, Star } from "lucide-react";
+import {
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  FileSpreadsheet,
+  Globe2,
+  MessageCircle,
+  Phone,
+  PlusCircle,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
 import type { BusinessCard } from "../types";
 import {
   TrustBadge,
@@ -10,15 +21,15 @@ import {
   formatFreshness,
 } from "./Badges";
 
-interface CardProps {
-  card: BusinessCard;
-  selected: boolean;
-  saved: boolean;
-  onSelect: () => void;
-  onOpenDetails: () => void;
-  onToggleSave: () => void;
-  onOpenXray?: (host: string) => void;
-  onClaimBusiness?: (card: BusinessCard) => void;
+export type CommerceLane = "all" | "b2c" | "b2b" | "pro";
+
+const B2B_HINT_RE = /\b(lab|labs|supplier|suppliers|wholesale|wholesaler|manufacturer|manufacturing|distributor|distributors|dealer|dealers|traders|enterprises|industries|factory|machining|packaging|exporter|export|b2b|surgical|equipments?|Agency|agencies|chemicals)\b/i;
+
+export function inferCommerceLane(card: BusinessCard): "b2b" | "b2c" | "pro" {
+  if (card.kind === "practitioner" || /^dr\.?\s+/i.test(card.name)) return "pro";
+  const probe = `${card.name} ${card.category_id || ""} ${card.description_owner || ""}`;
+  if (B2B_HINT_RE.test(probe)) return "b2b";
+  return "b2c";
 }
 
 export function ChanikyaZoneLoader({ status }: { status: string | null }) {
@@ -36,6 +47,184 @@ export function ChanikyaZoneLoader({ status }: { status: string | null }) {
   );
 }
 
+export function CommerceLaneBar({
+  lane,
+  onLaneChange,
+  counts,
+  verifiedOnly,
+  onToggleVerifiedOnly,
+}: {
+  lane: CommerceLane;
+  onLaneChange: (next: CommerceLane) => void;
+  counts: { all: number; b2c: number; b2b: number; pro: number };
+  verifiedOnly: boolean;
+  onToggleVerifiedOnly: () => void;
+}) {
+  const pills: Array<{ id: CommerceLane; label: string; count: number }> = [
+    { id: "all", label: "All Results", count: counts.all },
+    { id: "b2c", label: "Local & Consumer (B2C)", count: counts.b2c },
+    { id: "b2b", label: "Suppliers & Labs (B2B)", count: counts.b2b },
+    { id: "pro", label: "Doctors & Specialists", count: counts.pro },
+  ];
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      {pills.map((p) => {
+        const active = lane === p.id;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onLaneChange(p.id)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition cursor-pointer ${
+              active
+                ? "bg-[var(--accent)] text-[var(--accent-ink)] font-semibold shadow-sm"
+                : "border border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
+            }`}
+          >
+            <span>{p.label}</span>
+            <span className="font-mono-tabular text-[10px] opacity-80">({p.count})</span>
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        aria-pressed={verifiedOnly}
+        onClick={onToggleVerifiedOnly}
+        className={`ml-auto inline-flex items-center gap-1 rounded-full px-3 py-1.5 font-medium transition cursor-pointer ${
+          verifiedOnly
+            ? "border border-[var(--ok)] bg-[var(--ok-soft)] text-[var(--ok)] font-semibold"
+            : "border border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)]"
+        }`}
+      >
+        <ShieldCheck className="h-3.5 w-3.5" /> Direct Contact Only
+      </button>
+    </div>
+  );
+}
+
+export function PaginationBar({
+  page,
+  totalItems,
+  pageSize,
+  showingAll,
+  onPageChange,
+  onToggleShowAll,
+}: {
+  page: number;
+  totalItems: number;
+  pageSize: number;
+  showingAll?: boolean;
+  onPageChange: (nextPage: number) => void;
+  onToggleShowAll?: () => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  if (totalItems <= pageSize && !showingAll) return null;
+
+  const startItem = showingAll ? 1 : (page - 1) * pageSize + 1;
+  const endItem = showingAll ? totalItems : Math.min(totalItems, page * pageSize);
+
+  const pageNumbers: number[] = [];
+  const startPage = Math.max(1, page - 2);
+  const endPage = Math.min(totalPages, startPage + 4);
+  for (let p = startPage; p <= endPage; p++) pageNumbers.push(p);
+
+  return (
+    <nav
+      aria-label="Results pagination"
+      className="glass-liquid flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-3 text-xs"
+    >
+      <div className="text-[var(--ink-muted)] font-mono-tabular">
+        Showing <strong className="text-[var(--ink-primary)]">{startItem}–{endItem}</strong> of{" "}
+        <strong className="text-[var(--ink-primary)]">{totalItems}</strong> listings
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {!showingAll && totalPages > 1 && (
+          <>
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => onPageChange(page - 1)}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 font-medium hover:border-[var(--border-gold)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" /> Prev
+            </button>
+            {startPage > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onPageChange(1)}
+                  className="h-7 min-w-7 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 font-mono-tabular hover:border-[var(--border-gold)] cursor-pointer"
+                >
+                  1
+                </button>
+                {startPage > 2 && <span className="px-1 text-[var(--ink-muted)]">…</span>}
+              </>
+            )}
+            {pageNumbers.map((num) => (
+              <button
+                key={num}
+                type="button"
+                aria-current={num === page ? "page" : undefined}
+                onClick={() => onPageChange(num)}
+                className={`h-7 min-w-7 rounded-full px-2.5 font-mono-tabular font-semibold cursor-pointer ${
+                  num === page
+                    ? "bg-[var(--accent)] text-[var(--accent-ink)]"
+                    : "border border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-[var(--border-gold)]"
+                }`}
+              >
+                {num}
+              </button>
+            ))}
+            {endPage < totalPages && (
+              <>
+                {endPage < totalPages - 1 && <span className="px-1 text-[var(--ink-muted)]">…</span>}
+                <button
+                  type="button"
+                  onClick={() => onPageChange(totalPages)}
+                  className="h-7 min-w-7 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 font-mono-tabular hover:border-[var(--border-gold)] cursor-pointer"
+                >
+                  {totalPages}
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => onPageChange(page + 1)}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 font-medium hover:border-[var(--border-gold)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              Next <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
+        {onToggleShowAll && (
+          <button
+            type="button"
+            onClick={onToggleShowAll}
+            className="rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-3 py-1 font-semibold text-[var(--gold-ink)] hover:opacity-90 cursor-pointer"
+          >
+            {showingAll ? `Paginate (${pageSize}/page)` : `View All (${totalItems})`}
+          </button>
+        )}
+      </div>
+    </nav>
+  );
+}
+
+interface CardProps {
+  card: BusinessCard;
+  selected: boolean;
+  saved: boolean;
+  onSelect: () => void;
+  onOpenDetails: () => void;
+  onToggleSave: () => void;
+  onOpenXray?: (host: string) => void;
+  onClaimBusiness?: (card: BusinessCard) => void;
+}
+
 export function BusinessDiscoveryCard({
   card,
   selected,
@@ -48,11 +237,16 @@ export function BusinessDiscoveryCard({
 }: CardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const fresh = formatFreshness(card.freshness_days);
+  const lane = inferCommerceLane(card);
   const phoneHref = contactHref(card.primary_contact_type, card.primary_contact);
-  const waHref =
+  const waNumber =
     card.primary_contact && (card.primary_contact_type === "phone" || card.primary_contact_type === "whatsapp")
-      ? `https://wa.me/${card.primary_contact.replace(/[^0-9]/g, "")}`
-      : null;
+      ? card.primary_contact.replace(/[^0-9]/g, "")
+      : "";
+  const waHref = waNumber ? `https://wa.me/${waNumber}` : null;
+  const quoteHref = waNumber
+    ? `https://wa.me/${waNumber}?text=${encodeURIComponent(`Hi ${card.name}, requesting a B2B quote & catalog via Chanikya.`)}`
+    : null;
 
   const initials = card.name
     .split(/\s+/)
@@ -120,6 +314,17 @@ export function BusinessDiscoveryCard({
                   {card.reviews_count ? ` (${card.reviews_count})` : ""}
                 </span>
               )}
+              <span
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                  lane === "b2b"
+                    ? "border border-[var(--border-gold)] text-[var(--gold-ink)]"
+                    : lane === "pro"
+                      ? "border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]"
+                      : "bg-[var(--bg-canvas)] text-[var(--ink-muted)]"
+                }`}
+              >
+                {lane === "b2b" ? "B2B Wholesale" : lane === "pro" ? "Specialist / Pro" : "Local B2C"}
+              </span>
               {card.category_id && (
                 <span className="rounded-md bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[10px] font-medium capitalize text-[var(--ink-secondary)]">
                   {card.category_id.replace(/[-_.]/g, " ")}
@@ -159,6 +364,16 @@ export function BusinessDiscoveryCard({
             className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium hover:border-[var(--ok)]"
           >
             <MessageCircle className="h-3 w-3 text-[var(--ok)]" /> WhatsApp
+          </a>
+        )}
+        {lane === "b2b" && quoteHref && (
+          <a
+            href={quoteHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--border-gold)] bg-[var(--accent-soft)] px-2.5 py-1 font-semibold text-[var(--gold-ink)]"
+          >
+            <FileSpreadsheet className="h-3 w-3" /> B2B Quote
           </a>
         )}
         {card.domain_root && onOpenXray && (
@@ -223,7 +438,7 @@ export function MissingBusinessCallout({
 
   const subtitle = isMedical
     ? "Help local patients reach your hospital, clinic, or individual doctor practice directly via verified phone & WhatsApp — zero middlemen or ad fees."
-    : "Get discovered cleanly by local customers with verified phone, WhatsApp, website & category placement with zero paid ads.";
+    : "Get discovered cleanly by local customers and B2B buyers with verified phone, WhatsApp, website & category placement with zero paid ads.";
 
   return (
     <section className="glass-liquid flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] px-5 py-4 text-xs">
