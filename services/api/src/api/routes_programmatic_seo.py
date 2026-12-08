@@ -225,7 +225,7 @@ async def ssr_contact(request: Request) -> HTMLResponse:
         body_html=(
             "<span class='pill'>2-Hour Review &amp; Response Desk</span>"
             "<h1>Contact Chanikya</h1>"
-            "<div class='card'><p><strong>Founder &amp; Newsroom Desk:</strong> <code>founder@chanikya.co.in</code> · <code>varta@chanikya.co.in</code> · <code>manojkadiyala8@gmail.com</code></p>"
+            "<div class='card'><p><strong>Support &amp; Newsroom Desk:</strong> <code>support@chanikya.co.in</code> · <code>news@chanikya.co.in</code> · <code>manojkadiyala8@gmail.com</code></p>"
             "<a class='cta' href='/#/contact'>Open Support Ticket Online</a></div>"
         ),
     )

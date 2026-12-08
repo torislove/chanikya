@@ -22,20 +22,30 @@ logger = logging.getLogger(__name__)
 
 
 def _smtp_config() -> dict[str, Any]:
-    host = (os.environ.get("ZOHO_SMTP_HOST") or os.environ.get("CHANIKYA_SMTP_HOST") or "").strip()
-    user = (os.environ.get("ZOHO_SMTP_USER") or os.environ.get("CHANIKYA_SMTP_USER") or "").strip()
-    password = (os.environ.get("ZOHO_SMTP_PASSWORD") or os.environ.get("CHANIKYA_SMTP_PASSWORD") or "").strip()
+    host = (os.environ.get("CHANIKYA_SMTP_HOST") or os.environ.get("ZOHO_SMTP_HOST") or "").strip()
+    user = (os.environ.get("CHANIKYA_SMTP_USER") or os.environ.get("ZOHO_SMTP_USER") or "").strip()
+    password = (os.environ.get("CHANIKYA_SMTP_PASSWORD") or os.environ.get("ZOHO_SMTP_PASSWORD") or "").strip()
     if not host and user and password:
         host = "smtp.zoho.in"
-    port = int(os.environ.get("ZOHO_SMTP_PORT") or os.environ.get("CHANIKYA_SMTP_PORT") or "465")
-    from_email = (os.environ.get("ZOHO_FROM_EMAIL") or user or "founder@chanikya.co.in").strip()
-    from_name = (os.environ.get("ZOHO_FROM_NAME") or "Chanikya (chanikya.co.in)").strip()
+    port = int(os.environ.get("CHANIKYA_SMTP_PORT") or os.environ.get("ZOHO_SMTP_PORT") or "465")
+    support_email = (
+        os.environ.get("CHANIKYA_SUPPORT_FROM_EMAIL")
+        or os.environ.get("ZOHO_FROM_EMAIL")
+        or user
+        or "support@chanikya.co.in"
+    ).strip()
+    news_email = (os.environ.get("CHANIKYA_NEWS_FROM_EMAIL") or "news@chanikya.co.in").strip()
+    reply_to = (os.environ.get("CHANIKYA_REPLY_TO_EMAIL") or support_email).strip()
+    from_name = (os.environ.get("CHANIKYA_FROM_NAME") or os.environ.get("ZOHO_FROM_NAME") or "Chanikya").strip()
     return {
         "host": host,
         "port": port,
         "user": user,
         "password": password,
-        "from_email": from_email,
+        "from_email": support_email,
+        "support_email": support_email,
+        "news_email": news_email,
+        "reply_to": reply_to,
         "from_name": from_name,
     }
 
@@ -67,11 +77,20 @@ def _render_html(badge: str, heading: str, body_html: str, cta_label: str | None
 </div></body></html>"""
 
 
-def _send_smtp_sync(cfg: dict[str, Any], to_email: str, subject: str, html_body: str, text_body: str) -> None:
+def _send_smtp_sync(
+    cfg: dict[str, Any],
+    to_email: str,
+    subject: str,
+    html_body: str,
+    text_body: str,
+    sender_email: str | None = None,
+) -> None:
+    sender = sender_email or cfg["from_email"]
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = f"{cfg['from_name']} <{cfg['from_email']}>"
+    msg["From"] = f"{cfg['from_name']} <{sender}>"
     msg["To"] = to_email
+    msg["Reply-To"] = cfg.get("reply_to") or sender
     msg.set_content(text_body)
     msg.add_alternative(html_body, subtype="html")
 
@@ -94,20 +113,16 @@ async def send_email(
     subject: str,
     html_body: str,
     text_body: str,
+    *,
+    sender_role: str = "support",
 ) -> bool:
-    """Deliver email via Zoho SMTP (preferred) or Resend HTTPS; silently no-op when unconfigured."""
+    """Deliver email via Resend HTTPS (Cloudflare DNS $0) or SMTP; silently no-op when unconfigured."""
     target = (to_email or "").strip()
     if not target or "@" not in target:
         return False
 
     cfg = _smtp_config()
-    if cfg["host"] and cfg["user"] and cfg["password"]:
-        try:
-            await asyncio.to_thread(_send_smtp_sync, cfg, target, subject, html_body, text_body)
-            return True
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Zoho SMTP send failed for %s: %s", target, exc)
-
+    sender_email = cfg["news_email"] if sender_role == "news" else cfg["support_email"]
     resend_key = os.environ.get("RESEND_API_KEY", "").strip()
     if resend_key:
         try:
@@ -116,16 +131,25 @@ async def send_email(
                     "https://api.resend.com/emails",
                     headers={"Authorization": f"Bearer {resend_key}"},
                     json={
-                        "from": f"{cfg['from_name']} <{cfg['from_email']}>",
+                        "from": f"{cfg['from_name']} <{sender_email}>",
                         "to": [target],
+                        "reply_to": cfg["reply_to"],
                         "subject": subject,
                         "html": html_body,
                         "text": text_body,
                     },
                 )
-                return res.is_success
+                if res.is_success:
+                    return True
         except Exception as exc:  # noqa: BLE001
             logger.warning("Resend delivery failed for %s: %s", target, exc)
+
+    if cfg["host"] and cfg["user"] and cfg["password"]:
+        try:
+            await asyncio.to_thread(_send_smtp_sync, cfg, target, subject, html_body, text_body, sender_email)
+            return True
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("SMTP send failed for %s: %s", target, exc)
 
     return False
 

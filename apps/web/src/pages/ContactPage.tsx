@@ -60,10 +60,15 @@ export function ContactPage() {
               <div className="flex items-start gap-2.5">
                 <Mail className="h-4 w-4 text-[var(--brand-gold)] shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-[var(--ink-primary)]">Direct Operator Desk</div>
-                  <a href="mailto:manojkadiyala8@gmail.com" className="text-[var(--gold-ink)] hover:underline">
-                    manojkadiyala8@gmail.com
-                  </a>
+                  <div className="font-semibold text-[var(--ink-primary)]">Support &amp; Newsroom Mail</div>
+                  <div className="space-y-0.5">
+                    <a href="mailto:support@chanikya.co.in" className="block text-[var(--gold-ink)] hover:underline">
+                      support@chanikya.co.in
+                    </a>
+                    <a href="mailto:news@chanikya.co.in" className="block text-[var(--ink-muted)] hover:underline">
+                      news@chanikya.co.in
+                    </a>
+                  </div>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">

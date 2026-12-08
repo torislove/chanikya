@@ -272,7 +272,9 @@ def test_zoho_mailer_and_under_2h_review_emails(monkeypatch: Any) -> None:
     monkeypatch.setattr(
         mailer,
         "_send_smtp_sync",
-        lambda cfg, to, subj, html_body, txt: sent.append({"host": cfg["host"], "to": to, "subject": subj, "text": txt}),
+        lambda cfg, to, subj, html_body, txt, sender_email=None: sent.append(
+            {"host": cfg["host"], "from": sender_email or cfg["from_email"], "to": to, "subject": subj, "text": txt}
+        ),
     )
 
     assert mailer.mail_delivery_configured() is True
