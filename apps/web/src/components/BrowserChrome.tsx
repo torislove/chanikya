@@ -13,7 +13,6 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  Sparkles,
   Sun,
   UserCheck,
   Users,
@@ -58,8 +57,6 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
     openNewTab,
     closeTab,
     switchTab,
-    buddhiOpen,
-    setBuddhiOpen,
     xrayOpen,
     setXrayOpen,
     setCommandOpen,
@@ -183,20 +180,6 @@ export function BrowserChrome({ children }: { children: React.ReactNode }) {
             >
               {account ? <UserCheck className="h-3.5 w-3.5" /> : <LogIn className="h-3.5 w-3.5" />}
               <span>{account ? account.display_name.split(" ")[0] : "Sign In"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setBuddhiOpen(!buddhiOpen)}
-              title="Business AI Assistant (Ctrl+J)"
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
-                buddhiOpen
-                  ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--ink-primary)]"
-                  : "border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:border-[var(--border-gold)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5 text-[var(--brand-gold)]" />
-              <span className="hidden sm:inline">AI</span>
             </button>
 
             <button

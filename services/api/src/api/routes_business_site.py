@@ -24,6 +24,7 @@ from .listing_owner import (
     remember_owner,
 )
 from .routes_verify import verify_contact_token
+from .slug_guard import RESERVED_SLUGS
 
 router = APIRouter(tags=["business_sites"])
 logger = logging.getLogger(__name__)
@@ -38,10 +39,10 @@ SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,48}$")
 
 def _clean_slug(raw: str) -> str:
     slug = re.sub(r"[^a-z0-9-]+", "-", raw.strip().lower()).strip("-")
-    if not SLUG_RE.match(slug):
+    if not SLUG_RE.match(slug) or slug in RESERVED_SLUGS:
         raise HTTPException(
             status_code=422,
-            detail="slug must be 3-49 lowercase letters, numbers, or hyphens",
+            detail="slug must be 3-49 lowercase letters, numbers, or hyphens and not reserved",
         )
     return slug
 

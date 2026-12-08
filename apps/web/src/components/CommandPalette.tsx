@@ -10,7 +10,6 @@ import {
   Search,
   Shield,
   ShoppingBag,
-  Sparkles,
   Store,
   Sun,
   Video,
@@ -29,7 +28,6 @@ export function CommandPalette() {
     setCountry,
     theme,
     setTheme,
-    setBuddhiOpen,
     setXrayOpen,
   } = useAppState();
   const [query, setQuery] = useState("");
@@ -77,11 +75,10 @@ export function CommandPalette() {
     () => [
       { id: "act-post", label: "Post Product, Reel or RFQ in Chanikya Sabha", hint: "C", icon: Megaphone, fn: () => navigate("/feed?compose=1") },
       { id: "act-site", label: "Create Free Business Website & Store", hint: "Free", icon: Plus, fn: () => navigate("/add") },
-      { id: "act-ai", label: "Open Buddhi Business AI Desk", hint: "Ctrl+J", icon: Sparkles, fn: () => setBuddhiOpen(true) },
       { id: "act-xray", label: "Inspect Trust & Registries (X-Ray Panel)", hint: "Trust", icon: Shield, fn: () => setXrayOpen(true) },
       { id: "act-tab", label: "Open New Browser Workspace Tab", hint: "Tab", icon: Video, fn: () => openNewTab("/") },
     ],
-    [navigate, openNewTab, setBuddhiOpen, setXrayOpen],
+    [navigate, openNewTab, setXrayOpen],
   );
 
   if (!commandOpen) return null;

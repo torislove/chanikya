@@ -3,14 +3,11 @@ import {
   Bookmark,
   Briefcase,
   Building2,
-  MapPin,
   Megaphone,
   MessageCircle,
   Phone,
-  Sparkles,
   Store,
   Users,
-  Volume2,
 } from "lucide-react";
 import { api } from "../api/client";
 import { useAppState } from "../context/AppStateContext";
@@ -26,7 +23,7 @@ import { BrowseStatus } from "../components/BrowseStatus";
 import { BusinessDrawer } from "../components/BusinessDrawer";
 import { MapPanel } from "../components/MapPanel";
 import { ModeBarAboveSearch } from "../components/ModeBarAboveSearch";
-import type { BuddhiResponse, OmniResponse } from "../types";
+import type { OmniResponse } from "../types";
 
 type ResultTab = "all" | "business" | "sites" | "feed" | "groups" | "jobs" | "showcase" | "products" | "news";
 
@@ -57,12 +54,10 @@ export function OmniResultsPage() {
   const tab = RESULT_TABS.find(({ id }) => id === routeScope)?.id ?? "all";
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<OmniResponse | null>(null);
-  const [aiBrief, setAiBrief] = useState<BuddhiResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerId, setDrawerId] = useState<string | null>(null);
-  const [speaking, setSpeaking] = useState(false);
 
   useEffect(() => {
     setQueryInput(qParam);
@@ -70,12 +65,9 @@ export function OmniResultsPage() {
 
   useEffect(() => {
     setData(null);
-    setAiBrief(null);
     setError(null);
     setSelectedId(null);
     setDrawerId(null);
-    setSpeaking(false);
-    window.speechSynthesis?.cancel();
     if (!qParam.trim()) {
       setLoading(false);
       return;
@@ -100,15 +92,8 @@ export function OmniResultsPage() {
       if (!controller.signal.aborted) setLoading(false);
     });
 
-    api.buddhiAsk({ ...searchParams, active_mode: "all" }, controller.signal).then((brief) => {
-      if (!controller.signal.aborted) setAiBrief(brief);
-    }).catch(() => {
-      // The search results can render independently of the optional AI summary.
-    });
-
     return () => {
       controller.abort();
-      window.speechSynthesis?.cancel();
     };
   }, [qParam, exactParam, country, latParam, lonParam, radiusParam, attempt]);
 
@@ -116,21 +101,6 @@ export function OmniResultsPage() {
     const nextParams = new URLSearchParams(params);
     nextParams.set(key, value);
     navigate("/omni?" + nextParams.toString());
-  };
-
-  const speakSummary = (text: string) => {
-    if (!("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    if (speaking) {
-      setSpeaking(false);
-      return;
-    }
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "en-US";
-    utter.onend = () => setSpeaking(false);
-    utter.onerror = () => setSpeaking(false);
-    setSpeaking(true);
-    window.speechSynthesis.speak(utter);
   };
 
   const handleSearchSubmit = (nextQ: string) => {
@@ -219,42 +189,6 @@ export function OmniResultsPage() {
       )}
 
       {error && <BrowseStatus message={error} retry={() => setAttempt((value) => value + 1)} />}
-
-      {/* Business AI Quick Summary (All tab) */}
-      {!loading && tab === "all" && aiBrief && (
-        <section className="rounded-2xl border border-[var(--border-gold)] bg-[var(--bg-panel)] p-4 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[var(--brand-gold)]" />
-              <span className="font-heading text-xs font-bold text-[var(--ink-primary)]">Business AI Summary</span>
-              {(parsed?.suburb || parsed?.city) && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-subtle)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)]">
-                  <MapPin className="h-3 w-3 text-[var(--brand-gold)]" />
-                  {[parsed.suburb, parsed.city, formatCountry(parsed.country)].filter(Boolean).join(", ")}
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => speakSummary(aiBrief.speech_text)}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium cursor-pointer"
-            >
-              <Volume2 className="h-3.5 w-3.5" /> {speaking ? "Stop" : "Read Aloud"}
-            </button>
-          </div>
-          <p className="text-sm leading-relaxed text-[var(--ink-primary)]">{aiBrief.summary}</p>
-          {aiBrief.visual_cards && aiBrief.visual_cards.length > 0 && (
-            <div className="flex flex-wrap gap-2" aria-label="Related listings">
-              {aiBrief.visual_cards.slice(0, 4).map((source) => (
-                <button key={source.route + source.title} type="button" onClick={() => navigate(source.route)}
-                  className="rounded-full border border-[var(--border-subtle)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-hover)]">
-                  {source.title}
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
 
       {/* Website Verification Match */}
       {!loading && (tab === "all" || tab === "sites") && data?.xray && (

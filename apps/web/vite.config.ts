@@ -10,7 +10,6 @@ const PROXY_PATHS = [
   "/businesses",
   "/xray",
   "/omni",
-  "/buddhi",
   "/api",
   "/pulse",
   "/categories",
@@ -25,6 +24,7 @@ const PROXY_PATHS = [
   "/system",
   "/brand",
   "/media",
+  "/admin",
 ];
 
 export default defineConfig({

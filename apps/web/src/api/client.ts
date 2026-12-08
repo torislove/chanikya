@@ -1,6 +1,5 @@
 import type {
   BlockingStatus,
-  BuddhiResponse,
   BusinessDetail,
   BusinessGroup,
   BusinessPhoto,
@@ -33,6 +32,7 @@ import type {
   OpenBounty,
   SabhaPod,
 } from "../types";
+import { compressImageForUpload } from "../utils/compressImage";
 
 export class ApiError extends Error {
   status: number;
@@ -97,20 +97,6 @@ export const api = {
     request<SuggestResponse>("/api/v1/suggest", { params, signal }),
   omni: (params: { q: string; country?: string; scope?: string; exact?: boolean; lat?: number; lon?: number; radius_m?: number }, signal?: AbortSignal) =>
     request<OmniResponse>("/api/v1/omni", { params, signal }),
-  buddhiStatus: () => request<Record<string, string | boolean>>("/api/v1/buddhi/status"),
-  buddhiAsk: (payload: {
-    q: string;
-    country?: string;
-    scope?: string;
-    active_mode?: string;
-    theme?: string;
-    history?: Array<{ role: "user" | "assistant"; content: string }>;
-    active_host?: string;
-    exact?: boolean;
-    lat?: number;
-    lon?: number;
-    radius_m?: number;
-  }, signal?: AbortSignal) => post<BuddhiResponse>("/api/v1/buddhi/ask", payload, signal),
   search: (params: Record<string, unknown>) => request<SearchResponse>("/search", { params }),
   businessDetail: (id: string) => request<BusinessDetail>(`/businesses/${encodeURIComponent(id)}/detail`),
   xray: (host: string) => request<XRayResult>("/xray", { params: { host } }),
@@ -153,7 +139,7 @@ export const api = {
     params: { file?: File; image_url?: string; category: string; caption?: string; is_cover?: boolean },
   ) => {
     const body = new FormData();
-    if (params.file) body.append("file", params.file);
+    if (params.file) body.append("file", await compressImageForUpload(params.file));
     if (params.image_url) body.append("image_url", params.image_url);
     body.append("category", params.category);
     if (params.caption) body.append("caption", params.caption);
@@ -262,7 +248,7 @@ export const api = {
     ),
   uploadSabhaPhoto: async (profileSlug: string, file: File) => {
     const body = new FormData();
-    body.append("file", file);
+    body.append("file", await compressImageForUpload(file));
     body.append("profile_slug", profileSlug);
     const res = await fetch("/api/v1/feed/upload-photo", { method: "POST", body });
     const data = await res.json();
@@ -514,7 +500,7 @@ export const api = {
     ),
   uploadShowcaseMedia: async (handle: string, file: File) => {
     const body = new FormData();
-    body.append("file", file);
+    body.append("file", await compressImageForUpload(file));
     const res = await fetch(`/showcase/${encodeURIComponent(handle)}/media`, { method: "POST", body });
     const data = await res.json();
     if (!res.ok) throw new ApiError(data.detail || `Upload failed (${res.status})`, res.status);

@@ -1,4 +1,4 @@
-export type SearchScope = "all" | "business" | "sites" | "feed" | "groups" | "jobs" | "showcase" | "ai";
+export type SearchScope = "all" | "business" | "sites" | "feed" | "groups" | "jobs" | "showcase";
 export type ThemeId = "light" | "dark";
 export type JobLane = "student" | "trades" | "pro";
 export type ShieldPreset = "off" | "family" | "strict";
@@ -580,54 +580,6 @@ export interface OmniResponse {
   posts?: BusinessPost[];
   groups?: BusinessGroup[];
   xray?: XRayResult | null;
-}
-
-export interface BuddhiActionWidget {
-  type: "business_form" | "job_form" | "showcase_form";
-  title: string;
-  data: Record<string, unknown>;
-}
-
-export interface BuddhiVisualCard {
-  kind: "site" | "product" | "sabha_post";
-  title: string;
-  subtitle?: string;
-  description?: string;
-  image_url?: string | null;
-  price?: string;
-  badges?: string[];
-  whatsapp?: string | null;
-  phone?: string | null;
-  route: string;
-  directions_url?: string | null;
-}
-
-export interface BuddhiResponse {
-  summary: string;
-  speech_text: string;
-  highlights: string[];
-  followups: string[];
-  visual_cards?: BuddhiVisualCard[];
-  model: string;
-  active_mode?: SearchScope | string;
-  persona_label?: string;
-  action_widget?: BuddhiActionWidget | null;
-  turns?: number;
-  intelligence: OmniResponse;
-}
-
-export interface BuddhiMessage {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  highlights?: string[];
-  followups?: string[];
-  visual_cards?: BuddhiVisualCard[];
-  intelligence?: OmniResponse;
-  model?: string;
-  active_mode?: string;
-  persona_label?: string;
-  action_widget?: BuddhiActionWidget | null;
 }
 
 export interface ChanikyaAccount {

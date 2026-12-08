@@ -1,0 +1,152 @@
+import { useEffect, useState } from "react";
+import { Activity, Globe, Loader2, RefreshCw, Send } from "lucide-react";
+import { adminFetch } from "../api/adminClient";
+
+interface AdminOverview {
+  records: {
+    verified_records: number;
+    directory_listed: number;
+    seeded_records: number;
+    total_directory: number;
+  };
+  search: { indexedDocuments: number; meilisearchConfigured: boolean };
+  cache: { backend: string };
+  sabha: { totalPosts: number; totalGroups: number; totalBounties: number };
+  subdomains: { reservedCount: number; reservedSlugs: string[]; claimedSubdomains: number };
+  backup: { r2BackupConfigured: boolean; schedule: string };
+}
+
+export function OverviewOpsPanel({ serverUrl }: { serverUrl: string }) {
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ingestJson, setIngestJson] = useState(
+    JSON.stringify(
+      {
+        name: "Deccan Precision Roasters",
+        category: "Specialty Coffee",
+        city: "Bengaluru",
+        country_code: "IN",
+        address: "100 Feet Road, Indiranagar",
+        phone: "+919845012345",
+        source_channel: "admin_import",
+      },
+      null,
+      2,
+    ),
+  );
+  const [ingestResult, setIngestResult] = useState<string | null>(null);
+
+  const loadOverview = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await adminFetch<AdminOverview>(serverUrl, "/api/v1/admin/overview");
+      setOverview(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load overview.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadOverview();
+  }, [serverUrl]);
+
+  const submitIngest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIngestResult(null);
+    setError(null);
+    try {
+      const payload = JSON.parse(ingestJson) as Record<string, unknown>;
+      const res = await adminFetch<{ id: string; state: string; country: string }>(serverUrl, "/api/v1/admin/ingest", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      setIngestResult(`Queued record ${res.id} (${res.country}) -> ${res.state}`);
+      void loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ingest failed.");
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">System, Search &amp; Subdomain Operations</h2>
+          <p className="text-xs text-slate-500">Zero-AI FastAPI + PostGIS + Meilisearch telemetry and deterministic record ingestion.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadOverview()}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+        >
+          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+          Refresh
+        </button>
+      </div>
+
+      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">{error}</div>}
+
+      {overview && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-[11px] font-bold uppercase text-slate-500">Verified Storefronts</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{overview.records.verified_records}</div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-[11px] font-bold uppercase text-slate-500">Indexed Businesses</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{overview.records.total_directory}</div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-[11px] font-bold uppercase text-slate-500">Sabha Posts / Bounties</div>
+              <div className="mt-1 text-2xl font-bold text-slate-900">{overview.sabha.totalPosts} / {overview.sabha.totalBounties}</div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-[11px] font-bold uppercase text-slate-500">Cache &amp; Search</div>
+              <div className="mt-1 text-sm font-bold text-emerald-700">
+                <Activity className="mr-1 inline h-4 w-4" />
+                {overview.cache.backend.toUpperCase()} · {overview.search.meilisearchConfigured ? "Meilisearch ON" : "Postgres FTS"}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <Globe className="h-4 w-4 text-amber-600" /> Reserved System Subdomains ({overview.subdomains.reservedCount})
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {overview.subdomains.reservedSlugs.map((slug) => (
+                <span key={slug} className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
+                  {slug}
+                </span>
+              ))}
+            </div>
+            <div className="text-[11px] text-slate-500 pt-1">Nightly Backup Schedule: {overview.backup.schedule}</div>
+          </div>
+        </>
+      )}
+
+      <form onSubmit={submitIngest} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+        <div className="text-sm font-bold text-slate-900">Manual Seeded Record Ingest (Strict PII Refusal Enforced)</div>
+        <textarea
+          value={ingestJson}
+          onChange={(e) => setIngestJson(e.target.value)}
+          rows={8}
+          className="w-full rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-800"
+        />
+        {ingestResult && <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">{ingestResult}</div>}
+        <button
+          type="submit"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
+        >
+          <Send className="h-3.5 w-3.5" /> Ingest Record
+        </button>
+      </form>
+    </div>
+  );
+}

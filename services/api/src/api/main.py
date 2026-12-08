@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import (
+    routes_admin,
     routes_auth,
     routes_blocking,
     routes_business_media,
@@ -55,6 +56,7 @@ SERVICE_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(__file__).resolve().parents[4]
 STATIC_DIR = SERVICE_ROOT / "static"
 WEB_DIST_DIR = REPO_ROOT / "apps" / "web" / "dist"
+ADMIN_DIST_DIR = REPO_ROOT / "admin" / "dist"
 BRAND_DIR = REPO_ROOT / "brand"
 
 # Same-origin + local MapLibre / OSM tile hosts only. No CDN scripts, no remote fonts.
@@ -139,9 +141,15 @@ def create_app(**overrides: Any) -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "tauri://localhost"],
+        allow_origins=[
+            "http://127.0.0.1:5173",
+            "http://localhost:5173",
+            "http://127.0.0.1:5174",
+            "http://localhost:5174",
+            "tauri://localhost",
+        ],
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["content-type"],
+        allow_headers=["content-type", "x-admin-token", "x-admin-email"],
     )
 
     @app.middleware("http")
@@ -162,6 +170,7 @@ def create_app(**overrides: Any) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(routes_omni.router)
+    app.include_router(routes_admin.router)
     app.include_router(routes_business_site.router)
     app.include_router(routes_business_media.router)
     app.include_router(routes_auth.router)
@@ -192,6 +201,9 @@ def create_app(**overrides: Any) -> FastAPI:
 
     if (WEB_DIST_DIR / "assets").is_dir():
         app.mount("/assets", FreshStaticFiles(directory=WEB_DIST_DIR / "assets"), name="assets")
+
+    if ADMIN_DIST_DIR.is_dir():
+        app.mount("/admin", FreshStaticFiles(directory=ADMIN_DIST_DIR, html=True), name="admin")
 
     if STATIC_DIR.is_dir():
         app.mount("/static", FreshStaticFiles(directory=STATIC_DIR), name="static")

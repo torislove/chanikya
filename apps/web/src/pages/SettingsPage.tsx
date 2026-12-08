@@ -14,12 +14,10 @@ const REFUSED = [
 export function SettingsPage() {
   const { theme, setTheme, navigate } = useAppState();
   const [status, setStatus] = useState<{ api: string; meilisearch: string; redis: string } | null>(null);
-  const [aiStatus, setAiStatus] = useState<Record<string, string | boolean> | null>(null);
   const [pulse, setPulse] = useState<PulseData | null>(null);
 
   useEffect(() => {
     api.systemStatus().then(setStatus).catch(() => setStatus({ api: "unreachable", meilisearch: "unknown", redis: "unknown" }));
-    api.buddhiStatus().then(setAiStatus).catch(() => undefined);
     api.pulse().then(setPulse).catch(() => undefined);
   }, []);
 
@@ -88,7 +86,7 @@ export function SettingsPage() {
         </section>
 
         <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-5 space-y-2.5">
-          <h2 className="font-heading text-sm font-semibold">Search &amp; AI Status</h2>
+          <h2 className="font-heading text-sm font-semibold">Search &amp; Engine Status</h2>
           <dl className="grid grid-cols-2 gap-y-1.5 text-xs">
             <dt className="text-[var(--ink-muted)]">API Server</dt>
             <dd className={status?.api === "ok" ? "text-[var(--ok)] font-semibold" : "text-[var(--bad)]"}>{status?.api || "checking…"}</dd>
@@ -96,8 +94,8 @@ export function SettingsPage() {
             <dd className={status?.meilisearch === "ok" ? "text-[var(--ok)] font-semibold" : "text-[var(--warn)]"}>{status?.meilisearch || "checking…"}</dd>
             <dt className="text-[var(--ink-muted)]">Cache (Redis)</dt>
             <dd className={status?.redis === "ok" ? "text-[var(--ok)] font-semibold" : "text-[var(--warn)]"}>{status?.redis || "checking…"}</dd>
-            <dt className="text-[var(--ink-muted)]">AI Assistant</dt>
-            <dd className="truncate font-mono-tabular text-[11px]">{String(aiStatus?.model || "ready")}</dd>
+            <dt className="text-[var(--ink-muted)]">Architecture</dt>
+            <dd className="truncate font-mono-tabular text-[11px] text-[var(--ok)]">Zero-AI Deterministic</dd>
             <dt className="text-[var(--ink-muted)]">Indexed Businesses</dt>
             <dd className="font-mono-tabular">{pulse?.businesses ?? "—"}</dd>
           </dl>

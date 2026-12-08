@@ -99,31 +99,10 @@ def test_study_routes_removed() -> None:
     assert c.get("/sources").status_code == 404
 
 
-def test_business_ai_status_and_ask_grounded() -> None:
+def test_ai_routes_completely_removed() -> None:
     c = client()
-    status = c.get("/api/v1/buddhi/status")
-    assert status.status_code == 200
-    assert status.json()["grounded_backend"] == "ready"
-
-    ask = c.post("/api/v1/buddhi/ask", json={"q": "dentist in koramangala"})
-    assert ask.status_code == 200
-    body = ask.json()
-    assert "Koramangala Diagnostics" in body["summary"]
-    assert body["speech_text"]
-    assert len(body["followups"]) >= 1
-
-    followup = c.post(
-        "/api/v1/buddhi/ask",
-        json={
-            "q": "Which ones have WhatsApp?",
-            "history": [
-                {"role": "user", "content": "dentist in koramangala"},
-                {"role": "assistant", "content": body["summary"]},
-            ],
-        },
-    )
-    assert followup.status_code == 200
-    assert "+919800000001" in followup.json()["summary"]
+    assert c.get("/api/v1/buddhi/status").status_code == 404
+    assert c.post("/api/v1/buddhi/ask", json={"q": "dentist"}).status_code == 404
 
 
 def test_job_lane_classification() -> None:
@@ -132,40 +111,3 @@ def test_job_lane_classification() -> None:
     assert lane_for_job({"title": "Summer Software Intern", "job_type": "internship", "description": "Learn Python"}) == "student"
     assert lane_for_job({"title": "CNC Machine Operator", "job_type": "full_time", "description": "Day shift factory"}) == "trades"
     assert lane_for_job({"title": "Senior Structural Engineer", "job_type": "contract", "is_remote": True, "description": "CAD audit"}) == "pro"
-
-
-def test_business_ai_action_widgets_and_privacy_refusal() -> None:
-    c = client()
-
-    # 1. Jobs mode fee-free job posting widget
-    job = c.post(
-        "/api/v1/buddhi/ask",
-        json={"q": "Post a job for CNC Machinist in Pune", "active_mode": "jobs", "theme": "light"},
-    )
-    assert job.status_code == 200
-    jb = job.json()
-    assert jb["active_mode"] == "jobs"
-    assert jb["persona_label"] == "Business Hiring & Jobs Assistant"
-    assert jb["action_widget"]["type"] == "job_form"
-    assert jb["action_widget"]["data"]["city"] == "Pune"
-
-    # 2. Business mode inline Location-Based Listing widget
-    biz = c.post(
-        "/api/v1/buddhi/ask",
-        json={"q": "Add my shop Narmada Ceramics in Indore", "active_mode": "business", "theme": "light"},
-    )
-    assert biz.status_code == 200
-    bb = biz.json()
-    assert bb["action_widget"]["type"] == "business_form"
-    assert bb["action_widget"]["data"]["name"] == "Narmada Ceramics"
-    assert bb["action_widget"]["data"]["city"] == "Indore"
-
-    # 3. Privacy refusal guard on forbidden IDs
-    refused = c.post(
-        "/api/v1/buddhi/ask",
-        json={"q": "Check my Aadhaar card and PAN card details", "active_mode": "privacy", "theme": "light"},
-    )
-    assert refused.status_code == 200
-    rb = refused.json()
-    assert rb["model"] == "chanikya-privacy-guard"
-    assert rb["action_widget"] is None

@@ -7,7 +7,6 @@ import {
   Rocket,
   Search,
   ShieldCheck,
-  Sparkles,
   Store,
   Users,
 } from "lucide-react";
@@ -51,8 +50,6 @@ export function HomePage() {
   const {
     navigate,
     openXrayFor,
-    setBuddhiOpen,
-    askBuddhi,
     addRecentSearch,
     addBookmark,
     userLocation,
@@ -74,11 +71,6 @@ export function HomePage() {
 
   const handleSearchSubmit = (text: string, scope: WebSearchMode) => {
     const q = text.trim();
-    if (scope === "ai") {
-      setBuddhiOpen(true);
-      if (q.length >= 2) void askBuddhi(q, { scope: "auto" });
-      return;
-    }
     const locSuffix = userLocation ? `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : "";
     if (!q) {
       const destination = BROWSE_ROUTES[scope];
@@ -119,7 +111,7 @@ export function HomePage() {
               onQueryChange={setQuery}
               onSubmit={(text) => handleSearchSubmit(text, mode)}
               allowSuggestion={(item) => mode === "all" || item.kind === "correction" || item.kind === SUGGESTION_KIND[mode]}
-              placeholder={t("search_placeholder", "Search anything or ask AI…")}
+              placeholder={t("search_placeholder", "Search businesses, products, reels, categories, cities…")}
             />
           </div>
           <SearchModes mode={mode} onChange={setMode} />
@@ -135,7 +127,7 @@ export function HomePage() {
               className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-6 py-2.5 text-xs font-bold text-[var(--accent-ink)] shadow-sm hover:opacity-95 hover:scale-[1.02] transition cursor-pointer"
             >
               <Search className="h-3.5 w-3.5" />
-              <span>{mode === "ai" ? "Ask Buddhi" : "Search Chanikya"}</span>
+              <span>Search Chanikya</span>
             </button>
             <button
               type="button"
@@ -144,14 +136,6 @@ export function HomePage() {
             >
               <Plus className="h-3.5 w-3.5 text-[var(--brand-gold)]" />
               <span>Create a free listing</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setBuddhiOpen(true)}
-              className="liquid-glass-pill inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-[var(--ink-primary)] cursor-pointer"
-            >
-              <Sparkles aria-hidden="true" className="h-3.5 w-3.5 text-[var(--brand-gold)] animate-gold-pulse" />
-              <span>Ask Buddhi AI</span>
             </button>
           </div>
         </div>

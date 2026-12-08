@@ -5,7 +5,6 @@ export const WEB_SEARCH_MODES = [
   { id: "showcase", label: "People" },
   { id: "products", label: "Products" },
   { id: "news", label: "Company news" },
-  { id: "ai", label: "AI" },
 ] as const;
 
 export type WebSearchMode = (typeof WEB_SEARCH_MODES)[number]["id"];

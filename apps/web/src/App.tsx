@@ -4,8 +4,8 @@ import { TradeTrayProvider } from "./context/TradeTrayContext";
 import { BrowserChrome } from "./components/BrowserChrome";
 import { CommandPalette } from "./components/CommandPalette";
 import { XRaySidebar } from "./components/XRaySidebar";
-import { BuddhiDrawer } from "./components/BuddhiDrawer";
 import { GlanceModal } from "./components/GlanceModal";
+import { OfflineIndicator } from "./components/OfflineIndicator";
 import { TradeTrayDrawer } from "./components/TradeTrayDrawer";
 import { HomePage } from "./pages/HomePage";
 
@@ -61,7 +61,6 @@ function WorkspaceBody() {
         </Suspense>
       </div>
       <XRaySidebar />
-      <BuddhiDrawer />
     </div>
   );
 }
@@ -76,6 +75,7 @@ export function App() {
         <CommandPalette />
         <GlanceModal />
         <TradeTrayDrawer />
+        <OfflineIndicator />
       </TradeTrayProvider>
     </AppStateProvider>
   );

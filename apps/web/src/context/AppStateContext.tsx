@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type {
   BrowserTab,
-  BuddhiMessage,
   BusinessCard,
   GlanceItem,
   SearchScope,
@@ -46,14 +45,6 @@ interface AppState {
   xrayHost: string;
   setXrayHost: (host: string) => void;
   openXrayFor: (host: string) => void;
-  buddhiOpen: boolean;
-  setBuddhiOpen: (open: boolean) => void;
-  buddhiMessages: BuddhiMessage[];
-  buddhiBusy: boolean;
-  autoSpeak: boolean;
-  setAutoSpeak: (on: boolean) => void;
-  askBuddhi: (text: string, opts?: { speak?: boolean; scope?: string }) => Promise<void>;
-  clearBuddhi: () => void;
   glanceItem: GlanceItem | null;
   setGlanceItem: (item: GlanceItem | null) => void;
   commandOpen: boolean;
@@ -96,15 +87,6 @@ function initialRoute(): string {
   return window.location.hash.replace(/^#/, "") || "/";
 }
 
-export function speakText(text: string) {
-  if (!("speechSynthesis" in window) || !text.trim()) return;
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = "en-US";
-  utter.rate = 1.0;
-  window.speechSynthesis.speak(utter);
-}
-
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [searchScope, setSearchScope] = useState<SearchScope>("all");
   const [theme, setThemeState] = useState<ThemeId>(() => {
@@ -129,10 +111,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [activeTabId, setActiveTabId] = useState("tab-1");
   const [xrayOpen, setXrayOpen] = useState(false);
   const [xrayHost, setXrayHost] = useState("koramangala.example");
-  const [buddhiOpen, setBuddhiOpen] = useState(false);
-  const [buddhiMessages, setBuddhiMessages] = useState<BuddhiMessage[]>([]);
-  const [buddhiBusy, setBuddhiBusy] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(false);
   const [glanceItem, setGlanceItem] = useState<GlanceItem | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [vault, setVault] = useState<VaultData>(() => {
@@ -333,60 +311,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setXrayOpen(true);
   }, []);
 
-  const askBuddhi = useCallback(
-    async (text: string, opts?: { speak?: boolean; scope?: string }) => {
-      const clean = text.trim();
-      if (clean.length < 2) return;
-      setBuddhiOpen(true);
-      setBuddhiBusy(true);
-      const userMsg: BuddhiMessage = { id: `u-${Date.now()}`, role: "user", content: clean };
-      const historySnapshot = buddhiMessages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
-      setBuddhiMessages((prev) => [...prev, userMsg]);
-      try {
-        const res = await api.buddhiAsk({
-          q: clean,
-          country: country !== "ALL" ? country : undefined,
-          scope: opts?.scope || (searchScope === "all" || searchScope === "ai" ? "auto" : searchScope),
-          active_mode: searchScope,
-          theme,
-          history: historySnapshot,
-          active_host: xrayOpen ? xrayHost : undefined,
-          lat: userLocation?.lat,
-          lon: userLocation?.lon,
-          radius_m: userLocation ? 25000 : undefined,
-        });
-        const assistantMsg: BuddhiMessage = {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          content: res.summary,
-          highlights: res.highlights,
-          followups: res.followups,
-          visual_cards: res.visual_cards,
-          intelligence: res.intelligence,
-          model: res.model,
-          active_mode: res.active_mode || searchScope,
-          persona_label: res.persona_label,
-          action_widget: res.action_widget,
-        };
-        setBuddhiMessages((prev) => [...prev, assistantMsg]);
-        if (opts?.speak || autoSpeak) speakText(res.speech_text);
-      } catch (err) {
-        setBuddhiMessages((prev) => [
-          ...prev,
-          { id: `e-${Date.now()}`, role: "assistant", content: err instanceof Error ? err.message : "Could not answer right now." },
-        ]);
-      } finally {
-        setBuddhiBusy(false);
-      }
-    },
-    [autoSpeak, buddhiMessages, country, searchScope, theme, userLocation, xrayHost, xrayOpen],
-  );
-
-  const clearBuddhi = useCallback(() => {
-    window.speechSynthesis?.cancel();
-    setBuddhiMessages([]);
-  }, []);
-
   const toggleSaveBusiness = useCallback(
     (card: BusinessCard) => {
       persistVault((prev) => {
@@ -453,9 +377,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCommandOpen((p) => !p);
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
-        e.preventDefault();
-        setBuddhiOpen((p) => !p);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -471,7 +392,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     shieldPreset, setShieldPreset, siteExceptions, toggleSiteException,
     tabs, activeTabId, activeTab, navigate, openNewTab, closeTab, switchTab,
     xrayOpen, setXrayOpen, xrayHost, setXrayHost, openXrayFor,
-    buddhiOpen, setBuddhiOpen, buddhiMessages, buddhiBusy, autoSpeak, setAutoSpeak, askBuddhi, clearBuddhi,
     glanceItem, setGlanceItem, commandOpen, setCommandOpen,
     vault, toggleSaveBusiness, saveManyBusinesses, setSavedBusinessMeta, addBookmark, removeBookmark,
   };
