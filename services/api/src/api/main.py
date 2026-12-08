@@ -7,6 +7,7 @@ database, a Redis server or a live scraper.
 from __future__ import annotations
 
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,7 @@ from . import (
     routes_dashboard,
     routes_discovery,
     routes_domains,
+    routes_downloads_contact,
     routes_geo,
     routes_groups,
     routes_jobs,
@@ -68,11 +70,12 @@ CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
     "img-src 'self' data: blob: https:; "
     "media-src 'self' blob:; "
-    "style-src 'self' 'unsafe-inline'; "
-    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline' https://accounts.google.com; "
+    "script-src 'self' https://accounts.google.com; "
     "worker-src 'self' blob:; "
-    "connect-src 'self' ws: wss: https://tiles.openfreemap.org https://*.openfreemap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
+    "connect-src 'self' ws: wss: https://accounts.google.com https://tiles.openfreemap.org https://*.openfreemap.org https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
     "font-src 'self' data:; "
+    "frame-src 'self' https://accounts.google.com; "
     "object-src 'none'; "
     "base-uri 'none'; "
     "form-action 'self'; "
@@ -143,6 +146,9 @@ def create_app(**overrides: Any) -> FastAPI:
     for key, value in overrides.items():
         setattr(app.state, key, value)
 
+    extra_origins = [
+        o.strip() for o in os.environ.get("CHANIKYA_CORS_ORIGINS", "").split(",") if o.strip()
+    ]
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -150,10 +156,20 @@ def create_app(**overrides: Any) -> FastAPI:
             "http://localhost:5173",
             "http://127.0.0.1:5174",
             "http://localhost:5174",
+            "http://127.0.0.1:5179",
+            "http://localhost:5179",
+            "https://chanikya.co.in",
+            "https://www.chanikya.co.in",
+            "https://admin.chanikya.co.in",
             "tauri://localhost",
+            "http://tauri.localhost",
+            "https://tauri.localhost",
+            "capacitor://localhost",
+            *extra_origins,
         ],
-        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["content-type", "x-admin-token", "x-admin-email"],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["authorization", "content-type", "x-admin-token", "x-admin-email"],
     )
 
     @app.middleware("http")
@@ -175,6 +191,7 @@ def create_app(**overrides: Any) -> FastAPI:
 
     app.include_router(routes_omni.router)
     app.include_router(routes_discovery.router)
+    app.include_router(routes_downloads_contact.router)
     app.include_router(routes_admin.router)
     app.include_router(routes_business_site.router)
     app.include_router(routes_business_media.router)

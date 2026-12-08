@@ -398,3 +398,13 @@ h3,
     transform: translateY(-4px);
   }
 }
+
+/* Native Mobile (iOS / Android) Safe Area Insets */
+@supports (padding: max(0px)) {
+  header.sticky {
+    padding-top: env(safe-area-inset-top);
+  }
+  nav[aria-label="Mobile quick dock"] {
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+  }
+}

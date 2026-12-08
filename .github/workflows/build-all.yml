@@ -1,18 +1,6 @@
 name: build-all
 
-# Only meaningful once `apps/shell` exists (Phase 5). Until then this workflow is
-# committed as the agreed contract, not as a passing build.
-#
-# Manual trigger or a version tag keeps private-repo Actions minutes low.
-# Secrets required:
-#   TAURI_SIGNING_PRIVATE_KEY / TAURI_SIGNING_PRIVATE_KEY_PASSWORD  (updater)
-#   WINDOWS_CERT_BASE64 / WINDOWS_CERT_PASSWORD                   (.msi signing)
-#   ANDROID_KEYSTORE_BASE64 / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD
-#   APPLE_CERTIFICATE / APPLE_CERTIFICATE_PASSWORD /
-#   APPLE_SIGNING_IDENTITY / APPLE_TEAM_ID / APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD
-#
-# Binaries only: never publish source from this workflow.
-
+# Simultaneous 4-Platform Tauri v2 Releases + Auto-Sync to /downloads & Admin Panel
 on:
   workflow_dispatch:
   push:
@@ -22,6 +10,9 @@ on:
 concurrency:
   group: build-all-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  VITE_API_BASE_URL: ${{ vars.CHANIKYA_API_BASE_URL || 'https://chanikya.co.in' }}
 
 jobs:
   windows:
@@ -35,11 +26,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install workspace
-        run: npm ci
-      - name: Build installers
+      - run: npm --prefix apps/web ci && npm --prefix apps/shell ci
+      - name: Build Windows installers
         uses: tauri-apps/tauri-action@v0
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -61,7 +50,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - uses: dtolnay/rust-toolchain@stable
       - name: Install WebKitGTK and bundler deps
         run: |
@@ -69,8 +57,8 @@ jobs:
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
             patchelf rpm
-      - run: npm ci
-      - name: Build bundles
+      - run: npm --prefix apps/web ci && npm --prefix apps/shell ci
+      - name: Build Linux bundles
         uses: tauri-apps/tauri-action@v0
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -94,7 +82,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -107,7 +94,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y android-sdk
           echo "y" | sudo sdkmanager "platform-tools" "platforms;android-34" "ndk;$NDK_VERSION"
-      - run: npm ci
+      - run: npm --prefix apps/web ci && npm --prefix apps/shell ci
       - name: Build APK and AAB
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ env.NDK_VERSION }}
@@ -115,6 +102,8 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          cd apps/shell
+          npx tauri android init --ci || true
           npx tauri android build --apk --aab
       - uses: actions/upload-artifact@v4
         with:
@@ -132,12 +121,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios, aarch64-apple-ios-sim
-      - run: npm ci
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - run: npm --prefix apps/web ci && npm --prefix apps/shell ci
       - name: Import signing certificate
+        if: secrets.APPLE_CERTIFICATE != ''
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -152,9 +141,40 @@ jobs:
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: npx tauri ios build --export-method app-store
+        run: |
+          cd apps/shell
+          npx tauri ios init --ci || true
+          npx tauri ios build --export-method app-store
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
           path: apps/shell/src-tauri/gen/apple/build/**/*.ipa
           if-no-files-found: error
+
+  publish-downloads:
+    name: Sync Releases -> Chanikya /downloads
+    needs: [windows, linux, android, ios]
+    if: github.ref_type == 'tag' && secrets.CHANIKYA_ADMIN_TOKEN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: ./release-artifacts
+      - name: Create GitHub Release & Sync Admin Downloads API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADMIN_TOKEN: ${{ secrets.CHANIKYA_ADMIN_TOKEN }}
+          API_BASE: ${{ env.VITE_API_BASE_URL }}
+          VER: ${{ github.ref_name }}
+        run: |
+          CLEAN_VER="${VER#v}"
+          gh release create "$VER" ./release-artifacts/**/* --title "Chanikya $VER" --generate-notes || true
+          for item in "chanikya-win-desktop:windows:Windows Desktop App" "chanikya-linux-desktop:linux:Linux AppImage & DEB" "chanikya-android-apk:android:Android APK" "chanikya-ios-app:ios:iOS Release"; do
+            IFS=':' read -r slug plat title <<< "$item"
+            curl -fsS -X POST "$API_BASE/api/v1/admin/downloads" \
+              -H "Content-Type: application/json" \
+              -H "X-Admin-Token: $ADMIN_TOKEN" \
+              -d "{\"slug\":\"$slug\",\"title\":\"$title\",\"platform\":\"$plat\",\"version\":\"$CLEAN_VER\",\"summary\":\"Official $VER build for $plat\",\"external_url\":\"https://github.com/${{ github.repository }}/releases/tag/$VER\",\"is_featured\":true,\"is_active\":true}"
+          done

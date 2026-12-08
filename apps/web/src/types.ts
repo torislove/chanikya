@@ -737,3 +737,14 @@ export interface AllCategoriesResponse {
   country: string; count: number; umbrella_count?: number;
   umbrellas?: UmbrellaCatalogItem[]; categories: AllCategoryItem[];
 }
+
+export interface DownloadAsset {
+  id: string; slug: string; title: string; platform: string; version: string;
+  summary: string; file_url?: string | null; external_url?: string | null;
+  file_size_label: string; sha256_checksum?: string | null;
+  is_featured: boolean; download_count: number; updated_at?: string | null;
+}
+
+export interface ContactInquiryResponse {
+  id: string; ticket_code: string; status: string; created_at: string; detail: string;
+}

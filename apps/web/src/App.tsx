@@ -6,6 +6,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { XRaySidebar } from "./components/XRaySidebar";
 import { GlanceModal } from "./components/GlanceModal";
 import { OfflineIndicator } from "./components/OfflineIndicator";
+import { SiteFooter } from "./components/SiteFooter";
 import { TradeTrayDrawer } from "./components/TradeTrayDrawer";
 import { HomePage } from "./pages/HomePage";
 
@@ -24,6 +25,9 @@ const AddBusinessPage = lazy(() => import("./pages/AddBusinessPage").then((m) =>
 const BlockingPage = lazy(() => import("./pages/BlockingPage").then((m) => ({ default: m.BlockingPage })));
 const VaultPage = lazy(() => import("./pages/VaultPage").then((m) => ({ default: m.VaultPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const LoginPage = lazy(() => import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })));
+const DownloadsPage = lazy(() => import("./pages/DownloadsPage").then((m) => ({ default: m.DownloadsPage })));
+const ContactPage = lazy(() => import("./pages/ContactPage").then((m) => ({ default: m.ContactPage })));
 
 function renderRoute(route: string) {
   const path = route.split("?")[0] || "/";
@@ -44,6 +48,9 @@ function renderRoute(route: string) {
   if (path === "/blocking") return <BlockingPage />;
   if (path === "/vault") return <VaultPage />;
   if (path === "/settings") return <SettingsPage />;
+  if (path === "/login") return <LoginPage />;
+  if (path === "/downloads") return <DownloadsPage />;
+  if (path === "/contact") return <ContactPage />;
   return <HomePage />;
 }
 
@@ -59,10 +66,13 @@ function WorkspaceBody() {
           className="chanikya-left-backdrop-svg"
         />
       </div>
-      <div className="flex-1 min-w-0 overflow-y-auto">
-        <Suspense fallback={<div className="p-8 text-center text-xs text-[var(--ink-muted)]">Loading…</div>}>
-          {renderRoute(activeTab.route)}
-        </Suspense>
+      <div className="flex-1 min-w-0 overflow-y-auto flex flex-col">
+        <div className="flex-1">
+          <Suspense fallback={<div className="p-8 text-center text-xs text-[var(--ink-muted)]">Loading…</div>}>
+            {renderRoute(activeTab.route)}
+          </Suspense>
+        </div>
+        <SiteFooter />
       </div>
       <XRaySidebar />
     </div>

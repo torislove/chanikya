@@ -25,6 +25,10 @@ def sign_account_id(account_id: str) -> str:
 
 def read_account_id(request: Request) -> str | None:
     raw = request.cookies.get(SESSION_COOKIE, "")
+    if not raw:
+        auth = request.headers.get("authorization", "").strip()
+        if auth.lower().startswith("bearer "):
+            raw = auth[7:].strip()
     if "." not in raw:
         return None
     account_id, sig = raw.split(".", 1)

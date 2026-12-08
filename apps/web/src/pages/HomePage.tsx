@@ -78,10 +78,10 @@ export function HomePage() {
     const locSuffix = userLocation ? `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : "";
     if (!q) {
       if (scope === "news") {
-      navigate(`/varta?q=${encodeURIComponent(q)}`);
-      return;
-    }
-    if (scope === "b2c" || scope === "b2b") {
+        navigate("/varta");
+        return;
+      }
+      if (scope === "b2c" || scope === "b2b") {
         navigate(`/search?mode=${scope}${userLocation ? `&lat=${userLocation.lat}&lon=${userLocation.lon}&radius_m=25000` : ""}`);
         return;
       }
@@ -105,7 +105,7 @@ export function HomePage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-116px)] max-w-5xl flex-col items-center justify-center px-4 py-8 text-center">
+    <div className="mx-auto flex min-h-[calc(100vh-180px)] max-w-5xl flex-col items-center justify-center px-4 py-8 text-center">
       <div className="mx-auto flex w-full flex-col items-center space-y-6 text-center">
         <header className="flex flex-col items-center space-y-3 text-center">
           <img
@@ -195,6 +195,23 @@ export function HomePage() {
                 </button>
               );
             })}
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2 text-xs text-[var(--ink-muted)]">
+            <button type="button" onClick={() => navigate("/categories")} className="hover:text-[var(--brand-gold)] underline cursor-pointer">
+              34 Umbrellas · 434+ Categories
+            </button>
+            <span>·</span>
+            <button type="button" onClick={() => navigate("/downloads")} className="hover:text-[var(--brand-gold)] underline cursor-pointer">
+              Downloads &amp; App
+            </button>
+            <span>·</span>
+            <button type="button" onClick={() => navigate("/login")} className="hover:text-[var(--brand-gold)] underline cursor-pointer">
+              Sign In (Google / OTP)
+            </button>
+            <span>·</span>
+            <button type="button" onClick={() => navigate("/contact")} className="hover:text-[var(--brand-gold)] underline cursor-pointer">
+              Contact Desk
+            </button>
           </div>
         </section>
       </div>

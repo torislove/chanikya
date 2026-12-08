@@ -1,0 +1,21 @@
+# Chanikya Production Caddy Reverse Proxy (HTTP/3 + Auto-HTTPS + Wildcard Business Subdomains)
+
+{
+	email {$ADMIN_EMAIL:manojkadiyala8@gmail.com}
+}
+
+chanikya.co.in, www.chanikya.co.in {
+	encode zstd gzip
+	reverse_proxy api:8000 {
+		flush_interval -1
+	}
+}
+
+# Custom subdomains like apex-solar.chanikya.co.in (uses on-demand TLS with backend check)
+*.chanikya.co.in {
+	encode zstd gzip
+	tls {
+		on_demand
+	}
+	reverse_proxy api:8000
+}

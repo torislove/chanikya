@@ -14,6 +14,26 @@ interface AdminOverview {
   sabha: { totalPosts: number; totalGroups: number; totalBounties: number };
   subdomains: { reservedCount: number; reservedSlugs: string[]; claimedSubdomains: number };
   backup: { r2BackupConfigured: boolean; schedule: string };
+  platform?: {
+    accountsTotal: number;
+    vartaTotal: number;
+    pendingMemberships: number;
+    openInquiries: number;
+    downloadsTotal: number;
+    downloadHitsTotal: number;
+    jobsTotal: number;
+    showcaseTotal: number;
+    categoriesTotal: number;
+    umbrellasTotal: number;
+  };
+  auditLogs?: Array<{
+    id: string;
+    admin_email: string;
+    action: string;
+    target_type: string;
+    target_id?: string | null;
+    created_at: string;
+  }>;
 }
 
 export function OverviewOpsPanel({ serverUrl }: { serverUrl: string }) {
@@ -141,7 +161,43 @@ export function OverviewOpsPanel({ serverUrl }: { serverUrl: string }) {
                 {overview.cache.backend.toUpperCase()} · {overview.search.meilisearchConfigured ? "Meilisearch ON" : "Postgres FTS"}
               </div>
             </div>
+            {overview.platform && (
+              <>
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="text-[11px] font-bold uppercase text-slate-500">Registered Accounts</div>
+                  <div className="mt-1 text-2xl font-bold text-slate-900">{overview.platform.accountsTotal}</div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="text-[11px] font-bold uppercase text-slate-500">24h Memberships / Inquiries</div>
+                  <div className="mt-1 text-2xl font-bold text-amber-700">{overview.platform.pendingMemberships} / {overview.platform.openInquiries}</div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="text-[11px] font-bold uppercase text-slate-500">Vārtā / Downloads Hits</div>
+                  <div className="mt-1 text-2xl font-bold text-slate-900">{overview.platform.vartaTotal} / {overview.platform.downloadHitsTotal}</div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="text-[11px] font-bold uppercase text-slate-500">Synced Taxonomy</div>
+                  <div className="mt-1 text-sm font-bold text-slate-900">
+                    {overview.platform.umbrellasTotal} Umbrellas · {overview.platform.categoriesTotal} Categories
+                  </div>
+                </div>
+              </>
+            )}
           </div>
+
+          {overview.auditLogs && overview.auditLogs.length > 0 && (
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
+              <div className="text-xs font-bold text-slate-800">Recent Admin Audit Trail</div>
+              <div className="divide-y divide-slate-100 text-[11px]">
+                {overview.auditLogs.slice(0, 6).map((log) => (
+                  <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                    <span className="font-semibold text-slate-800">{log.action} · <span className="font-mono text-amber-700">{log.target_type}</span> {log.target_id ? `(${log.target_id})` : ""}</span>
+                    <span className="text-slate-500">{log.admin_email} · {new Date(log.created_at).toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">

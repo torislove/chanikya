@@ -389,7 +389,7 @@ export function VartaPage() {
       )}
 
       {/* Free Google News, RSS Syndication & Transparency Links */}
-      <footer className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-3 text-[11px] text-[var(--ink-muted)]">
+      <aside className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-4 py-3 text-[11px] text-[var(--ink-muted)]">
         <span className="font-semibold text-[var(--ink-secondary)]">Chanikya Vārtā Newsroom Feeds &amp; Press Policies:</span>
         <div className="flex flex-wrap items-center gap-3">
           <a href="/varta/rss.xml" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--brand-gold)] underline">RSS 2.0 Feed</a>
@@ -399,7 +399,7 @@ export function VartaPage() {
           <a href="/varta/editorial-policy" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--brand-gold)] underline">Editorial Policy</a>
           <a href="/varta/contact" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--brand-gold)] underline">Press Contact</a>
         </div>
-      </footer>
+      </aside>
     </div>
   );
 }

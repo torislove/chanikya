@@ -13,6 +13,7 @@ export const DEFAULT_SERVER_PRESETS: ServerPreset[] = [
 const SERVER_URL_KEY = "chanikya.admin.serverUrl";
 const ADMIN_EMAIL_KEY = "chanikya.admin.email";
 const ADMIN_TOKEN_KEY = "chanikya.admin.token";
+const ADMIN_BEARER_KEY = "chanikya.admin.bearer";
 
 export function validateRemoteServerUrl(raw: string): { ok: true; normalized: string } | { ok: false; reason: string } {
   const trimmed = raw.trim().replace(/\/+$/, "");
@@ -70,7 +71,7 @@ export function saveAdminSession(email: string, token: string): void {
 
 export async function probeServerHealth(baseUrl: string): Promise<{ ok: boolean; detail: string }> {
   try {
-    const res = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(4500) });
+    const res = await fetch(`${baseUrl}/health`, { signal: AbortSignal.timeout(4500), credentials: "include" });
     if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` };
     const data = (await res.json()) as { status?: string; ok?: boolean };
     const healthy = data.status === "ok" || Boolean(data.ok);
@@ -82,16 +83,48 @@ export async function probeServerHealth(baseUrl: string): Promise<{ ok: boolean;
 
 export async function adminFetch<T>(baseUrl: string, path: string, init: RequestInit = {}): Promise<T> {
   const { email, token } = loadAdminSession();
+  const bearer = (() => {
+    try { return localStorage.getItem(ADMIN_BEARER_KEY) || ""; } catch { return ""; }
+  })();
   const headers = new Headers(init.headers || {});
   if (email) headers.set("X-Admin-Email", email);
   if (token) headers.set("X-Admin-Token", token);
-  if (init.body && !headers.has("Content-Type")) {
+  if (bearer && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${bearer}`);
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const res = await fetch(`${baseUrl}${path}`, { ...init, headers });
+  const res = await fetch(`${baseUrl}${path}`, { ...init, headers, credentials: "include" });
   if (!res.ok) {
     const body = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
     throw new Error(String((body as { detail?: string }).detail || `HTTP ${res.status}`));
   }
   return (await res.json()) as T;
+}
+
+export async function adminLoginToken(baseUrl: string, email: string, token: string) {
+  saveAdminSession(email, token);
+  const res = await adminFetch<{ authenticated: boolean; admin_token?: string; admin: { email: string; auth_mode: string } }>(
+    baseUrl,
+    "/api/v1/admin/auth/token",
+    { method: "POST", body: JSON.stringify({ email, token }) },
+  );
+  try { if (res.admin_token) localStorage.setItem(ADMIN_BEARER_KEY, res.admin_token); } catch { /* ignore */ }
+  return res;
+}
+
+export async function adminLoginGoogle(baseUrl: string, credential: string) {
+  const res = await adminFetch<{ authenticated: boolean; admin_token?: string; admin: { email: string; auth_mode: string } }>(
+    baseUrl,
+    "/api/v1/admin/auth/google",
+    { method: "POST", body: JSON.stringify({ credential }) },
+  );
+  saveAdminSession(res.admin.email, "");
+  try { if (res.admin_token) localStorage.setItem(ADMIN_BEARER_KEY, res.admin_token); } catch { /* ignore */ }
+  return res;
+}
+
+export async function adminLogout(baseUrl: string) {
+  saveAdminSession("", "");
+  try { localStorage.removeItem(ADMIN_BEARER_KEY); } catch { /* ignore */ }
+  return adminFetch<{ authenticated: boolean }>(baseUrl, "/api/v1/admin/auth/logout", { method: "POST" });
 }

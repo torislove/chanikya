@@ -115,9 +115,10 @@ async def google_login(payload: GoogleLoginIn, request: Request, response: Respo
         avatar_url,
     )
     account = _serialize_account(row)
+    signed = sign_account_id(account["id"])
     response.set_cookie(
         SESSION_COOKIE,
-        sign_account_id(account["id"]),
+        signed,
         max_age=180 * 24 * 60 * 60,
         httponly=True,
         secure=request.url.scheme == "https",
@@ -126,6 +127,7 @@ async def google_login(payload: GoogleLoginIn, request: Request, response: Respo
     linked_sites = await _fetch_linked_sites(pool, "google", email, None)
     return {
         "signed_in": True,
+        "session_token": signed,
         "account": account,
         "linked_businesses": linked_sites,
         "detail": f"Signed in with Google as {account['display_name']}!",
@@ -219,6 +221,7 @@ async def otp_login(payload: OtpLoginIn, request: Request, response: Response) -
     linked_sites = await _fetch_linked_sites(pool, payload.channel, norm, None)
     return {
         "signed_in": True,
+        "session_token": signed,
         "account": account,
         "linked_businesses": linked_sites,
         "detail": f"Welcome back, {account['display_name']}!",

@@ -1,0 +1,95 @@
+name: chanikya-prod
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bizbrowser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-bizbrowser}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bizbrowser} -d ${POSTGRES_DB:-bizbrowser}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "192mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.10
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:?Set MEILI_MASTER_KEY in .env}
+      MEILI_NO_ANALYTICS: "true"
+    volumes:
+      - meili_data:/meili_data
+    restart: unless-stopped
+
+  discovery-engine:
+    build:
+      context: ../services/discovery-engine
+    environment:
+      HOST: "0.0.0.0"
+      DISCOVERY_PORT: "5002"
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bizbrowser}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-bizbrowser}
+      REDIS_URL: redis://redis:6379/0
+      MEILISEARCH_URL: http://meilisearch:7700
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+      SCRAPER_URL: http://discovery-engine:5002
+      CHANIKYA_SESSION_SECRET: ${CHANIKYA_SESSION_SECRET:?Set CHANIKYA_SESSION_SECRET}
+      CHANIKYA_ADMIN_TOKEN: ${CHANIKYA_ADMIN_TOKEN:?Set CHANIKYA_ADMIN_TOKEN}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-manojkadiyala8@gmail.com}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
+      CHANIKYA_CORS_ORIGINS: ${CHANIKYA_CORS_ORIGINS:-https://chanikya.co.in,https://www.chanikya.co.in}
+    volumes:
+      - media_data:/app/services/api/media
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redis_data:
+  meili_data:
+  media_data:
+  caddy_data:
+  caddy_config:

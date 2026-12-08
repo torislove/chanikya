@@ -12,7 +12,9 @@ import type {
   CategoryItem,
   ChanikyaAccount,
   ChanikyaCircle,
+  ContactInquiryResponse,
   DomainCheckResponse,
+  DownloadAsset,
   GroupMember,
   GroupThread,
   JobItem,
@@ -35,6 +37,7 @@ import type {
   SabhaPod,
 } from "../types";
 import { compressImageForUpload } from "../utils/compressImage";
+import { apiFetch, clearSessionToken, resolveApiUrl, setSessionToken } from "./origin";
 
 export class ApiError extends Error {
   status: number;
@@ -45,7 +48,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, opts?: { params?: Record<string, unknown>; init?: RequestInit; signal?: AbortSignal }): Promise<T> {
-  const url = new URL(path, window.location.origin);
+  const url = new URL(resolveApiUrl(path));
   if (opts?.params) {
     for (const [key, value] of Object.entries(opts.params)) {
       if (value !== undefined && value !== null && value !== "") {
@@ -58,7 +61,7 @@ async function request<T>(path: string, opts?: { params?: Record<string, unknown
   const signal = opts?.signal ? AbortSignal.any([controller.signal, opts.signal]) : controller.signal;
   let res: Response;
   try {
-    res = await fetch(url.toString(), { ...opts?.init, signal });
+    res = await apiFetch(url.toString(), { ...opts?.init, signal });
   } catch (err) {
     throw new ApiError(
       err instanceof Error && err.name === "AbortError" ? "Request timed out." : "Cannot reach the Chanikya API.",
@@ -146,7 +149,7 @@ export const api = {
     body.append("category", params.category);
     if (params.caption) body.append("caption", params.caption);
     body.append("is_cover", String(Boolean(params.is_cover)));
-    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/photos`, { method: "POST", body });
+    const res = await apiFetch(`/api/v1/sites/${encodeURIComponent(slug)}/photos`, { method: "POST", body });
     const data = await res.json();
     if (!res.ok) throw new ApiError(data.detail || `Photo upload failed (${res.status})`, res.status);
     return data as { photo: BusinessPhoto; count: number; max_allowed: number; remaining: number; detail: string };
@@ -156,7 +159,7 @@ export const api = {
     photoId: string,
     payload: { category?: string; caption?: string; is_cover?: boolean },
   ) => {
-    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/photos/${encodeURIComponent(photoId)}`, {
+    const res = await apiFetch(`/api/v1/sites/${encodeURIComponent(slug)}/photos/${encodeURIComponent(photoId)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -166,7 +169,7 @@ export const api = {
     return data as { photo: BusinessPhoto };
   },
   deleteSitePhoto: async (slug: string, photoId: string) => {
-    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/photos/${encodeURIComponent(photoId)}`, {
+    const res = await apiFetch(`/api/v1/sites/${encodeURIComponent(slug)}/photos/${encodeURIComponent(photoId)}`, {
       method: "DELETE",
     });
     const data = await res.json();
@@ -197,13 +200,13 @@ export const api = {
     if (params.external_url) body.append("external_url", params.external_url);
     body.append("is_public_on_site", String(params.is_public_on_site ?? true));
     if (params.file) body.append("file", params.file);
-    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/proofs`, { method: "POST", body });
+    const res = await apiFetch(`/api/v1/sites/${encodeURIComponent(slug)}/proofs`, { method: "POST", body });
     const data = await res.json();
     if (!res.ok) throw new ApiError(data.detail || `Proof upload failed (${res.status})`, res.status);
     return data as { proof: BusinessProof; detail: string };
   },
   deleteSiteProof: async (slug: string, proofId: string) => {
-    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/proofs/${encodeURIComponent(proofId)}`, {
+    const res = await apiFetch(`/api/v1/sites/${encodeURIComponent(slug)}/proofs/${encodeURIComponent(proofId)}`, {
       method: "DELETE",
     });
     const data = await res.json();
@@ -215,7 +218,7 @@ export const api = {
   uploadStoreItemPhoto: async (slug: string, itemId: string, file: File) => {
     const body = new FormData();
     body.append("file", file);
-    const res = await fetch(
+    const res = await apiFetch(
       `/api/v1/sites/${encodeURIComponent(slug)}/items/${encodeURIComponent(itemId)}/photos`,
       { method: "POST", body },
     );
@@ -252,7 +255,7 @@ export const api = {
     const body = new FormData();
     body.append("file", await compressImageForUpload(file));
     body.append("profile_slug", profileSlug);
-    const res = await fetch("/api/v1/feed/upload-photo", { method: "POST", body });
+    const res = await apiFetch("/api/v1/feed/upload-photo", { method: "POST", body });
     const data = await res.json();
     if (!res.ok) throw new ApiError(data.detail || `Photo upload failed (${res.status})`, res.status);
     return data as { photo_url: string };
@@ -261,7 +264,7 @@ export const api = {
     const body = new FormData();
     body.append("file", file);
     body.append("profile_slug", profileSlug);
-    const res = await fetch("/api/v1/feed/upload-video", { method: "POST", body });
+    const res = await apiFetch("/api/v1/feed/upload-video", { method: "POST", body });
     const data = await res.json();
     if (!res.ok) throw new ApiError(data.detail || `Video upload failed (${res.status})`, res.status);
     return data as { video_url: string };
@@ -269,7 +272,7 @@ export const api = {
   listSiteInquiries: (slug: string, signal?: AbortSignal) =>
     request<{ inquiries: StoreInquiry[] }>(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries`, { signal }),
   updateInquiryStatus: async (slug: string, inquiryId: string, status: "new" | "contacted" | "quoted" | "won") => {
-    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries/${encodeURIComponent(inquiryId)}`, {
+    const res = await apiFetch(`/api/v1/sites/${encodeURIComponent(slug)}/inquiries/${encodeURIComponent(inquiryId)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
@@ -311,20 +314,24 @@ export const api = {
     request<{ google_enabled: boolean; google_client_id: string | null; otp_enabled: boolean }>(
       "/api/v1/auth/providers",
     ),
-  googleLogin: (payload: { credential: string; role_type?: "buyer" | "business" | "professional" }) =>
-    post<{
+  googleLogin: async (payload: { credential: string; role_type?: "buyer" | "business" | "professional" }) => {
+    const res = await post<{
       signed_in: boolean;
+      session_token?: string;
       account: ChanikyaAccount;
       linked_businesses: LinkedBusinessSummary[];
       detail: string;
-    }>("/api/v1/auth/google", payload),
+    }>("/api/v1/auth/google", payload);
+    if (res.session_token) setSessionToken(res.session_token);
+    return res;
+  },
   authMe: () =>
     request<{
       signed_in: boolean;
       account: ChanikyaAccount | null;
       linked_businesses: LinkedBusinessSummary[];
     }>("/api/v1/auth/me"),
-  otpLogin: (payload: {
+  otpLogin: async (payload: {
     channel: "phone" | "email";
     target: string;
     country?: string;
@@ -332,15 +339,19 @@ export const api = {
     display_name: string;
     role_type: "buyer" | "business" | "professional";
     interests?: string[];
-  }) =>
-    post<{
+  }) => {
+    const res = await post<{
       signed_in: boolean;
+      session_token?: string;
       account: ChanikyaAccount;
       linked_businesses: LinkedBusinessSummary[];
       detail: string;
-    }>("/api/v1/auth/otp-login", payload),
+    }>("/api/v1/auth/otp-login", payload);
+    if (res.session_token) setSessionToken(res.session_token);
+    return res;
+  },
   saveInterests: async (interests: string[], subscriber_id?: string) => {
-    const res = await fetch("/api/v1/auth/interests", {
+    const res = await apiFetch("/api/v1/auth/interests", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ interests, subscriber_id }),
@@ -349,7 +360,10 @@ export const api = {
     if (!res.ok) throw new ApiError(data.detail || "Could not save interests", res.status);
     return data as { interests: string[]; saved: boolean };
   },
-  logoutAccount: () => post<{ signed_in: boolean }>("/api/v1/auth/logout", {}),
+  logoutAccount: async () => {
+    clearSessionToken();
+    return post<{ signed_in: boolean }>("/api/v1/auth/logout", {});
+  },
   listCircles: (subscriber_id: string) =>
     request<{ circles: ChanikyaCircle[] }>("/api/v1/circles", { params: { subscriber_id } }),
   createCircle: (payload: { subscriber_id: string; name: string; circle_kind: string; description?: string }) =>
@@ -360,7 +374,7 @@ export const api = {
       payload,
     ),
   removeCircleMember: async (circleId: string, slug: string, subscriber_id: string) => {
-    const res = await fetch(
+    const res = await apiFetch(
       `/api/v1/circles/${encodeURIComponent(circleId)}/members/${encodeURIComponent(slug)}?subscriber_id=${encodeURIComponent(subscriber_id)}`,
       { method: "DELETE" },
     );
@@ -386,7 +400,7 @@ export const api = {
     ),
   // Website Studio + Chanikya Sabha Follows, Category Subscriptions, Likes & Product Sharing
   updateSiteStudio: async (slug: string, payload: Record<string, unknown>) => {
-    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/studio`, {
+    const res = await apiFetch(`/api/v1/sites/${encodeURIComponent(slug)}/studio`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -446,7 +460,7 @@ export const api = {
       detail: string;
     }>(`/api/v1/sites/${encodeURIComponent(slug)}/custom-domain/verify`, {}),
   disconnectCustomDomain: async (slug: string) => {
-    const res = await fetch(`/api/v1/sites/${encodeURIComponent(slug)}/custom-domain`, { method: "DELETE" });
+    const res = await apiFetch(`/api/v1/sites/${encodeURIComponent(slug)}/custom-domain`, { method: "DELETE" });
     const data = await res.json();
     if (!res.ok) throw new ApiError(data.detail || `Disconnect failed (${res.status})`, res.status);
     return data as { disconnected: boolean; detail: string };
@@ -481,7 +495,7 @@ export const api = {
   upvoteShowcase: (handle: string) =>
     post<{ handle: string; upvotes: number }>(`/showcase/${encodeURIComponent(handle)}/upvote`, {}),
   updateHelpSignal: async (handle: string, help_signal: HelpSignal, help_topic?: string) => {
-    const res = await fetch(`/showcase/${encodeURIComponent(handle)}/signal`, {
+    const res = await apiFetch(`/showcase/${encodeURIComponent(handle)}/signal`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ help_signal, help_topic }),
@@ -519,7 +533,7 @@ export const api = {
   uploadShowcaseMedia: async (handle: string, file: File) => {
     const body = new FormData();
     body.append("file", await compressImageForUpload(file));
-    const res = await fetch(`/showcase/${encodeURIComponent(handle)}/media`, { method: "POST", body });
+    const res = await apiFetch(`/showcase/${encodeURIComponent(handle)}/media`, { method: "POST", body });
     const data = await res.json();
     if (!res.ok) throw new ApiError(data.detail || `Upload failed (${res.status})`, res.status);
     return data as { id: string; kind: string; url: string; bytes: number; exif_stripped: boolean; state: string };
@@ -569,4 +583,20 @@ export const api = {
       `/api/v1/varta/article/${encodeURIComponent(postId)}/renew`,
       payload,
     ),
+  listDownloads: (platform?: string) => {
+    const qs = platform ? `?platform=${encodeURIComponent(platform)}` : "";
+    return request<{ downloads: DownloadAsset[] }>(`/api/v1/downloads${qs}`);
+  },
+  trackDownload: (slug: string) =>
+    post<{ asset: DownloadAsset }>(`/api/v1/downloads/${encodeURIComponent(slug)}/track`, {}),
+  submitContactInquiry: (payload: {
+    sender_name: string;
+    sender_email?: string;
+    sender_phone?: string;
+    subject_category: string;
+    city?: string;
+    country: string;
+    related_slug?: string;
+    message: string;
+  }) => post<ContactInquiryResponse>("/api/v1/contact", payload),
 };
