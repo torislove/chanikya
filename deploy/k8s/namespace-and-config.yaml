@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chanikya
+  labels:
+    app.kubernetes.io/name: chanikya
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chanikya-config
+  namespace: chanikya
+data:
+  CHANIKYA_ENV: "production"
+  CHANIKYA_PUBLIC_URL: "https://chanikya.co.in"
+  WEB_CONCURRENCY: "2"
+  DB_POOL_MIN: "1"
+  DB_POOL_MAX: "8"
+  REDIS_URL: "redis://chanikya-redis:6379/0"
+  ZOHO_CPAAS_HOST: "cpaas.zoho.in"
+  CHANIKYA_SUPPORT_FROM_EMAIL: "support@chanikya.co.in"
+  CHANIKYA_NEWS_FROM_EMAIL: "news@chanikya.co.in"
+  CHANIKYA_REPLY_TO_EMAIL: "support@chanikya.co.in"
+  CHANIKYA_FROM_NAME: "Chanikya"
+  ADMIN_EMAILS: "manojkadiyala8@gmail.com"
+  R2_PUBLIC_BASE_URL: "https://cdn.chanikya.co.in"

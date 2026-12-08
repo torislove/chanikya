@@ -1,0 +1,30 @@
+# Wildcard *.chanikya.co.in + apex chanikya.co.in Ingress (compatible with Traefik/k3s & NGINX Ingress)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: chanikya-ingress
+  namespace: chanikya
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "25m"
+spec:
+  rules:
+    - host: chanikya.co.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chanikya-app
+                port:
+                  number: 80
+    - host: "*.chanikya.co.in"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chanikya-app
+                port:
+                  number: 80

@@ -11,8 +11,11 @@ on:
 
 jobs:
   ci_test_and_build:
-    name: Test API + Build Web & Admin
+    name: Test API + Build Web, Admin & Container
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
 
@@ -38,6 +41,29 @@ jobs:
           mkdir -p dist-combined/admin
           cp -r apps/web/dist/* dist-combined/
           cp -r admin/dist/* dist-combined/admin/
+
+      - name: Set up Docker Buildx
+        if: github.event_name != 'schedule'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'schedule'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push Full-Stack Image to GHCR (for Kubernetes/k3s/Coolify)
+        if: github.event_name != 'schedule'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/api/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
 
       - name: Deploy Web & Admin to Cloudflare Pages (if configured)
         env:

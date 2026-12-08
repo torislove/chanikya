@@ -134,10 +134,19 @@ async def send_otp(payload: SendOtpIn, request: Request, background_tasks: Backg
             "expires_at": expires_at,
         }
 
-    # Production Zoho/Resend SMTP or SMS delivery when configured; local dev returns instant preview code
+    # Production Zoho/Resend email or SMS delivery when configured; block insecure preview in production
     email_live = payload.channel == "email" and mail_delivery_configured()
     sms_live = payload.channel == "phone" and bool(os.environ.get("CHANIKYA_SMS_WEBHOOK_URL"))
     has_external_delivery = email_live or sms_live
+    is_prod = os.environ.get("CHANIKYA_ENV", "").strip().lower() == "production"
+    if is_prod and not has_external_delivery:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "SMS OTP delivery is not configured yet. Please select Gmail / Email OTP "
+                "or Continue with Google for instant verification."
+            ),
+        )
     if email_live:
         background_tasks.add_task(send_otp_email, norm, code)
     resp: dict[str, Any] = {
@@ -148,7 +157,7 @@ async def send_otp(payload: SendOtpIn, request: Request, background_tasks: Backg
         "delivery_mode": "external" if has_external_delivery else "local_preview",
         "detail": f"6-digit verification code sent to {norm}.",
     }
-    if not has_external_delivery:
+    if not has_external_delivery and not is_prod:
         resp["dev_preview_code"] = code
     return resp
 

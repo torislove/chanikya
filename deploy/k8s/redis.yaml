@@ -1,0 +1,51 @@
+# BSD-3-Clause Redis 7 cache strictly capped at 128Mi RAM so it never starves app pods
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chanikya-redis
+  namespace: chanikya
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: chanikya-redis
+  template:
+    metadata:
+      labels:
+        app: chanikya-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args:
+            - "redis-server"
+            - "--maxmemory"
+            - "96mb"
+            - "--maxmemory-policy"
+            - "allkeys-lru"
+          ports:
+            - containerPort: 6379
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chanikya-redis
+  namespace: chanikya
+spec:
+  selector:
+    app: chanikya-redis
+  ports:
+    - port: 6379
+      targetPort: 6379

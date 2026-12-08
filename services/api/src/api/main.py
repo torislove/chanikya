@@ -112,7 +112,13 @@ def create_app(**overrides: Any) -> FastAPI:
         owns_redis = getattr(app.state, "redis", None) is None
 
         if owns_pool:
-            app.state.pool = await asyncpg.create_pool(config.database_url, min_size=1, max_size=8)
+            pool_min = max(1, int(os.environ.get("DB_POOL_MIN", "1")))
+            pool_max = max(pool_min, int(os.environ.get("DB_POOL_MAX", "8")))
+            pool_kwargs: dict[str, Any] = {"min_size": pool_min, "max_size": pool_max}
+            if ":6543" in config.database_url or os.environ.get("PG_BOUNCER", "") == "1":
+                # Required for Supabase Transaction Pooler / PgBouncer with multiple K8s pods
+                pool_kwargs["statement_cache_size"] = 0
+            app.state.pool = await asyncpg.create_pool(config.database_url, **pool_kwargs)
             app.state.repository = PostgresRepository(app.state.pool)
         if owns_redis:
             app.state.redis = redis.from_url(config.redis_url, decode_responses=True)

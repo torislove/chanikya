@@ -331,3 +331,15 @@ def test_zoho_cpaas_rest_api_config_and_send(monkeypatch: Any) -> None:
     assert captured[0]["url"] == "https://cpaas.zoho.in/v1.1/email"
     assert captured[0]["headers"]["Authorization"] == "Zoho-enczapikey test-enczapikey-123"
     assert captured[0]["json"]["from"]["address"] == "support@chanikya.co.in"
+
+
+def test_production_env_hides_dev_otp_preview_without_sms(monkeypatch: Any) -> None:
+    monkeypatch.setenv("CHANIKYA_ENV", "production")
+    monkeypatch.delenv("CHANIKYA_SMS_WEBHOOK_URL", raising=False)
+    client, _ = _admin_client()
+    r = client.post(
+        "/api/v1/verify/send-otp",
+        json={"channel": "phone", "target": "+919848012345", "country": "IN"},
+    )
+    assert r.status_code == 422
+    assert "Gmail / Email OTP" in r.json()["detail"]

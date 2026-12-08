@@ -37,7 +37,7 @@ interface AuthCardProps {
 }
 
 export function AuthCard({ onSuccess, onClose, title = "Sign in with Google, Email, or Mobile" }: AuthCardProps) {
-  const [channel, setChannel] = useState<"phone" | "email">("phone");
+  const [channel, setChannel] = useState<"phone" | "email">("email");
   const [displayName, setDisplayName] = useState("");
   const [roleType, setRoleType] = useState<"buyer" | "business" | "professional" | "startup" | "investor">("buyer");
   const [target, setTarget] = useState("");
@@ -209,17 +209,6 @@ export function AuthCard({ onSuccess, onClose, title = "Sign in with Google, Ema
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => { setChannel("phone"); setOtpSent(false); setErr(null); }}
-          className={`flex items-center justify-center gap-1.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
-            channel === "phone"
-              ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)]"
-              : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)]"
-          }`}
-        >
-          <Phone className="w-3.5 h-3.5" /> Mobile OTP
-        </button>
-        <button
-          type="button"
           onClick={() => { setChannel("email"); setOtpSent(false); setErr(null); }}
           className={`flex items-center justify-center gap-1.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
             channel === "email"
@@ -228,6 +217,17 @@ export function AuthCard({ onSuccess, onClose, title = "Sign in with Google, Ema
           }`}
         >
           <Mail className="w-3.5 h-3.5" /> Gmail / Email OTP
+        </button>
+        <button
+          type="button"
+          onClick={() => { setChannel("phone"); setOtpSent(false); setErr(null); }}
+          className={`flex items-center justify-center gap-1.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
+            channel === "phone"
+              ? "border-[var(--border-gold)] bg-[var(--accent-soft)] text-[var(--gold-ink)]"
+              : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)]"
+          }`}
+        >
+          <Phone className="w-3.5 h-3.5" /> Mobile OTP
         </button>
       </div>
 
